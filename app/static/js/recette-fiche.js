@@ -55,6 +55,55 @@
     });
     render();
 
+    // ── Partage et impression ──
+    // Texte lisible par n'importe qui (SMS, WhatsApp, mail), quantités à la
+    // portion affichée. Fonction pure, exposée pour les tests.
+    function buildShareText(r) {
+        const lines = [r.nom || 'Recette'];
+        const meta = [`Pour ${r.portions} personne${r.portions > 1 ? 's' : ''}`];
+        if (r.duree) meta.push(`⏱ ${r.duree} min`);
+        lines.push(meta.join(' · '));
+        if (r.ingredients && r.ingredients.length) {
+            lines.push('', 'Ingrédients :');
+            r.ingredients.forEach(i => lines.push(`- ${i}`));
+        }
+        if (r.etapes && r.etapes.length) {
+            lines.push('', 'Préparation :');
+            r.etapes.forEach((e, n) => lines.push(`${n + 1}. ${e}`));
+        }
+        if (r.source) lines.push('', `Source : ${r.source}`);
+        return lines.join('\n');
+    }
+    window.RecetteFiche = {buildShareText};
+
+    function currentRecipe() {
+        const ingredients = [...document.querySelectorAll('.ing')].map(li => {
+            const q = li.querySelector('.ing-q').textContent.trim();
+            const n = li.querySelector('.ing-n').textContent.trim();
+            return q ? `${q} ${n}` : n;
+        });
+        return {
+            nom: data.nom, portions: servings, duree: parseInt(data.duree, 10) || 0,
+            ingredients, etapes: data.instructions || [], source: data.source || '',
+        };
+    }
+
+    document.getElementById('btn-share')?.addEventListener('click', async () => {
+        const text = buildShareText(currentRecipe());
+        // Menu de partage natif (mobile) : seulement en contexte sécurisé.
+        if (navigator.share && window.isSecureContext) {
+            try {
+                await navigator.share({title: data.nom || 'Recette', text});
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;  // l'utilisateur a annulé
+            }
+        }
+        const ok = await window.Common.copyText(text);
+        window.toast?.(ok ? 'Recette copiée : colle-la dans un message' : 'Copie impossible', ok ? 'success' : 'error');
+    });
+    document.getElementById('btn-print')?.addEventListener('click', () => window.print());
+
     // ── Suppression (archive Notion), confirmée par modale ──
     const delModal = document.getElementById('del-modal');
     const delBtn = document.getElementById('btn-delete');

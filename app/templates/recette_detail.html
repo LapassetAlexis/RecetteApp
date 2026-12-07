@@ -24,6 +24,8 @@
         <p class="detail-usage">🍳 {{ usage_label or "Jamais planifiée dans une semaine validée" }}</p>
         <div class="detail-links">
             <button type="button" class="btn btn-primary btn-sm" id="btn-planifier">📅 Ajouter au planning</button>
+            {% if instructions or ingredients %}<button type="button" class="btn btn-ghost btn-sm" id="btn-share">📤 Partager</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-print">🖨️ Imprimer / PDF</button>{% endif %}
             {% if instructions or ingredients %}<a href="/recette/{{ recette.id }}/cuisine?portions={{ base_servings }}" class="btn btn-ghost btn-sm" id="btn-cuisine">👨‍🍳 Mode cuisine</a>{% endif %}
             {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">🔗 Source</a>{% endif %}
             {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">📄 Notion</a>{% endif %}
@@ -90,6 +92,8 @@
     </div>
     {% endif %}
 
+    {% if recette.url %}<p class="print-only print-source">Source : {{ recette.url }}</p>{% endif %}
+
     <div class="act"><a href="/recettes" class="btn btn-ghost">← Retour aux recettes</a></div>
 </div>
 
@@ -154,7 +158,7 @@
         </div>
     </form>
 </div>
-<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "drafts": drafts} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "drafts": drafts, "nom": recette.nom | clean_title, "duree": duree, "source": recette.url or "", "instructions": instructions or []} | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}
