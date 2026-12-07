@@ -40,3 +40,17 @@ button.stat-chip:focus-visible { outline: 2px solid var(--pr); outline-offset: 2
     .url-row { flex-wrap: wrap; }
     .url-row .inp { flex-basis: 100%; }
 }
+
+/* Partage / impression de la fiche : version papier ou PDF sans l'interface. */
+.print-only { display: none; }
+@media print {
+    .detail-links, .recipe-stars, .detail-usage, .serv-btn, .cook-raw-box,
+    .detail-img-ph, #plan-modal, #del-modal { display: none !important; }
+    .print-only { display: block; }
+    .print-source { font-size: 0.8rem; color: #444; word-break: break-all; margin-top: 12px; }
+    .detail-img { max-height: 6cm; width: auto; max-width: 100%; object-fit: cover; }
+    .detail .card { break-inside: avoid; margin: 0 0 10px; }
+    .instr-list li { break-inside: avoid; }
+    .chip, .tag { border: 1px solid #999; background: none !important; color: #000 !important; }
+    a[href]::after { content: none; }
+}
