@@ -3,9 +3,11 @@ idempotent. Notion et l'extraction de page sont simulés ; la clé est factice."
 
 import json
 
+import httpx
 import pytest
 
 import app.main as main
+from app.http import ERREUR_NOTION
 from app.services import pont
 from tests.aides import _recipe
 
@@ -123,10 +125,118 @@ def test_liste_fiches_avec_nutrition(client, notion_factice, avec_cle, monkeypat
 
 def test_liste_notion_en_panne(client, avec_cle, monkeypatch):
     async def _boom(force=False):
-        raise RuntimeError("notion down")
+        raise httpx.ConnectError("notion down")
     monkeypatch.setattr(main.notion, "get_all_recipes", _boom)
     r = client.get("/api/pont/recettes", headers=H)
-    assert r.status_code == 502 and "notion down" not in r.text
+    assert r.status_code == 502 and r.json()["error"] == ERREUR_NOTION and "notion down" not in r.text
+
+
+def test_liste_bug_interne_pas_notion(client, avec_cle, monkeypatch):
+    """Une erreur qui ne vient ni de Notion ni du réseau n'est pas « Notion injoignable »."""
+    async def _boom(force=False):
+        raise AttributeError("'NoneType' object has no attribute 'lower'")
+    monkeypatch.setattr(main.notion, "get_all_recipes", _boom)
+    r = client.get("/api/pont/recettes", headers=H)
+    assert r.status_code == 500 and r.json()["error"] != ERREUR_NOTION and "NoneType" not in r.text
+
+
+# Recettes telles que `_parse_page` peut les rendre depuis de vraies pages :
+# propriétés à None, absentes, ou d'un type inattendu.
+RECETTES_TROUEES = [
+    {"id": "vide-1", "nom": None, "url": None, "repas": None, "nature": None, "tags": None,
+     "base": None, "base_servings": None},
+    {"id": "vide-2"},                                               # tout absent
+    {"id": "vide-3", "nom": "Soupe", "url": "", "repas": [None, "", "Entrée"], "nature": "",
+     "base_servings": "abc"},
+    {"id": "vide-4", "nom": 42, "url": ["x"], "repas": "Plat", "nature": 3},
+    {"nom": "Sans id"},                                             # inutilisable : sautée
+    {"id": None, "nom": "Id nul"},                                  # idem
+    {"id": "ok-1", "nom": "Poulet basquaise", "url": "https://a.fr/p", "repas": ["Plat"]},
+]
+
+CACHE_TROUE = {
+    "vide-1": {"notion_id": "vide-1", "ingredients": None, "nutrition": None, "base_servings": None},
+    "vide-2": {"notion_id": "vide-2", "base_servings": 0, "nutrition": "{}",
+               "ingredients": json.dumps([{"nom": "riz", "quantite": None, "unite": None},
+                                          {"nom": None}, "pas un objet",
+                                          {"nom": "poulet", "quantite": "2", "unite": None}])},
+    "vide-3": {"notion_id": "vide-3", "nutrition": "pas du json", "ingredients": "[]"},
+    "ok-1": {"notion_id": "ok-1", "base_servings": 2,
+             "nutrition": json.dumps({"calories": None, "proteines": None})},
+}
+
+
+@pytest.fixture
+def notion_troue(monkeypatch):
+    async def _all(force=False):
+        return [dict(r) for r in RECETTES_TROUEES]
+
+    async def _cache():
+        return CACHE_TROUE
+
+    async def _enriched(nid):
+        return CACHE_TROUE.get(nid)
+    monkeypatch.setattr(main.notion, "get_all_recipes", _all)
+    monkeypatch.setattr(main.db, "get_all_enriched", _cache)
+    monkeypatch.setattr(main.db, "get_enriched", _enriched)
+
+
+def test_liste_tolere_les_proprietes_vides(client, avec_cle, notion_troue, caplog):
+    r = client.get("/api/pont/recettes", headers=H)
+    assert r.status_code == 200, r.text
+    par_id = {f["id"]: f for f in r.json()["recettes"]}
+    assert set(par_id) == {"vide-1", "vide-2", "vide-3", "vide-4", "ok-1"}
+    assert r.json()["total"] == 5
+    v1 = par_id["vide-1"]
+    assert v1 == {"id": "vide-1", "titre": "", "url": "https://recettes.exemple/recette/vide-1",
+                  "source_url": "", "nature": "Recette", "repas": [], "kcal": None,
+                  "proteines": None, "nutrition_source": None}
+    assert par_id["vide-2"]["titre"] == "" and par_id["vide-2"]["repas"] == []
+    # ingrédients aux champs nuls : estimation quand même (2 poulets comptés en pièces)
+    assert par_id["vide-2"]["kcal"] and par_id["vide-2"]["nutrition_source"] == "estimation"
+    assert par_id["vide-3"]["repas"] == ["Entrée"] and par_id["vide-3"]["nature"] == "Recette"
+    assert par_id["vide-4"]["titre"] == "" and par_id["vide-4"]["source_url"] == ""
+    assert par_id["vide-4"]["nature"] == "Recette" and par_id["vide-4"]["repas"] == ["Plat"]
+    assert par_id["ok-1"]["kcal"] is None and par_id["ok-1"]["source_url"] == "https://a.fr/p"
+
+
+def test_fiche_inutilisable_sautee_et_journalisee(client, avec_cle, monkeypatch, caplog):
+    async def _all(force=False):
+        return [{"id": "bon", "nom": "Gratin"}, {"id": "mauvais", "nom": "Quiche"}]
+    monkeypatch.setattr(main.notion, "get_all_recipes", _all)
+    monkeypatch.setattr(main.db, "get_all_enriched", lambda: _vide())
+    orig = pont.fiche
+
+    def _fiche(r, c):
+        if r.get("id") == "mauvais":
+            raise TypeError("donnée inattendue")
+        return orig(r, c)
+    monkeypatch.setattr(pont, "fiche", _fiche)
+    with caplog.at_level("WARNING", logger="app.services.pont"):
+        r = client.get("/api/pont/recettes", headers=H)
+    assert r.status_code == 200
+    assert [f["id"] for f in r.json()["recettes"]] == ["bon"]
+    assert any("mauvais" in m and "TypeError" in m for m in caplog.messages)
+
+
+async def _vide():
+    return {}
+
+
+def test_recherche_tolere_les_proprietes_vides(client, avec_cle, notion_troue):
+    r = client.get("/api/pont/recettes/recherche", params={"q": "poulet basquaise"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["meilleur"]["id"] == "ok-1"
+    r = client.get("/api/pont/recettes/recherche", params={"q": "soupe"}, headers=H)
+    assert r.json()["meilleur"]["id"] == "vide-3"
+
+
+def test_import_tolere_les_proprietes_vides(client, avec_cle, notion_troue, monkeypatch):
+    appels = {"extract": 0}
+    _extraction(monkeypatch, appels, nom="Soupe")
+    r = client.post("/api/pont/recettes/import", headers=H, json={"url": "https://b.fr/soupe"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["id"], r.json()["doublon"]) == ("vide-3", "titre")
 
 
 # ── Recherche ────────────────────────────────────────────────────────────

@@ -65,8 +65,8 @@ UNIT_GRAMS: dict[str, float] = {
 }
 
 
-def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFD", s.lower())
+def _norm(s: str | None) -> str:
+    s = unicodedata.normalize("NFD", str(s or "").lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     return re.sub(r"\s+", " ", s).strip()
 
