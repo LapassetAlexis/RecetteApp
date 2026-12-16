@@ -24,6 +24,9 @@ services:
       # Auth par session optionnelle, formulaire de login (laisser vide pour désactiver)
       AUTH_USER: "${AUTH_USER:-}"
       AUTH_PASSWORD: "${AUTH_PASSWORD:-}"
+      # API pont serveur à serveur (MuscuApp) : vide = désactivée
+      RECETTEAPP_API_KEY: "${RECETTEAPP_API_KEY:-}"
+      RECETTEAPP_PUBLIC_URL: "${RECETTEAPP_PUBLIC_URL:-https://agonerecettes.duckdns.org}"
     volumes:
       - menu-planner-data:/data
     depends_on:
