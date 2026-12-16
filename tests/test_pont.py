@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 import app.main as main
+from app.categories import categorize
 from app.http import ERREUR_NOTION
 from app.services import pont
 from tests.aides import _recipe
@@ -352,3 +353,129 @@ def test_import_notion_en_panne(client, notion_factice, avec_cle, monkeypatch):
     monkeypatch.setattr(main.notion, "create_recipe", _boom)
     r = client.post("/api/pont/recettes/import", json={"url": "https://a.fr/r"}, headers=H)
     assert r.status_code == 502 and "secret interne" not in r.text
+
+
+# ── Ingrédients (une recette, plusieurs) ────────────────────────────────
+
+
+@pytest.fixture
+def notion_ingredients(monkeypatch):
+    """Recettes avec ingrédients en cache, en copie Notion, vides ou trouées."""
+    recettes = [
+        {**_recipe("Poulet basquaise", id="1a2b-3c4d"), "base_servings": 4},
+        {**_recipe("Soupe", id="soupe-1"), "base_servings": 2,
+         "ingredients_text": "2 poireaux\n1 l de bouillon\nsel, poivre"},
+        {**_recipe("Vide", id="vide-1"), "base_servings": None, "ingredients_text": None},
+        {"id": "trouee-1", "nom": None, "url": None, "repas": None, "nature": None},
+    ]
+    cache = {
+        "1a2b-3c4d": {"notion_id": "1a2b-3c4d", "base_servings": 6, "ingredients": json.dumps([
+            {"nom": "blanc de poulet", "quantite": "600", "unite": "g"},
+            {"nom": "poivron", "quantite": "1,5", "unite": None},
+            {"nom": "huile d'olive", "quantite": "1/2", "unite": "cs"},
+            {"nom": "piment d'Espelette", "quantite": None, "unite": None},
+            {"nom": None, "quantite": "3"}, "pas un objet",
+        ])},
+        "trouee-1": {"notion_id": "trouee-1", "ingredients": "pas du json", "base_servings": None},
+    }
+    appels = {"force": 0}
+
+    async def _all(force=False):
+        appels["force"] += bool(force)
+        return [dict(r) for r in recettes]
+
+    async def _cache():
+        return cache
+    monkeypatch.setattr(main.notion, "get_all_recipes", _all)
+    monkeypatch.setattr(main.db, "get_all_enriched", _cache)
+    return appels
+
+
+def test_detail_sans_cle(client, notion_ingredients, avec_cle):
+    assert client.get("/api/pont/recettes/soupe-1").status_code == 401
+    assert client.get("/api/pont/recettes/soupe-1", headers={"X-API-Key": "faux"}).status_code == 401
+    assert client.post("/api/pont/recettes/ingredients", json={"ids": ["soupe-1"]}).status_code == 401
+
+
+def test_detail_depuis_le_cache(client, notion_ingredients, avec_cle):
+    r = client.get("/api/pont/recettes/1a2b-3c4d", headers=H)
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["id"] == "1a2b-3c4d" and b["titre"] == "Poulet basquaise"
+    assert b["url"] == "https://recettes.exemple/recette/1a2b-3c4d"
+    assert b["nombre_portions"] == 6 and b["ingredients_source"] == "cache"
+    assert b["ingredients"] == [
+        {"nom": "blanc de poulet", "quantite": 600, "unite": "g", "rayon": "Viande & poisson"},
+        {"nom": "poivron", "quantite": 1.5, "unite": None, "rayon": categorize("poivron")},
+        {"nom": "huile d'olive", "quantite": 0.5, "unite": "c. à s.", "rayon": categorize("huile d'olive")},
+        {"nom": "piment d'Espelette", "quantite": None, "unite": None, "rayon": categorize("piment d'Espelette")},
+    ]
+    assert categorize("poivron") != "Autre"
+
+
+def test_detail_id_sans_tirets_ni_casse(client, notion_ingredients, avec_cle):
+    assert client.get("/api/pont/recettes/1A2B3C4D", headers=H).json()["id"] == "1a2b-3c4d"
+
+
+def test_detail_depuis_notion(client, notion_ingredients, avec_cle):
+    b = client.get("/api/pont/recettes/soupe-1", headers=H).json()
+    assert b["ingredients_source"] == "notion" and b["nombre_portions"] == 2
+    noms = {i["nom"]: i for i in b["ingredients"]}
+    assert noms["poireaux"]["quantite"] == 2
+    assert noms["bouillon"]["quantite"] == 1 and noms["bouillon"]["unite"] == "l"
+    assert {"sel", "poivre"} <= set(noms)
+
+
+def test_detail_champs_vides(client, notion_ingredients, avec_cle):
+    b = client.get("/api/pont/recettes/vide-1", headers=H).json()
+    assert (b["ingredients"], b["ingredients_source"], b["nombre_portions"]) == ([], None, 4)
+    t = client.get("/api/pont/recettes/trouee-1", headers=H)
+    assert t.status_code == 200, t.text
+    t = t.json()
+    assert (t["titre"], t["nature"], t["repas"], t["ingredients"]) == ("", "Recette", [], [])
+    assert t["nombre_portions"] == 4
+
+
+def test_detail_inconnu_404(client, notion_ingredients, avec_cle):
+    r = client.get("/api/pont/recettes/nexiste-pas", headers=H)
+    assert r.status_code == 404 and r.json()["error"]
+    assert notion_ingredients["force"] == 1   # Notion relu une fois avant de conclure
+
+
+def test_detail_notion_en_panne(client, avec_cle, monkeypatch):
+    async def _boom(force=False):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(main.notion, "get_all_recipes", _boom)
+    r = client.get("/api/pont/recettes/x", headers=H)
+    assert r.status_code == 502 and r.json()["error"] == ERREUR_NOTION
+
+
+def test_ingredients_groupes(client, notion_ingredients, avec_cle):
+    r = client.post("/api/pont/recettes/ingredients", headers=H,
+                    json={"ids": ["soupe-1", "inconnu", "1a2b-3c4d", "soupe-1"]})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert [x["id"] for x in b["recettes"]] == ["soupe-1", "1a2b-3c4d"]
+    assert b["inconnus"] == ["inconnu"]
+    assert all("ingredients" in x and "nombre_portions" in x for x in b["recettes"])
+    assert notion_ingredients["force"] == 1   # un seul rechargement pour tout l'appel
+
+
+@pytest.mark.parametrize("corps", [
+    {}, {"ids": []}, {"ids": "soupe-1"}, {"ids": [1, 2]}, {"ids": [""]}, {"ids": [None]},
+    {"ids": [f"id-{n}" for n in range(31)]},
+])
+def test_ingredients_groupes_entree_invalide(client, notion_ingredients, avec_cle, corps):
+    r = client.post("/api/pont/recettes/ingredients", headers=H, json=corps)
+    assert r.status_code == 400 and r.json()["error"]
+
+
+def test_ingredients_groupes_30_ids_acceptes(client, notion_ingredients, avec_cle):
+    ids = ["soupe-1"] + [f"id-{n}" for n in range(29)]
+    r = client.post("/api/pont/recettes/ingredients", headers=H, json={"ids": ids})
+    assert r.status_code == 200 and len(r.json()["inconnus"]) == 29
+
+
+def test_recherche_pas_prise_pour_un_id(client, notion_ingredients, avec_cle):
+    r = client.get("/api/pont/recettes/recherche", params={"q": "soupe"}, headers=H)
+    assert r.status_code == 200 and "resultats" in r.json()

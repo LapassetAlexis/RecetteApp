@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.http import erreur, erreur_exception, lire_json
-from app.services import pont
+from app.services import pont, pont_ingredients
 
 logger = logging.getLogger(__name__)
 
@@ -77,3 +77,38 @@ async def importer(request: Request):
         logger.exception("Pont : import")
         return erreur_exception(e)
     return JSONResponse(res, status_code=201 if res["cree"] else 200)
+
+
+@router.post("/recettes/ingredients")
+async def ingredients_groupes(request: Request):
+    """Ingrédients de plusieurs recettes d'un coup : {"ids": [...]} (au plus 30)."""
+    data = await lire_json(request)
+    ids = data.get("ids")
+    if (not isinstance(ids, list) or not ids
+            or not all(isinstance(i, str) and pont_ingredients.cle_id(i) for i in ids)):
+        return erreur("Champ « ids » attendu : liste non vide d'ids de recettes.")
+    ids = list(dict.fromkeys(i.strip() for i in ids))   # doublons retirés, ordre gardé
+    if len(ids) > pont_ingredients.MAX_IDS:
+        return erreur(f"Au plus {pont_ingredients.MAX_IDS} ids par appel.")
+    try:
+        recettes, inconnus = await pont_ingredients.details(ids)
+    except Exception as e:
+        logger.exception("Pont : ingrédients groupés")
+        return erreur_exception(e)
+    return {"recettes": recettes, "inconnus": inconnus}
+
+
+# Déclarée après /recettes/recherche : « recherche » n'est pas un id.
+@router.get("/recettes/{page_id}")
+async def une_recette(page_id: str):
+    """Fiche d'une recette + portions de base + ingrédients ; 404 si inconnue."""
+    if not pont_ingredients.cle_id(page_id):
+        return erreur("Recette introuvable", 404)
+    try:
+        recettes, _ = await pont_ingredients.details([page_id])
+    except Exception as e:
+        logger.exception("Pont : détail d'une recette")
+        return erreur_exception(e)
+    if not recettes:
+        return erreur("Recette introuvable", 404)
+    return recettes[0]

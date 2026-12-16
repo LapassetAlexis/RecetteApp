@@ -1,5 +1,6 @@
 """API « pont » pour les autres applis (MuscuApp) : fiches courtes des
 recettes, recherche tolérante par nom et import idempotent depuis une URL.
+Les ingrédients (liste de courses) sont dans `app.services.pont_ingredients`.
 
 Sans HTTP : le routeur `app.routers.pont` gère la clé et les statuts."""
 
@@ -106,7 +107,7 @@ def lien_public(page_id: str) -> str:
     return f"{settings.public_url}/recette/{page_id}"
 
 
-def _texte(valeur) -> str:
+def chaine(valeur) -> str:
     """Chaîne d'un champ Notion ou du cache : None, absent ou non texte → ""."""
     return valeur.strip() if isinstance(valeur, str) else ""
 
@@ -124,7 +125,7 @@ def fiche(recette: dict, cached: dict | None) -> dict:
     Tolère les propriétés Notion vides ou absentes (titre, URL, nature,
     repas, portions) et un cache incomplet : la valeur manquante devient ""
     ou null. Seul l'id est indispensable (ValueError sinon)."""
-    page_id = _texte(recette.get("id"))
+    page_id = chaine(recette.get("id"))
     if not page_id:
         raise ValueError("recette sans id")
     cached = cached if isinstance(cached, dict) else None
@@ -135,14 +136,14 @@ def fiche(recette: dict, cached: dict | None) -> dict:
     repas = recette.get("repas")
     return {
         "id": page_id,
-        "titre": _texte(recette.get("nom")),
+        "titre": chaine(recette.get("nom")),
         "url": lien_public(page_id),
-        "source_url": _texte(recette.get("url")),
-        "nature": _texte(recipe_nature(recette)) or "Recette",
+        "source_url": chaine(recette.get("url")),
+        "nature": chaine(recipe_nature(recette)) or "Recette",
         "repas": [t for t in recipe_types({"repas": repas}) if isinstance(t, str) and t],
         "kcal": round(kcal) if kcal is not None else None,
         "proteines": round(float(proteines), 1) if proteines is not None else None,
-        "nutrition_source": (_texte(nutri.get("source")) or None) if kcal is not None else None,
+        "nutrition_source": (chaine(nutri.get("source")) or None) if kcal is not None else None,
     }
 
 
@@ -152,15 +153,15 @@ def fiches(recettes: list, cache: dict[str, dict]) -> list[dict]:
     out = []
     for r in recettes:
         try:
-            out.append(fiche(r, cache.get(_texte(r.get("id")))))
+            out.append(fiche(r, cache.get(chaine(r.get("id")))))
         except Exception as e:
-            rid = _texte(r.get("id")) if isinstance(r, dict) else ""
+            rid = chaine(r.get("id")) if isinstance(r, dict) else ""
             logger.warning("Pont : recette %s sautée (données inattendues) : %s: %s",
                            rid or "?", type(e).__name__, e)
     return out
 
 
-async def _cache() -> dict[str, dict]:
+async def cache_recettes() -> dict[str, dict]:
     try:
         return await db.get_all_enriched()
     except Exception as e:
@@ -171,7 +172,7 @@ async def _cache() -> dict[str, dict]:
 async def lister() -> list[dict]:
     """Toutes les recettes, triées par titre."""
     recettes = await notion.get_all_recipes()
-    cache = await _cache()
+    cache = await cache_recettes()
     return sorted(fiches(recettes, cache), key=lambda f: normaliser(f["titre"]))
 
 
@@ -179,9 +180,9 @@ async def rechercher(requete: str, limite: int = 5) -> dict:
     """Recettes dont le titre ressemble à `requete`, meilleures d'abord."""
     q = mots(requete)
     recettes = await notion.get_all_recipes()
-    notes = [(score(q, mots(_texte(r.get("nom")))), r) for r in recettes if isinstance(r, dict)]
+    notes = [(score(q, mots(chaine(r.get("nom")))), r) for r in recettes if isinstance(r, dict)]
     notes = sorted((n for n in notes if n[0] >= SEUIL_RESULTAT), key=lambda n: -n[0])
-    cache = await _cache() if notes else {}
+    cache = await cache_recettes() if notes else {}
     resultats: list[dict] = []
     for s, r in notes:
         if len(resultats) >= limite:
@@ -197,14 +198,14 @@ async def rechercher(requete: str, limite: int = 5) -> dict:
 def _existante(recettes: list[dict], url: str, titre: str = "") -> tuple[dict, str] | None:
     """Recette déjà présente : même URL source, sinon même titre (mêmes mots)."""
     cle = cle_url(url)
-    recettes = [r for r in recettes if isinstance(r, dict) and _texte(r.get("id"))]
+    recettes = [r for r in recettes if isinstance(r, dict) and chaine(r.get("id"))]
     for r in recettes:
-        if cle and cle_url(_texte(r.get("url"))) == cle:
+        if cle and cle_url(chaine(r.get("url"))) == cle:
             return r, "url"
     t = mots(titre)
     if t:
         for r in recettes:
-            if mots(_texte(r.get("nom"))) == t:
+            if mots(chaine(r.get("nom"))) == t:
                 return r, "titre"
     return None
 

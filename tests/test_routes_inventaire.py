@@ -15,6 +15,8 @@ ROUTES_ATTENDUES = {
     ("GET", "/api/pont/recettes"),
     ("GET", "/api/pont/recettes/recherche"),
     ("POST", "/api/pont/recettes/import"),
+    ("POST", "/api/pont/recettes/ingredients"),
+    ("GET", "/api/pont/recettes/{page_id}"),
     ("POST", "/api/enrich-all/stream"),
     ("GET", "/api/planning/{planning_id}/apercu"),
     ("POST", "/api/planning/{planning_id}/meals"),
