@@ -92,10 +92,11 @@ def cached_ingredients(cached: dict | None) -> list[dict]:
     if not cached or not cached.get("ingredients"):
         return []
     try:
+        # Champs à null (anciens caches, saisies partielles) ramenés à "".
         return [
-            {"nom": i.get("nom", ""), "quantite": str(i.get("quantite", "") or ""),
-             "unite": i.get("unite", "")}
-            for i in json.loads(cached["ingredients"]) if i.get("nom")
+            {"nom": str(i["nom"]), "quantite": str(i.get("quantite") or ""),
+             "unite": str(i.get("unite") or "")}
+            for i in json.loads(cached["ingredients"]) if isinstance(i, dict) and i.get("nom")
         ]
     except (json.JSONDecodeError, TypeError):
         return []

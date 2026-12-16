@@ -3,7 +3,10 @@
 Authentifiée par une clé partagée (`RECETTEAPP_API_KEY`) envoyée dans
 l'en-tête `X-API-Key` (ou `Authorization: Bearer <clé>`), comparée à temps
 constant. Sans clé configurée, l'API n'existe pas (404). Ces chemins ne
-passent pas par la connexion par session (cf. `app.main`)."""
+passent pas par la connexion par session (cf. `app.main`).
+
+Erreurs : 502 « Notion injoignable » seulement si Notion ou le réseau a
+échoué (`app.http.externe`), 500 générique sinon."""
 
 import hmac
 import logging
@@ -12,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.http import ERREUR_NOTION, erreur, lire_json
+from app.http import erreur, erreur_exception, lire_json
 from app.services import pont
 
 logger = logging.getLogger(__name__)
@@ -45,9 +48,9 @@ async def liste():
     """Toutes les recettes : id, titre, lien public, kcal et protéines par portion."""
     try:
         recettes = await pont.lister()
-    except Exception:
+    except Exception as e:
         logger.exception("Pont : liste des recettes")
-        return erreur(ERREUR_NOTION, 502)
+        return erreur_exception(e)
     return {"total": len(recettes), "recettes": recettes}
 
 
@@ -57,9 +60,9 @@ async def recherche(q: str = Query(..., min_length=1, max_length=200),
     """Recettes dont le titre ressemble à `q` (accents, casse, ordre des mots ignorés)."""
     try:
         return await pont.rechercher(q, limite)
-    except Exception:
+    except Exception as e:
         logger.exception("Pont : recherche")
-        return erreur(ERREUR_NOTION, 502)
+        return erreur_exception(e)
 
 
 @router.post("/recettes/import")
@@ -70,7 +73,7 @@ async def importer(request: Request):
         res = await pont.importer(data.get("url", ""))
     except pont.ImportImpossible as e:
         return erreur(e.message, e.status)
-    except Exception:
+    except Exception as e:
         logger.exception("Pont : import")
-        return erreur(ERREUR_NOTION, 502)
+        return erreur_exception(e)
     return JSONResponse(res, status_code=201 if res["cree"] else 200)
