@@ -14,9 +14,9 @@ _MODULES = (
     "app.services.planning_builder", "app.services.shopping", "app.services.planning_construire",
     "app.services.planning_batch", "app.services.nutrition_week",
     "app.services.recettes", "app.services.recette_edition", "app.services.enrichissement",
-    "app.services.recette_planifier", "app.services.creations",
+    "app.services.recette_planifier", "app.services.creations", "app.services.pont",
     "app.routers.pages", "app.routers.planning", "app.routers.courses",
-    "app.routers.recettes", "app.routers.catalogue", "app.routers.auth",
+    "app.routers.recettes", "app.routers.catalogue", "app.routers.auth", "app.routers.pont",
     "app.main",
 )
 
@@ -79,10 +79,23 @@ def test_health_et_login_publics_meme_avec_auth(tmp_path):
         assert c.get("/login").status_code == 200
 
 
+def test_api_pont_hors_session_avec_sa_cle(tmp_path):
+    """Auth active : le pont passe par sa clé, sans session ; la clé n'ouvre
+    rien d'autre (connexion habituelle inchangée)."""
+    os.environ["RECETTEAPP_API_KEY"] = "cle-factice"
+    with _client(tmp_path, "chef", "secret") as c:
+        cle = {"X-API-Key": "cle-factice"}
+        assert c.get("/api/pont/recettes").status_code == 401          # sans clé
+        r = c.get("/api/pont/recettes/recherche?q=x", headers=cle)
+        assert r.status_code != 401                                     # clé acceptée sans session
+        assert c.get("/api/catalogue", headers=cle).status_code == 401  # reste de l'API : session
+        assert c.get("/historique", headers=cle, follow_redirects=False).status_code == 303
+
+
 @pytest.fixture(autouse=True)
 def _cleanup_env():
     yield
-    for k in ("DATABASE_PATH", "AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN"):
+    for k in ("DATABASE_PATH", "AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN", "RECETTEAPP_API_KEY"):
         os.environ.pop(k, None)
     # Restaurer un app.main propre (sans middleware d'auth) pour les autres
     # fichiers de tests : le reload ci-dessus laisse sinon l'auth activée sur le

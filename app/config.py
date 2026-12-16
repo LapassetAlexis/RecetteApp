@@ -46,6 +46,15 @@ class Settings:
     def auth_enabled(self) -> bool:
         return bool(self.auth_user and self.auth_password)
 
+    # API « pont » (serveur à serveur, ex. MuscuApp) : clé partagée envoyée
+    # en en-tête `X-API-Key`. Vide = API désactivée (404). Indépendante de la
+    # connexion par session ci-dessus.
+    pont_api_key: str = field(default_factory=lambda: os.getenv("RECETTEAPP_API_KEY", "").strip())
+    # Adresse publique de l'app, pour les liens renvoyés par l'API pont.
+    public_url: str = field(
+        default_factory=lambda: os.getenv("RECETTEAPP_PUBLIC_URL", "https://agonerecettes.duckdns.org").rstrip("/")
+    )
+
     # App
     app_title: str = field(default_factory=lambda: os.getenv("APP_TITLE", "Menu Planner"))
     # Si SECRET_KEY absent : on génère une clé aléatoire au démarrage plutôt

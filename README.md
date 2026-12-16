@@ -288,6 +288,8 @@ reste indisponible, l'app se rabat sur Ollama.
 | `AUTH_USER` | — | Identifiant de connexion (optionnel) |
 | `AUTH_PASSWORD` | — | Mot de passe de connexion (optionnel) |
 | `DATABASE_PATH` | `/data/app_recettes.db` | Fichier SQLite |
+| `RECETTEAPP_API_KEY` | — | Clé partagée de l'[API pont](#-api-pont-muscuapp). Vide = API désactivée |
+| `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens renvoyés par l'API pont |
 
 > 🔒 **Connexion optionnelle** : renseigner `AUTH_USER` **et** `AUTH_PASSWORD`
 > active un formulaire de connexion (`/login`). La session dure 30 jours (cookie
@@ -301,6 +303,64 @@ reste indisponible, l'app se rabat sur Ollama.
 - Les pages de recettes ne sont téléchargées que depuis des adresses publiques
   (http/https, IP non privées), avec une taille et une durée limitées. Les
   redirections (3 au plus) sont revalidées à chaque saut.
+
+---
+
+## 🔗 API pont (MuscuApp)
+
+API serveur à serveur pour d'autres applis (MuscuApp) : lister les recettes,
+en retrouver une par son nom, en importer une depuis son URL.
+
+**Activation** : poser `RECETTEAPP_API_KEY` dans le `.env` (une longue valeur
+aléatoire, par exemple `openssl rand -hex 32`), la même côté MuscuApp, puis
+`docker compose up -d`. Sans clé, les routes `/api/pont/...` répondent 404.
+
+**Authentification** : en-tête `X-API-Key: <clé>` (ou
+`Authorization: Bearer <clé>`), comparé à temps constant. Clé absente ou
+fausse : 401. Ces routes ne demandent pas de session ; la clé n'ouvre rien
+d'autre, la connexion habituelle de l'app ne change pas.
+
+Les erreurs ont la forme `{"error": "…"}`. Les liens `url` pointent vers la
+fiche publique (`RECETTEAPP_PUBLIC_URL/recette/<id>`, qui demande la
+connexion habituelle) ; `source_url` est le site d'origine. `kcal` et
+`proteines` sont par portion : valeurs du site si on les a
+(`nutrition_source: "source"`), sinon estimées depuis les ingrédients
+(`"estimation"`), sinon `null`.
+
+| Méthode | Chemin | Entrée | Sortie |
+|---|---|---|---|
+| `GET` | `/api/pont/recettes` | — | `{"total", "recettes": [fiche…]}` triées par titre |
+| `GET` | `/api/pont/recettes/recherche` | `?q=<nom>` (requis), `&limite=5` (1 à 50) | `{"requete", "resultats": [fiche + "score"…], "meilleur": fiche \| null}` |
+| `POST` | `/api/pont/recettes/import` | JSON `{"url": "https://…"}` | `201` fiche + `"cree": true` ; `200` fiche + `"cree": false` si déjà là |
+
+Une **fiche** : `{"id", "titre", "url", "source_url", "nature", "repas",
+"kcal", "proteines", "nutrition_source"}`.
+
+**Recherche** : accents, casse, ponctuation, mots vides (« à la », « de »…),
+pluriels simples, petites fautes et ordre des mots ignorés ; suffixe de site
+(« - Marmiton ») retiré. Score de 0 à 1 ; `resultats` garde les scores ≥ 0,6,
+`meilleur` est le premier résultat si son score est ≥ 0,8.
+
+**Import** : même extraction que la page « Ajouter » (JSON-LD, sinon LLM),
+pour Marmiton, 750g, Cuisine AZ et tout site public. Pas de doublon : si une
+recette a déjà la même URL source (hôte sans `www.`, chemin sans requête ni
+ancre) ou le même titre (mêmes mots), elle est renvoyée avec
+`"doublon": "url"` ou `"titre"`. Un champ `avertissement` signale une
+création partielle (page créée, mais ingrédients ou image non écrits).
+Erreurs : 400 URL invalide, 422 page sans recette lisible, 502 Notion ou
+page injoignable.
+
+```bash
+CLE=exemple-cle-factice-0123456789abcdef
+BASE=https://agonerecettes.duckdns.org
+
+curl -s -H "X-API-Key: $CLE" "$BASE/api/pont/recettes"
+curl -s -H "X-API-Key: $CLE" -G "$BASE/api/pont/recettes/recherche" \
+     --data-urlencode "q=poulet à la basquaise"
+curl -s -H "X-API-Key: $CLE" -H "Content-Type: application/json" \
+     -d '{"url": "https://www.marmiton.org/recettes/recette_exemple_12345.aspx"}' \
+     "$BASE/api/pont/recettes/import"
+```
 
 ---
 
@@ -319,6 +379,7 @@ RecetteApp/
 │   │   ├── cuisine.py           # Mode cuisine
 │   │   ├── catalogue.py         # Catalogue JSON du sélecteur
 │   │   ├── admin.py             # Page « Données » : export, import, réhydratation
+│   │   ├── pont.py              # API pont serveur à serveur (MuscuApp), clé partagée
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
 │   │   ├── planning.py          # Construction et modification des plannings
@@ -326,6 +387,7 @@ RecetteApp/
 │   │   ├── shopping.py          # Calcul de la liste, coches, masques, placard
 │   │   ├── recettes.py          # Recettes : détail, enrichissement, import
 │   │   ├── nutrition_week.py    # Nutrition de la semaine
+│   │   ├── pont.py              # API pont : fiches, recherche tolérante, import idempotent
 │   │   └── backup.py            # Export, import, réhydratation
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)

@@ -402,6 +402,13 @@ class Database:
             )
             return _row_to_dict(rows[0]) if rows else None
 
+    async def get_all_enriched(self) -> dict[str, dict[str, Any]]:
+        """{notion_id: ligne du cache} de toutes les recettes (1 requête)."""
+        async with aiosqlite.connect(self.path) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await db.execute_fetchall("SELECT * FROM enriched_recipes")
+        return {r["notion_id"]: _row_to_dict(r) for r in rows}
+
     async def delete_enriched(self, notion_id: str) -> None:
         """Purge le cache local d'une recette supprimée."""
         async with aiosqlite.connect(self.path) as db:

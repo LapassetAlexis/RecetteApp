@@ -17,7 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import settings
 from app.deps import BASE_DIR, VERSION, db, llm, notion, templates
 from app.http import ERREUR_INTERNE, CorpsInvalide, erreur
-from app.routers import admin, auth, catalogue, courses, cuisine, pages, planning, recettes
+from app.routers import admin, auth, catalogue, courses, cuisine, pages, planning, pont, recettes
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
 
@@ -26,8 +26,9 @@ logger = logging.getLogger(__name__)
 
 # Chemins accessibles sans session quand l'auth est active : sondes et assets,
 # service worker (enregistré par toutes les pages, y compris le login), page de
-# login, et /courses/<token> (partage public, le token fait office d'accès).
-_PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/logout")
+# login, /courses/<token> (partage public, le token fait office d'accès) et
+# l'API pont /api/pont/ (serveur à serveur, protégée par sa propre clé).
+_PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/logout", pont.PREFIXE + "/")
 
 
 @asynccontextmanager
@@ -111,5 +112,5 @@ async def _interne(request: Request, exc: Exception):
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 for _router in (pages.router, planning.router, courses.router, recettes.router,
-                catalogue.router, auth.router, admin.router, cuisine.router):
+                catalogue.router, auth.router, admin.router, cuisine.router, pont.router):
     app.include_router(_router)
