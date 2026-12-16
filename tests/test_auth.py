@@ -14,7 +14,7 @@ _MODULES = (
     "app.services.planning_builder", "app.services.shopping", "app.services.planning_construire",
     "app.services.planning_batch", "app.services.nutrition_week",
     "app.services.recettes", "app.services.recette_edition", "app.services.enrichissement",
-    "app.services.recette_planifier", "app.services.creations", "app.services.pont",
+    "app.services.recette_planifier", "app.services.creations", "app.services.pont", "app.services.pont_ingredients",
     "app.routers.pages", "app.routers.planning", "app.routers.courses",
     "app.routers.recettes", "app.routers.catalogue", "app.routers.auth", "app.routers.pont",
     "app.main",

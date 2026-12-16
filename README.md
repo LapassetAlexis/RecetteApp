@@ -332,9 +332,26 @@ connexion habituelle) ; `source_url` est le site d'origine. `kcal` et
 | `GET` | `/api/pont/recettes` | — | `{"total", "recettes": [fiche…]}` triées par titre |
 | `GET` | `/api/pont/recettes/recherche` | `?q=<nom>` (requis), `&limite=5` (1 à 50) | `{"requete", "resultats": [fiche + "score"…], "meilleur": fiche \| null}` |
 | `POST` | `/api/pont/recettes/import` | JSON `{"url": "https://…"}` | `201` fiche + `"cree": true` ; `200` fiche + `"cree": false` si déjà là |
+| `GET` | `/api/pont/recettes/{id}` | id Notion (avec ou sans tirets) | détail ; `404` si inconnu |
+| `POST` | `/api/pont/recettes/ingredients` | JSON `{"ids": ["…", …]}` (1 à 30) | `{"recettes": [détail…], "inconnus": ["…"]}` |
 
 Une **fiche** : `{"id", "titre", "url", "source_url", "nature", "repas",
 "kcal", "proteines", "nutrition_source"}`.
+
+Un **détail** : la fiche, plus `"nombre_portions"` (portions de base de la
+recette, 4 par défaut), `"ingredients"` et `"ingredients_source"` (`"cache"`
+pour le cache local, `"notion"` pour la copie texte Notion, `null` si aucun).
+Chaque ingrédient : `{"nom", "quantite", "unite", "rayon"}`, avec `quantite`
+un nombre pour `nombre_portions` (`600`, `1.5`) ou `null` (« sel »),
+`unite` une chaîne (`"g"`, `"l"`, `"c. à s."`…) ou `null`, et `rayon` un
+rayon de la liste de courses (`"Fruits & légumes"`, `"Viande & poisson"`…,
+`"Autre"` par défaut). Les champs vides de Notion ou du cache donnent `""`,
+`[]` ou `null`.
+
+**Ingrédients de plusieurs recettes** : un seul appel pour une semaine ; ids
+en double fusionnés, ordre de la demande gardé ; les ids inconnus (ou
+illisibles, journalisés) sont listés dans `inconnus`. Plus de 30 ids, liste
+vide ou ids non texte : 400.
 
 **Recherche** : accents, casse, ponctuation, mots vides (« à la », « de »…),
 pluriels simples, petites fautes et ordre des mots ignorés ; suffixe de site
@@ -360,6 +377,9 @@ curl -s -H "X-API-Key: $CLE" -G "$BASE/api/pont/recettes/recherche" \
 curl -s -H "X-API-Key: $CLE" -H "Content-Type: application/json" \
      -d '{"url": "https://www.marmiton.org/recettes/recette_exemple_12345.aspx"}' \
      "$BASE/api/pont/recettes/import"
+curl -s -H "X-API-Key: $CLE" "$BASE/api/pont/recettes/<id>"
+curl -s -H "X-API-Key: $CLE" -H "Content-Type: application/json" \
+     -d '{"ids": ["<id1>", "<id2>"]}' "$BASE/api/pont/recettes/ingredients"
 ```
 
 ---
@@ -388,6 +408,7 @@ RecetteApp/
 │   │   ├── recettes.py          # Recettes : détail, enrichissement, import
 │   │   ├── nutrition_week.py    # Nutrition de la semaine
 │   │   ├── pont.py              # API pont : fiches, recherche tolérante, import idempotent
+│   │   ├── pont_ingredients.py  # API pont : ingrédients d'une ou plusieurs recettes
 │   │   └── backup.py            # Export, import, réhydratation
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)
