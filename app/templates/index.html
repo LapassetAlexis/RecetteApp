@@ -2,9 +2,9 @@
 {% block title %}Construire un planning{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/builder.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
-<div class="hero">
-    <h1>📅 Construire la semaine</h1>
-    <p>Choisis à la main chaque repas (midi / soir), ses accompagnements, et le nombre de convives.</p>
+<div class="b-head">
+    <h1>Planifier la semaine</h1>
+    <p>Choisis chaque repas, ses accompagnements et le nombre de convives.</p>
 </div>
 
 {% if error %}
@@ -32,6 +32,15 @@
         </div>
     </div>
     <small class="hint" id="range-hint">Période du planning (jour 1 = date de début, max 7 jours).</small>
+    <div class="b-conv">
+        <span class="b-conv-l" id="conv-l">Convives</span>
+        <div class="stepper" role="group" aria-labelledby="conv-l">
+            <button type="button" id="conv-minus" aria-label="Un convive de moins pour tous les repas">−</button>
+            <span class="stepper-n" id="conv-n" aria-live="polite">2</span>
+            <button type="button" id="conv-plus" aria-label="Un convive de plus pour tous les repas">+</button>
+        </div>
+        <small class="hint">Par repas : touche « 👤 » sur la case. Absent : menu « ⋯ ».</small>
+    </div>
 
     <div class="build-wrap">
         <div class="build-grid" id="grid">
@@ -41,38 +50,26 @@
             <!-- lignes injectées en JS -->
         </div>
     </div>
-    <div id="group-legend" class="group-legend"></div>
 
     <input type="hidden" name="meals" id="meals-input">
     <input type="hidden" name="action" id="action-input" value="valider">
     <input type="hidden" name="draft_id" id="draft-id-input" value="{{ draft_id }}">
     <input type="hidden" name="nb_jours" id="nb-jours-input">
-    <small class="hint">
-        👥 convives par repas (<strong>0 = absent</strong>, case grisée).
-        🎨 sur les midis, le badge <strong>G</strong> regroupe (même couleur = même repas).
-    </small>
 
     {# « valider » enregistre puis ouvre la page planning ; la validation du
        brouillon se fait là-bas (décision D1). Semaine validée rouverte : elle
        le reste, d'où des libellés sans « brouillon ». #}
     <div class="build-actions">
         {% if valide and draft_id %}
-        <button type="submit" class="btn btn-secondary btn-lg" id="btn-draft" data-action="brouillon">💾 Enregistrer et continuer</button>
-        <button type="submit" class="btn btn-primary btn-lg" id="btn-b" data-action="valider">✅ Enregistrer les modifications</button>
-        <a href="/planning/{{ draft_id }}" class="btn btn-ghost btn-lg" id="btn-cancel">Annuler</a>
+        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Enregistrer et continuer à modifier">Brouillon</button>
+        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer les modifications et voir le planning">✅ Enregistrer</button>
+        <a href="/planning/{{ draft_id }}" class="btn btn-quiet" id="btn-cancel">Annuler</a>
         {% else %}
-        <button type="submit" class="btn btn-secondary btn-lg" id="btn-draft" data-action="brouillon">💾 Enregistrer le brouillon</button>
-        <button type="submit" class="btn btn-primary btn-lg" id="btn-b" data-action="valider">📅 Enregistrer et voir le planning</button>
+        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Enregistrer le brouillon">Brouillon</button>
+        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer et voir le planning">📅 Enregistrer</button>
         {% endif %}
     </div>
 </form>
-
-{% if planning_id %}
-<div class="card text-center">
-    <p>📋 Dernier planning :</p>
-    <a href="/planning/{{ planning_id }}" class="btn btn-secondary">Voir →</a>
-</div>
-{% endif %}
 
 {% include "partials/_picker.html" %}
 {% endblock %}

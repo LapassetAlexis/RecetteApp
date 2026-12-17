@@ -391,6 +391,83 @@
         });
     }
 
+    // ── Convives : réglage global et absences ──────────────────────────
+    // Valeur affichée par le réglage global : la plus fréquente parmi les
+    // cases actives à convives (2 par défaut).
+    function globalPersons(state, activeDays) {
+        const n = {};
+        Object.values(state).forEach(c => {
+            if (isActiveCell(c, activeDays)) n[c.persons] = (n[c.persons] || 0) + 1;
+        });
+        let best = 2, max = 0;
+        Object.keys(n).forEach(k => { if (n[k] > max) { max = n[k]; best = Number(k); } });
+        return best;
+    }
+    // Réglage global : toutes les cases à convives passent à `n` (1..20) ; les
+    // absences (0) restent des absences.
+    function setAllPersons(state, n) {
+        n = Math.max(1, Math.min(20, parseInt(n) || 1));
+        Object.values(state).forEach(c => { if (c.persons > 0) c.persons = n; });
+        return state;
+    }
+
+    // ── « Même repas que… » (groupes de midis) ──────────────────────────
+    // Jours actifs (période, convives > 0) du groupe `group`, dans l'ordre.
+    function groupDays(state, activeDays, group) {
+        const out = [];
+        for (let d = 1; d <= 7; d++) {
+            const c = state[d + ':midi'];
+            if (c.group === group && isActiveCell(c, activeDays)) out.push(d);
+        }
+        return out;
+    }
+    // Le midi du jour `day` rejoint le groupe du midi `targetDay` (même repas).
+    // targetDay null : il sort de son groupe (« Repas à part »). S'il portait le
+    // repas de son ancien groupe, ce repas reste aux autres jours de ce groupe.
+    // Seul `group` change : le format enregistré est inchangé.
+    function joinGroup(state, activeDays, day, targetDay) {
+        const cell = state[day + ':midi'];
+        if (targetDay === null) { detachMidi(state, activeDays, day); return state; }
+        const target = state[targetDay + ':midi'];
+        if (!target || target.group === cell.group) return state;
+        detachMidi(state, activeDays, day);
+        cell.main = null;
+        cell.accompagnements = [];
+        cell.group = target.group;
+        consolidateGroups(state, activeDays);
+        return state;
+    }
+
+    // ── Mobile : un jour ouvert à la fois ──────────────────────────────
+    // Jour ouvert au chargement : aujourd'hui s'il est dans la période, sinon
+    // le premier jour qui a une case à remplir, sinon le premier jour.
+    function openDayFor(state, activeDays, todayIdx) {
+        if (activeDays.has(todayIdx)) return todayIdx;
+        for (let d = 1; d <= 7; d++) {
+            if (!activeDays.has(d)) continue;
+            for (const m of ['midi', 'soir']) {
+                const c = state[d + ':' + m];
+                if (c.persons > 0 && !c.main && !(m === 'midi' && midiEditorDay(state, activeDays, c.group) !== d)) return d;
+            }
+        }
+        return Math.min(...activeDays);
+    }
+    // Résumé d'un jour replié : « Midi : Poulet rôti +2 · Soir : Soupe ».
+    function daySummary(state, activeDays, d) {
+        return ['midi', 'soir'].map(m => {
+            let c = state[d + ':' + m];
+            const lbl = m === 'midi' ? 'Midi' : 'Soir';
+            if (c.persons === 0) return `${lbl} : absent`;
+            if (m === 'midi') {
+                const ed = midiEditorDay(state, activeDays, c.group);
+                if (ed && ed !== d) c = state[ed + ':midi'];
+            }
+            if (!c.main) return `${lbl} : —`;
+            const n = c.accompagnements.length;
+            return `${lbl} : ${c.main.nom}${n ? ' +' + n : ''}`;
+        }).join(' · ');
+    }
+
     // Groupes de midis à afficher dans la légende : [{group, days:[jours]}],
     // dans l'ordre du premier jour, limités aux jours de la période à convives.
     function legendGroups(state, activeDays) {
@@ -413,7 +490,7 @@
     }
 
     window.Builder = {
-        legendGroups, defaultStart,
+        legendGroups, defaultStart, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
         GROUP_COLORS, BASES, NON_REPAS, parseDate, isoDate, dayInfo, isSideItem, isMainItem,
         initialState, nbDaysInitial, activeDaysFor, hydrateBuilder, midiEditorDay,
         consolidateGroups, rangeDays, serialize, hasMainMeal, snapshot, stepPersons,
@@ -470,32 +547,44 @@
     function sideIcon(a) { return (a.libre || !a.notion_id) ? '📝' : '🥗'; }
 
     // ── Rendu de la grille ─────────────────────────────────────────────
+    // Case allégée : moment, pastille « 👤 2 » (ouvre le compteur de la case),
+    // badge « = Lun » si le midi partage le repas d'autres jours, menu « ⋯ ».
+    let persOpen = null;   // case dont le compteur de convives est ouvert
+    function groupBadge(c) {
+        if (c.moment !== 'midi' || c.persons === 0) return '';
+        const days = groupDays(state, activeDays, c.group);
+        if (days.length < 2) return '';
+        const col = GROUP_COLORS[(c.group - 1) % GROUP_COLORS.length];
+        const ed = days[0];
+        const txt = ed === c.jour ? '+ ' + days.slice(1).map(d => info(d).court).join(', ') : '= ' + info(ed).court;
+        const titre = ed === c.jour ? 'Même repas les midis : ' : 'Même repas que le midi de ';
+        return `<span class="b-group" style="background:${col}" title="${titre}${esc(days.filter(d => d !== c.jour).map(d => info(d).long).join(', '))}">${esc(txt)}</span>`;
+    }
     function cellHtml(c) {
-        const col = c.moment === 'midi' ? GROUP_COLORS[(c.group - 1) % GROUP_COLORS.length] : '';
         const off = c.persons === 0;
+        const col = c.moment === 'midi' ? GROUP_COLORS[(c.group - 1) % GROUP_COLORS.length] : '';
+        const shared = c.moment === 'midi' && !off && groupDays(state, activeDays, c.group).length > 1;
+        const key = `${c.jour}:${c.moment}`;
         // data-moment-label : entête « ☀️ Midi / 🌙 Soir » affichée DANS la case en
         // mobile (les colonnes disparaissent, cf. media query).
         const momentLabel = c.moment === 'midi' ? '☀️ Midi' : '🌙 Soir';
-        let h = `<div class="b-cell${off ? ' off' : ''}" data-moment-label="${momentLabel}" data-key="${c.jour}:${c.moment}"`
-              + (c.moment === 'midi' && !off ? ` style="border-color:${col}"` : '') + '>';
-        h += '<div class="b-top">';
+        let h = `<div class="b-cell${off ? ' off' : ''}${persOpen === key ? ' pers-open' : ''}" data-moment-label="${momentLabel}" data-key="${key}"`
+              + (shared ? ` style="border-color:${col}"` : '') + '>';
         const where = `${dayLabel(c.jour)} ${c.moment}`;
-        // − / + : affichés en mobile seulement (cf. builder.css), cibles 48 px.
-        h += `<div class="b-pers-wrap"><span class="b-pers-lbl">👥</span>`
+        h += '<div class="b-top">';
+        h += `<span class="b-moment">${momentLabel}</span>`;
+        h += `<button type="button" class="b-pers-btn" aria-expanded="${persOpen === key}" aria-label="Convives ${where} : ${off ? 'absent' : c.persons} (modifier)">${off ? 'Absent' : '👤 ' + c.persons}</button>`;
+        h += groupBadge(c);
+        h += `<button type="button" class="b-more" title="Copier, déplacer, restes, même repas que…, absent" aria-label="Actions sur le repas ${where}" aria-haspopup="menu" aria-expanded="false">⋯</button>`;
+        h += '</div>';
+        // Compteur de la case (0 = absent), ouvert par la pastille.
+        h += `<div class="b-pers-wrap stepper" role="group" aria-label="Convives ${where}">`
             + `<button type="button" class="b-step" data-step="-1" aria-label="Un convive de moins ${where}"${c.persons <= 0 ? ' disabled' : ''}>−</button>`
             + `<input type="number" class="b-pers" min="0" max="20" value="${c.persons}" title="Convives (0 = absent)" aria-label="Convives ${where} (0 = absent)">`
             + `<button type="button" class="b-step" data-step="1" aria-label="Un convive de plus ${where}"${c.persons >= 20 ? ' disabled' : ''}>+</button></div>`;
-        h += '<div class="b-tools">';
-        if (c.moment === 'midi') {
-            h += `<button type="button" class="b-group" style="background:${col}" title="Groupe : même couleur = même repas" aria-label="Groupe ${c.group} du midi ${dayLabel(c.jour)} : changer de groupe" aria-haspopup="true">G${c.group}</button>`;
-        }
-        // Menu « ⋯ » (copier, déplacer, restes) : cases qui portent leur propre repas.
-        if (c.main && !off && !isFollowerMidi(state, activeDays, c)) {
-            h += `<button type="button" class="b-more" title="Copier, déplacer, restes…" aria-label="Actions sur le repas ${where}" aria-haspopup="menu" aria-expanded="false">⋯</button>`;
-        }
-        h += '</div></div>';
+        if (off) return h + '</div>';
         // Midi suiveur (pas le jour éditeur du groupe) : repas en lecture seule.
-        if (c.moment === 'midi' && !off) {
+        if (c.moment === 'midi') {
             const ed = midiEditorDay(state, activeDays, c.group);
             if (ed && ed !== c.jour) {
                 const src = state[ed + ':midi'];
@@ -506,8 +595,7 @@
                 } else {
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court} <em>(à définir)</em></small>`;
                 }
-                h += '</div>';
-                return h;
+                return h + '</div>';
             }
         }
         if (c.main) {
@@ -520,8 +608,7 @@
         } else {
             h += `<button type="button" class="b-add" data-act="pick-main">+ choisir un repas</button>`;
         }
-        h += '</div>';
-        return h;
+        return h + '</div>';
     }
 
     // ── Date range « Du / Au » → période contiguë de N jours ───────────
@@ -564,42 +651,47 @@
         }
     }
 
+    // Mobile : jour ouvert (les autres sont repliés en deux lignes). Sur
+    // ordinateur, .b-day est en display: contents et tout reste visible.
+    const todayIdx = () => {
+        const st = startDate();
+        if (!st) return 0;
+        const now = new Date();
+        return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - st) / 86400000) + 1;
+    };
+    let openDay = null;
     function renderGridOnce() {
         consolidateGroups(state, activeDays);  // un seul repas par groupe (sur le 1er jour actif)
         syncEndInput();
+        if (openDay === null || (openDay !== 0 && !activeDays.has(openDay))) openDay = openDayFor(state, activeDays, todayIdx());
         const grid = $('grid');
         grid.querySelectorAll('.b-row-el').forEach(e => e.remove());
         for (let d = 1; d <= 7; d++) {
             if (!activeDays.has(d)) continue;   // jour non sélectionné : masqué
-            const label = document.createElement('div');
-            label.className = 'b-rowlabel b-row-el';
-            label.textContent = dayLabel(d);
-            grid.appendChild(label);
-            for (const m of ['midi', 'soir']) {
-                const wrap = document.createElement('div');
-                wrap.innerHTML = cellHtml(state[d + ':' + m]);
-                const cellEl = wrap.firstChild;
-                cellEl.classList.add('b-row-el');  // pour être retiré au prochain rendu
-                grid.appendChild(cellEl);
-            }
+            const day = document.createElement('section');
+            day.className = 'b-day b-row-el' + (d === openDay ? ' open' : '');
+            day.dataset.jour = d;
+            day.setAttribute('aria-label', `${info(d).long} ${info(d).date}`);
+            day.innerHTML = `<button type="button" class="b-day-h" aria-expanded="${d === openDay}">`
+                + `<span class="b-day-t">${esc(dayLabel(d))}</span>`
+                + `<span class="b-day-s">${esc(daySummary(state, activeDays, d))}</span></button>`
+                + `<div class="b-rowlabel">${esc(dayLabel(d))}</div>`
+                + cellHtml(state[d + ':midi']) + cellHtml(state[d + ':soir']);
+            grid.appendChild(day);
         }
-        renderLegend();
+        $('conv-n').textContent = globalPersons(state, activeDays);
         bindCells();
-    }
-
-    // Légende : groupes des midis de la période qui ont des convives (un jour
-    // hors période ou absent ne partage aucun repas).
-    function renderLegend() {
-        $('group-legend').innerHTML = legendGroups(state, activeDays).map(({ group, days }) => {
-            const col = GROUP_COLORS[(group - 1) % GROUP_COLORS.length];
-            const labels = days.map(d => info(d).court);
-            return `<span class="gl-item" style="--g:${col}"><span class="gl-dot"></span>`
-                + `${labels.join(' + ')}${labels.length > 1 ? ' = même repas' : ''}</span>`;
-        }).join('');
     }
 
     // ── Interactions des cases ─────────────────────────────────────────
     function bindCells() {
+        document.querySelectorAll('.b-day-h').forEach(hb => hb.addEventListener('click', () => {
+            const d = parseInt(hb.closest('.b-day').dataset.jour);
+            openDay = openDay === d ? 0 : d;
+            renderGrid();
+            const again = document.querySelector(`.b-day[data-jour="${d}"] .b-day-h`);
+            if (again) { again.focus(); again.scrollIntoView({block: 'nearest'}); }
+        }));
         document.querySelectorAll('.b-cell').forEach(cell => {
             const c = state[cell.dataset.key];
             const pers = cell.querySelector('.b-pers');
@@ -619,8 +711,12 @@
                     if (again && !again.disabled) again.focus();
                 });
             });
-            const gb = cell.querySelector('.b-group');
-            if (gb) gb.addEventListener('click', e => { e.stopPropagation(); openGroupPicker(gb, c); });
+            cell.querySelector('.b-pers-btn').addEventListener('click', () => {
+                persOpen = persOpen === cell.dataset.key ? null : cell.dataset.key;
+                renderGrid();
+                const again = document.querySelector(`.b-cell[data-key="${cell.dataset.key}"] ${persOpen ? '.b-pers' : '.b-pers-btn'}`);
+                if (again) again.focus();
+            });
             const mb = cell.querySelector('.b-more');
             if (mb) mb.addEventListener('click', e => { e.stopPropagation(); openMealMenu(mb, cell.dataset.key); });
             cell.querySelectorAll('[data-act]').forEach(btn => {
@@ -633,39 +729,6 @@
                 });
             });
         });
-    }
-
-    // ── Sélecteur de groupe (couleur) ──────────────────────────────────
-    let groupPicker = null;
-    function closeGroupPicker() { if (groupPicker) { groupPicker.remove(); groupPicker = null; } }
-    document.addEventListener('click', closeGroupPicker);
-    function openGroupPicker(gb, c) {
-        closeGroupPicker();
-        closeMealMenu(false);
-        const pop = document.createElement('div');
-        pop.className = 'group-picker';
-        GROUP_COLORS.forEach((col, idx) => {
-            const sw = document.createElement('button');
-            sw.type = 'button';
-            sw.className = 'group-sw';
-            sw.style.background = col;
-            sw.title = 'Groupe ' + (idx + 1);
-            sw.setAttribute('aria-label', 'Groupe ' + (idx + 1));
-            sw.setAttribute('aria-pressed', c.group === idx + 1 ? 'true' : 'false');
-            if (c.group === idx + 1) sw.classList.add('sel');
-            sw.addEventListener('click', ev => {
-                ev.stopPropagation();
-                c.group = idx + 1;
-                closeGroupPicker();
-                renderGrid();
-            });
-            pop.appendChild(sw);
-        });
-        document.body.appendChild(pop);
-        const r = gb.getBoundingClientRect();
-        pop.style.left = (window.scrollX + r.left) + 'px';
-        pop.style.top = (window.scrollY + r.bottom + 4) + 'px';
-        groupPicker = pop;
     }
 
     // ── Menu « ⋯ » d'une case : copier, déplacer, restes ───────────────
@@ -701,6 +764,7 @@
         pop.innerHTML = '';
         const done = (msg, focusKey) => {
             closeMealMenu(false);
+            if (focusKey) openDay = parseInt(focusKey);   // mobile : jour de la case visée ouvert
             renderGrid();
             const target = focusKey && document.querySelector(`.b-cell[data-key="${focusKey}"]`);
             if (target) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -723,22 +787,69 @@
                     }
                 }));
             });
+        } else if (view === 'join') {
+            pop.appendChild(menuItem('← Retour', () => fillMealMenu(fromKey, 'root')));
+            const c = state[fromKey];
+            const autres = [];
+            for (let d = 1; d <= 7; d++) {
+                const m = state[d + ':midi'];
+                if (d !== c.jour && isActiveCell(m, activeDays) && m.group !== c.group) autres.push(d);
+            }
+            // Un seul choix par groupe : son premier jour (celui qui porte le repas).
+            const vus = new Set();
+            autres.forEach(d => {
+                const g = state[d + ':midi'].group;
+                if (vus.has(g)) return;
+                vus.add(g);
+                const jours = groupDays(state, activeDays, g);
+                const ed = state[jours[0] + ':midi'];
+                const nom = ed.main ? ` <small>(${esc(ed.main.nom)})</small>` : '';
+                pop.appendChild(menuItem(esc(jours.map(j => info(j).long).join(', ')) + ' · Midi' + nom, () => {
+                    joinGroup(state, activeDays, c.jour, d);
+                    done('Même repas que ' + info(jours[0]).long + ' midi', fromKey);
+                }));
+            });
+            if (groupDays(state, activeDays, c.group).length > 1) {
+                pop.appendChild(menuItem('✂️ Repas à part', () => {
+                    joinGroup(state, activeDays, c.jour, null);
+                    done(info(c.jour).long + ' midi : repas à part', fromKey);
+                }));
+            }
+            if (!pop.querySelector('.b-menu-item:not(:first-child)')) {
+                pop.insertAdjacentHTML('beforeend', '<div class="b-menu-empty">Aucun autre midi dans la période.</div>');
+            }
         } else {
-            const lt = leftoversTarget(state, activeDays, fromKey);
-            pop.appendChild(menuItem('📋 Copier vers…', () => fillMealMenu(fromKey, 'copy')));
-            pop.appendChild(menuItem('➡️ Déplacer vers…', () => fillMealMenu(fromKey, 'move')));
-            pop.appendChild(menuItem(
-                lt ? `🍱 Restes → ${esc(cellLabel(lt))}` : '🍱 Restes → midi suivant <small>(hors période)</small>',
-                () => {
-                    const to = applyLeftovers(state, activeDays, fromKey);
-                    if (to) done('Restes prévus ' + cellLabel(to), to);
-                }, !lt));
+            const c = state[fromKey];
+            if (c.main && c.persons > 0 && !isFollowerMidi(state, activeDays, c)) {
+                const lt = leftoversTarget(state, activeDays, fromKey);
+                pop.appendChild(menuItem('📋 Copier vers…', () => fillMealMenu(fromKey, 'copy')));
+                pop.appendChild(menuItem('➡️ Déplacer vers…', () => fillMealMenu(fromKey, 'move')));
+                pop.appendChild(menuItem(
+                    lt ? `🍱 Restes → ${esc(cellLabel(lt))}` : '🍱 Restes → midi suivant <small>(hors période)</small>',
+                    () => {
+                        const to = applyLeftovers(state, activeDays, fromKey);
+                        if (to) done('Restes prévus ' + cellLabel(to), to);
+                    }, !lt));
+            }
+            if (c.moment === 'midi' && c.persons > 0) {
+                pop.appendChild(menuItem('🔗 Même repas que…', () => fillMealMenu(fromKey, 'join')));
+            }
+            if (c.persons > 0) {
+                pop.appendChild(menuItem('🚫 Absent <small>(0 convive)</small>', () => {
+                    c.persons = 0;
+                    done(cellLabel(fromKey) + ' : absent', fromKey);
+                }));
+            } else {
+                pop.appendChild(menuItem('✅ Présent', () => {
+                    c.persons = globalPersons(state, activeDays);
+                    done(cellLabel(fromKey) + ' : ' + c.persons + ' convives', fromKey);
+                }));
+            }
         }
         const first = pop.querySelector('.b-menu-item:not([disabled])');
         if (first) first.focus();
     }
     function openMealMenu(btn, fromKey) {
-        closeGroupPicker();
         closeMealMenu(false);
         const pop = document.createElement('div');
         pop.className = 'b-menu';
@@ -765,12 +876,6 @@
             },
         });
     }
-
-    // Échap : le menu ⋯ et le picker se ferment par Common.modal ; reste le
-    // sélecteur de groupe.
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && groupPicker) closeGroupPicker();
-    });
 
     // ── Sérialisation + submit ─────────────────────────────────────────
     // Le bouton cliqué détermine l'action (brouillon vs valider).
@@ -803,6 +908,12 @@
     $('week_start').addEventListener('change', renderGrid);
     // Date de fin : recalcule la durée de la période depuis le range.
     $('week_end').addEventListener('change', applyRange);
+    // Convives : réglage global (les absences restent des absences).
+    ['conv-minus', 'conv-plus'].forEach(id => $(id).addEventListener('click', () => {
+        const n = globalPersons(state, activeDays) + (id === 'conv-plus' ? 1 : -1);
+        setAllPersons(state, n);
+        renderGrid();
+    }));
 
     renderGrid();
 

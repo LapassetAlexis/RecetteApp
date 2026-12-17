@@ -14,6 +14,7 @@ from tests.e2e.fake_notion import AUJOURDHUI_SERVEUR
 from tests.e2e.outils import (
     cellule,
     choisir_plat,
+    menu_case,
     periode,
     prochain,
     semaine,
@@ -181,9 +182,9 @@ def test_periode_dernier_jour_absent(page: Page, server):
     periode(page, debut.isoformat(), fin.isoformat())
     choisir_plat(page, "1:soir", "Soupe de potiron")
     for key in ("4:midi", "4:soir"):
-        champ = cellule(page, key).locator(".b-pers")
-        champ.fill("0")
-        champ.press("Tab")  # change natif au blur → re-rendu de la grille
+        menu_case(page, key, "Absent")          # « 0 = absent » par le menu ⋯
+        expect(cellule(page, key)).to_have_class(re.compile(r"\boff\b"))
+        expect(cellule(page, key).locator(".b-pers-btn")).to_have_text("Absent")
     page.click("#btn-draft")
     page.wait_for_url(re.compile(r"/\?draft=\d+&saved=1$"))
     pid = int(re.search(r"draft=(\d+)", page.url).group(1))

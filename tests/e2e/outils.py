@@ -69,6 +69,23 @@ def cellule(page: Page, key: str):
     return page.locator(f'.b-cell[data-key="{key}"]')
 
 
+def ouvrir_jour(page: Page, key: str) -> None:
+    """Mobile : ouvre le jour de la case `key` (un seul jour ouvert à la fois).
+    Sans effet sur ordinateur, où tous les jours sont visibles."""
+    jour = page.locator(f'.b-day[data-jour="{key.split(":")[0]}"]')
+    entete = jour.locator(".b-day-h")
+    if entete.is_visible() and entete.get_attribute("aria-expanded") != "true":
+        entete.click()
+        expect(jour).to_have_class(re.compile(r"\bopen\b"))
+
+
+def menu_case(page: Page, key: str, entree: str) -> None:
+    """Ouvre le menu « ⋯ » de la case puis choisit l'entrée qui contient `entree`."""
+    ouvrir_jour(page, key)
+    cellule(page, key).locator(".b-more").click()
+    page.locator(".b-menu .b-menu-item", has_text=entree).first.click()
+
+
 def _choisir_dans_picker(page: Page, recherche: str, nom: str) -> None:
     expect(page.locator("#pk")).to_have_class(re.compile(r"\bopen\b"))
     page.fill("#pk-search", recherche)
@@ -78,12 +95,14 @@ def _choisir_dans_picker(page: Page, recherche: str, nom: str) -> None:
 
 
 def choisir_plat(page: Page, key: str, nom: str, recherche: str | None = None) -> None:
+    ouvrir_jour(page, key)
     cellule(page, key).locator('[data-act="pick-main"]').click()
     _choisir_dans_picker(page, recherche or nom, nom)
     expect(cellule(page, key).locator(".b-main")).to_contain_text(nom)
 
 
 def ajouter_accompagnement(page: Page, key: str, nom: str) -> None:
+    ouvrir_jour(page, key)
     cellule(page, key).locator('[data-act="add-side"]').click()
     _choisir_dans_picker(page, nom, nom)
     expect(cellule(page, key).locator(".b-side")).to_contain_text([nom])

@@ -11,6 +11,7 @@ from playwright.sync_api import Browser, Page, expect
 from tests.e2e.outils import (
     cellule,
     choisir_plat,
+    menu_case,
     pas_de_defilement_horizontal,
     periode,
     semaine,
@@ -120,38 +121,51 @@ def test_picker_et_menu_piege_a_focus(page: Page, server):
     expect(plus).to_have_attribute("aria-expanded", "false")
 
 
-def test_groupes_sept_couleurs_et_legende_de_la_periode(page: Page, server):
+def test_meme_repas_que_par_le_menu_et_badge_si_plusieurs_jours(page: Page, server):
+    """Lot 7 : plus de sélecteur de couleur ni de légende ; le badge « = Lun »
+    n'apparaît que sur un groupe de plusieurs jours, réglé par « Même repas
+    que… » dans le menu ⋯. Le champ `group` envoyé garde son format."""
     page.goto(server + "/")
-    # 4 jours du mercredi au samedi : la légende ne cite aucun autre jour.
-    periode(page, "2026-12-09", "2026-12-12")
-    legende = page.locator("#group-legend")
-    expect(legende).to_contain_text("Mer")
-    texte = legende.text_content()
-    for jour in ("Dim", "Lun", "Mar"):
-        assert jour not in texte, texte
+    periode(page, "2026-12-07", "2026-12-13")            # lundi → dimanche
+    expect(page.locator("#group-legend")).to_have_count(0)
+    expect(page.locator(".group-sw")).to_have_count(0)
+    # Groupes par défaut : Lun+Mar, Mer+Jeu+Ven ; Sam et Dim seuls.
+    expect(cellule(page, "1:midi").locator(".b-group")).to_have_text("+ Mar")
+    expect(cellule(page, "2:midi").locator(".b-group")).to_have_text("= Lun")
+    expect(cellule(page, "4:midi").locator(".b-group")).to_have_text("= Mer")
+    expect(cellule(page, "6:midi").locator(".b-group")).to_have_count(0)
+    expect(cellule(page, "1:soir").locator(".b-group")).to_have_count(0)
 
-    # Semaine pleine, un groupe par midi : 7 couleurs différentes.
-    periode(page, "2026-12-07", "2026-12-13")
-    for j in range(1, 8):
-        cellule(page, f"{j}:midi").locator(".b-group").click()
-        expect(page.locator(".group-sw")).to_have_count(7)
-        page.locator(".group-sw").nth(j - 1).click()
-    couleurs = page.locator(".b-group").evaluate_all(
-        "els => els.map(e => getComputedStyle(e).backgroundColor)")
-    assert len(couleurs) == 7 and len(set(couleurs)) == 7, couleurs
-    expect(legende.locator(".gl-item")).to_have_count(7)
+    # Samedi midi = même repas que lundi.
+    choisir_plat(page, "1:midi", "Poulet rôti")
+    menu_case(page, "6:midi", "Même repas que")
+    page.locator(".b-menu .b-menu-item", has_text="Lundi, Mardi · Midi").click()
+    expect(cellule(page, "6:midi").locator(".b-group")).to_have_text("= Lun")
+    expect(cellule(page, "6:midi").locator(".b-main.ro")).to_contain_text("Poulet rôti")
+    expect(cellule(page, "1:midi").locator(".b-group")).to_have_text("+ Mar, Sam")
+
+    # Mardi : repas à part → plus de badge.
+    menu_case(page, "2:midi", "Même repas que")
+    page.locator(".b-menu .b-menu-item", has_text="Repas à part").click()
+    expect(cellule(page, "2:midi").locator(".b-group")).to_have_count(0)
+    groupes = page.evaluate("""() => { const s = document.getElementById('meals-input');
+        document.getElementById('bf').dispatchEvent(new Event('submit', {cancelable: true}));
+        return JSON.parse(s.value).filter(c => c.moment === 'midi').map(c => c.group); }""")
+    assert all(isinstance(g, int) for g in groupes) and len(groupes) == 7
+    assert groupes[0] == groupes[5] != groupes[1]
 
 
 def test_constructeur_libelles_et_date_du_jour(page: Page, server):
     page.goto(server + "/")
     expect(page.locator("#week_start")).to_have_value(date.today().isoformat())
-    expect(page.locator("#btn-b")).to_have_text("📅 Enregistrer et voir le planning")
+    expect(page.locator("#btn-b")).to_have_text("📅 Enregistrer")
+    expect(page.locator("#btn-draft")).to_have_text("Brouillon")
     expect(page.locator(".edit-banner")).to_have_count(0)
 
     pid = _trois_jours_quatre_vides(page, server, "2026-10-07")
     page.goto(f"{server}/?planning={pid}")
     expect(page.locator(".edit-banner")).to_contain_text("semaine validée du 07/10/2026")
     expect(page.locator("#week_start")).to_have_value("2026-10-07")   # date gardée
-    expect(page.locator("#btn-b")).to_have_text("✅ Enregistrer les modifications")
+    expect(page.locator("#btn-b")).to_have_text("✅ Enregistrer")
     page.click("#btn-cancel")
     page.wait_for_url(f"{server}/planning/{pid}")

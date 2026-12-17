@@ -4,7 +4,7 @@ constructeur, la page planning et la liste de courses publique."""
 import pytest
 from playwright.sync_api import Browser, expect
 
-from tests.e2e.outils import pas_de_defilement_horizontal, semaine, semaine_validee
+from tests.e2e.outils import ouvrir_jour, pas_de_defilement_horizontal, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -27,10 +27,11 @@ def test_pas_de_defilement_horizontal_en_390(mobile, server):
     pid = semaine_validee(mobile, server, cases, "2026-10-21")
 
     mobile.goto(server + "/")
-    expect(mobile.locator(".b-rowlabel").first).to_be_visible()
+    expect(mobile.locator(".b-day-h").first).to_be_visible()
     pas_de_defilement_horizontal(mobile)
 
     mobile.goto(f"{server}/?planning={pid}")
+    ouvrir_jour(mobile, "1:midi")
     expect(mobile.locator('.b-cell[data-key="1:midi"] .b-main')).to_be_visible()
     pas_de_defilement_horizontal(mobile)
 

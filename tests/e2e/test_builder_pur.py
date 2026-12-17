@@ -133,3 +133,27 @@ def test_filtres_du_picker_et_nom_piege(B, page: Page):
     assert r["rapide"] == ["Poulet rôti"]
     assert r["briques"] == ["Riz"]
     assert r["esc"] == "Salade &quot;César&quot; &lt;b&gt;x&lt;/b&gt;"
+
+
+def test_convives_globaux_et_meme_repas(B):
+    r = B("""
+        const s = B.initialState(), all = B.activeDaysFor(7);
+        s['3:soir'].persons = 0;
+        B.setAllPersons(s, 5);
+        const pers = [s['1:midi'].persons, s['3:soir'].persons, B.globalPersons(s, all)];
+        // Lundi porte le repas du groupe 1 (lun + mar) ; samedi le rejoint.
+        s['1:midi'].main = {notion_id: 'p1', nom: 'Poulet', nature: 'Recette'};
+        s['6:midi'].main = {notion_id: 'g1', nom: 'Gratin', nature: 'Recette'};
+        B.joinGroup(s, all, 6, 1);
+        const apres = {g6: s['6:midi'].group, main6: s['6:midi'].main, jours: B.groupDays(s, all, 1)};
+        // Lundi part « à part » : mardi garde le poulet.
+        B.joinGroup(s, all, 1, null);
+        B.consolidateGroups(s, all);
+        return {pers, apres, mardi: s['2:midi'].main && s['2:midi'].main.nom, g1: s['1:midi'].group,
+                resume: B.daySummary(s, all, 2), ouvert: B.openDayFor(s, all, 9)};
+    """)
+    assert r["pers"] == [5, 0, 5]
+    assert r["apres"] == {"g6": 1, "main6": None, "jours": [1, 2, 6]}
+    assert r["mardi"] == "Poulet" and r["g1"] != 1
+    assert r["resume"] == "Midi : Poulet · Soir : —"
+    assert r["ouvert"] == 1                     # aujourd'hui hors période : 1er jour à remplir

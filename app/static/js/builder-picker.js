@@ -33,6 +33,12 @@
         return b;
     }
     const refilter = () => { pkShown = PICKER_PAGE; buildFilters(); renderPkList(); };
+    // « Filtres (n) » : Nature et Base repliés ; n = filtres actifs du repli.
+    function syncToggle() {
+        const n = (pkNature ? 1 : 0) + (pkBase ? 1 : 0);
+        $('pk-toggle-n').textContent = n ? ` (${n})` : '';
+        $('pk-toggle').classList.toggle('sel', n > 0);
+    }
 
     function buildFilters() {
         const nat = $('pk-nature');
@@ -45,6 +51,7 @@
         [['', 'Toutes bases'], ...BASES.map(b => [b, b])].forEach(([v, lbl]) => {
             bs.appendChild(chip(lbl, pkBase === v, () => { pkBase = v; refilter(); }));
         });
+        syncToggle();
         const ex = $('pk-extra');
         ex.innerHTML = '';
         const season = seasonOf(new Date());
@@ -57,22 +64,23 @@
         });
     }
 
+    // Ligne de résultat (64 px) : vignette, nom, une ligne de faits.
     function cardHtml(it, today) {
         const img = it.image
-            ? `<img class="recipe-img" src="${esc(it.image)}" alt="" loading="lazy">`
-            : `<span class="recipe-img recipe-img-ph" aria-hidden="true">🍽️</span>`;
-        const natChip = it.nature === 'Ingrédient'
-            ? `<span class="chip chip-base">🧱 Ingrédient</span>` : '';
+            ? `<img class="pk-img" src="${esc(it.image)}" alt="" loading="lazy">`
+            : `<span class="pk-img pk-img-ph" aria-hidden="true">🍽️</span>`;
+        const faits = [];
         const recent = recencyLabel(it.usage && it.usage.last, today);
-        const recentChip = recent ? `<span class="chip pk-recent">🕒 ${esc(recent)}</span>` : '';
+        if (recent) faits.push(`<span class="pk-recent">🕒 ${esc(recent)}</span>`);
+        if (it.nature === 'Ingrédient') faits.push('🧱 Ingrédient');
+        if (it.etat === 'À essayer') faits.push('🧪 À essayer');
+        if (it.duree > 0) faits.push(`⏱ ${it.duree} min`);
+        (it.repas || []).forEach(t => faits.push(esc(t)));
+        (it.base || []).forEach(b => faits.push(esc(b)));
         const stars = noteValue(it.note);
-        const noteChip = stars ? `<span class="chip chip-note" aria-label="Note ${stars} sur 5">${'⭐'.repeat(stars)}</span>` : '';
-        const tryChip = it.etat === 'À essayer' ? `<span class="chip chip-etat">🧪 À essayer</span>` : '';
-        const duree = it.duree > 0 ? `<span class="chip chip-duree">⏱ ${it.duree} min</span>` : '';
-        const repas = (it.repas || []).map(t => `<span class="chip chip-repas">${esc(t)}</span>`).join('');
-        const base = (it.base || []).map(b => `<span class="chip chip-base">${esc(b)}</span>`).join('');
-        return `${img}<span class="recipe-title">${esc(it.nom)}</span>`
-            + `<span class="recipe-meta">${recentChip}${natChip}${tryChip}${noteChip}${duree}${repas}${base}</span>`;
+        if (stars) faits.push(`<span class="pk-note" aria-label="Note ${stars} sur 5">★ ${stars}</span>`);
+        return `${img}<span class="pk-txt"><span class="recipe-title">${esc(it.nom)}</span>`
+            + `<span class="pk-meta">${faits.join(' · ')}</span></span>`;
     }
 
     function renderPkList() {
@@ -118,13 +126,13 @@
             list.insertAdjacentHTML('beforeend', `<div class="pk-empty">${msg}</div>`);
             return;
         }
-        // Cartes façon page « Recettes » (classes globales réutilisées), en <button>.
+        // Résultats en lignes (<button>), le premier visible sans défiler en 390 × 844.
         const grid = document.createElement('div');
-        grid.className = 'recettes-grid';
+        grid.className = 'pk-rows';
         items.slice(0, pkShown).forEach(it => {
             const card = document.createElement('button');
             card.type = 'button';
-            card.className = 'card recipe-card pk-card';
+            card.className = 'pk-card';
             card.innerHTML = cardHtml(it, today);
             card.addEventListener('click', () => choose(it));
             grid.appendChild(card);
@@ -152,6 +160,8 @@
         pkShown = PICKER_PAGE; onChange = cb || null;
         $('pk-title').textContent = mode === 'main' ? 'Choisir le repas principal' : 'Choisir un accompagnement';
         $('pk-search').value = '';
+        $('pk-plus').hidden = true;
+        $('pk-toggle').setAttribute('aria-expanded', 'false');
         buildFilters();
         renderPkList();
         if (handle) return;
@@ -190,6 +200,11 @@
     }
 
     $('pk-close').addEventListener('click', close);
+    $('pk-toggle').addEventListener('click', () => {
+        const plus = $('pk-plus');
+        plus.hidden = !plus.hidden;
+        $('pk-toggle').setAttribute('aria-expanded', String(!plus.hidden));
+    });
     $('pk').addEventListener('click', e => { if (e.target.id === 'pk') close(); });
     // Recherche temporisée (120 ms) : pas de re-rendu à chaque frappe.
     let searchTimer = null;
