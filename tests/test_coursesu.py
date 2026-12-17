@@ -14,7 +14,6 @@ from app.services.coursesu_texte import (
     classer_historique,
     decode_offre,
     format_proche,
-    parse_liste,
     prix_unitaire_effectif,
     promo_plus_interessante,
     qte_badge,
@@ -29,30 +28,6 @@ def produit(pid, nom, prix, unite, per="l", package="6 x 1 L", rayon=RAYON_LAIT,
     return {"pid": pid, "ean": None, "name": nom, "brand": kw.pop("brand", "PRODUIT U"), "price": prix,
             "unitPrice": {"value": unite, "per": per}, "oldPrice": None, "offer": None, "badge": None,
             "promotion": None, "package": package, "aisle": rayon, "url": None, **kw}
-
-
-# ── Liste saisie ─────────────────────────────────────────────────────
-
-def test_parse_liste_quantites_et_puces():
-    lignes = parse_liste("- lait demi-écrémé\n2 yaourts nature\npain de mie x3\n\n* beurre (2)\n3x oeufs\n")
-    assert lignes == [
-        {"article": "lait demi-écrémé", "quantite": 1},
-        {"article": "yaourts nature", "quantite": 2},
-        {"article": "pain de mie", "quantite": 3},
-        {"article": "beurre", "quantite": 2},
-        {"article": "oeufs", "quantite": 3},
-    ]
-
-
-def test_parse_liste_garde_les_mesures_et_fusionne_les_doublons():
-    lignes = parse_liste("500 g de farine\nLait demi-écrémé\n2 lait demi ecreme\n99 bananes")
-    assert lignes[0] == {"article": "500 g de farine", "quantite": 1}
-    assert lignes[1] == {"article": "Lait demi-écrémé", "quantite": 3}
-    assert lignes[2] == {"article": "99 bananes", "quantite": 1}
-
-
-def test_parse_liste_plafonne_a_24():
-    assert parse_liste("lait x20\nlait x10") == [{"article": "lait", "quantite": 24}]
 
 
 # ── Badges et offres ─────────────────────────────────────────────────

@@ -13,7 +13,25 @@
     let lignes = [];   // état de l'écran de validation
 
     function euros(v) { return (typeof v === 'number') ? v.toFixed(2).replace('.', ',') + ' €' : '—'; }
-    function parUnite(pu) { return pu && typeof pu.value === 'number' ? euros(pu.value) + '/' + esc(pu.per) : ''; }
+    function parUnite(pu) { return pu && typeof pu.value === 'number' ? euros(pu.value) + '/' + esc(pu.per === 'piece' ? 'pce' : pu.per) : ''; }
+
+    // Même ordre que le serveur : au kg / L croissant, puis à la pièce, puis sans prix unitaire.
+    function rangPrix(c) {
+        const pc = c.prix_comparable;
+        if (!pc || typeof pc.value !== 'number') return [2, 0];
+        return [(pc.per === 'kg' || pc.per === 'l') ? 0 : 1, pc.value];
+    }
+    function trierParPrix(liste) {
+        return liste.map((c, i) => [rangPrix(c), i, c])
+            .sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1]).map(x => x[2]);
+    }
+
+    // Produit choisi : la quantité suit sa conversion, sauf si elle a été saisie à la main.
+    function choisir(l, p) {
+        l.choix = p || null;
+        l.conversion = p && p.conversion ? p.conversion : null;
+        if (l.conversion && !l.qteManuelle) l.quantite = l.conversion.quantite;
+    }
 
     function montrerLien(message, lien) {
         const box = $('cu-lien');
@@ -81,22 +99,30 @@
 
     function rendreLigne(l, i) {
         const [label, cls] = STATUTS[l.statut] || STATUTS.a_choisir;
-        const options = (l.candidats || []).map(c =>
-            `<option value="${esc(c.pid)}"${c.pid === choixPid(l) ? ' selected' : ''}>${esc(c.libelle || c.pid)} — ${euros(c.prix)}${c.deja_achete ? ' ★' : ''}${c.offre ? ' · ' + esc(c.offre.libelle) : ''}</option>`).join('');
+        const options = (l.candidats || []).map(c => {
+            const pu = parUnite(c.prix_comparable) || 'prix au kg inconnu';
+            const achat = c.deja_achete ? ` ★ acheté ${c.frequence || 1}×` : '';
+            return `<option value="${esc(c.pid)}"${c.pid === choixPid(l) ? ' selected' : ''}>${pu} · ${esc(c.libelle || c.pid)} — ${euros(c.prix)}${achat}${c.offre ? ' · ' + esc(c.offre.libelle) : ''}</option>`;
+        }).join('');
+        const conv = l.conversion && l.conversion.detail
+            ? `<div class="cu-conv">📦 ${esc(l.conversion.detail)}${l.qteManuelle ? ' (quantité modifiée à la main)' : ''}</div>` : '';
+        const besoin = l.texte && l.texte !== l.article ? ` <span class="cu-besoin">${esc(l.texte)}</span>` : '';
+        const rayon = l.rayon ? `<span class="cu-rayon">${esc(l.rayon)}</span>` : '';
         const promo = l.promo ? `<div class="cu-promo">💡 ${produitHtml(l.promo)}
             <br>≈ ${Math.round(l.promo.gain * 100)} % moins cher au ${esc((l.promo.prix_effectif || {}).per || 'kg/L')}
             <button type="button" class="btn btn-sm btn-secondary" data-promo="${i}">Prendre la promo</button></div>` : '';
         return `<div class="cu-ligne${l.retiree ? ' cu-retiree' : ''}" data-i="${i}">
             <div class="cu-tete">
-                <label class="cu-garde"><input type="checkbox" data-garde="${i}"${l.retiree ? '' : ' checked'}> <strong>${esc(l.article)}</strong></label>
-                <span class="cu-st ${cls}">${label}</span>
+                <label class="cu-garde"><input type="checkbox" data-garde="${i}"${l.retiree ? '' : ' checked'}> <strong>${esc(l.article)}</strong>${besoin}</label>
+                <span class="cu-tags">${rayon}<span class="cu-st ${cls}">${label}</span></span>
             </div>
             <div class="cu-raison">${esc(l.raison || '')}</div>
             <div class="cu-choix">${produitHtml(l.choix)}</div>
+            ${conv}
             <div class="cu-ctrl">
                 <label>Qté <input type="number" min="1" max="24" value="${l.quantite}" data-qte="${i}"></label>
                 ${options ? `<select data-cand="${i}" aria-label="Produit pour ${esc(l.article)}"><option value="">— choisir —</option>${options}</select>` : ''}
-                <span class="cu-cherche"><input type="search" placeholder="Autre recherche" data-q="${i}" value="${esc(l.article)}">
+                <span class="cu-cherche"><input type="search" placeholder="Autre recherche" data-q="${i}" value="${esc(l.article)}" aria-label="Autre recherche pour ${esc(l.article)}">
                 <button type="button" class="btn btn-sm btn-ghost" data-chercher="${i}">🔎</button></span>
             </div>
             ${promo}
@@ -106,6 +132,15 @@
     function rendre() {
         $('cu-validation').hidden = !lignes.length;
         $('cu-lignes').innerHTML = lignes.map(rendreLigne).join('');
+    }
+
+    // Repas sans liste d'ingrédients et titres de la liste : jamais rapprochés.
+    function rendreACote(r) {
+        const repas = (r && r.repas) || [], titres = (r && r.ignorees) || [];
+        const box = $('cu-a-cote');
+        box.hidden = !repas.length && !titres.length;
+        box.innerHTML = (repas.length ? `<div><strong>🍽️ Repas sans liste d'ingrédients</strong> (non cherchés) : ${repas.map(esc).join(' · ')}</div>` : '') +
+            (titres.length ? `<div class="cu-titres">Titres ignorés : ${titres.map(esc).join(' · ')}</div>` : '');
     }
 
     function afficherPartiel(part) {
@@ -120,10 +155,15 @@
     $('cu-lignes').addEventListener('change', (e) => {
         const t = e.target;
         if (t.dataset.garde !== undefined) { lignes[+t.dataset.garde].retiree = !t.checked; rendre(); }
-        else if (t.dataset.qte !== undefined) { lignes[+t.dataset.qte].quantite = Math.max(1, Math.min(24, parseInt(t.value, 10) || 1)); }
+        else if (t.dataset.qte !== undefined) {
+            const l = lignes[+t.dataset.qte];
+            l.quantite = Math.max(1, Math.min(24, parseInt(t.value, 10) || 1));
+            l.qteManuelle = !(l.conversion && l.conversion.quantite === l.quantite);
+            rendre();
+        }
         else if (t.dataset.cand !== undefined) {
             const l = lignes[+t.dataset.cand];
-            l.choix = produitParPid(l, t.value) || null;
+            choisir(l, produitParPid(l, t.value));
             l.modifiee = true; rendre();
         }
     });
@@ -133,19 +173,19 @@
         if (!b) return;
         if (b.dataset.promo !== undefined) {
             const l = lignes[+b.dataset.promo];
-            if (!(l.candidats || []).some(c => c.pid === l.promo.pid)) l.candidats.unshift(l.promo);
-            l.choix = l.promo; l.modifiee = true; rendre();
+            if (!(l.candidats || []).some(c => c.pid === l.promo.pid)) l.candidats = trierParPrix([l.promo, ...(l.candidats || [])]);
+            choisir(l, l.promo); l.modifiee = true; rendre();
         } else if (b.dataset.chercher !== undefined) {
             const i = +b.dataset.chercher;
             const q = document.querySelector(`[data-q="${i}"]`).value.trim();
             if (q.length < 2) return;
             b.disabled = true;
             try {
-                const r = await postJson('/api/coursesu/rechercher', {q});
+                const r = await postJson('/api/coursesu/rechercher', {q, ligne: lignes[i].texte || lignes[i].article});
                 if (r.error) { window.toast(r.error, 'error'); if (r.lien) montrerLien(r.error, r.lien); return; }
                 const l = lignes[i];
                 const vus = new Set((l.candidats || []).map(c => c.pid));
-                l.candidats = [...(l.candidats || []), ...r.produits.filter(p => !vus.has(p.pid))];
+                l.candidats = trierParPrix([...(l.candidats || []), ...r.produits.filter(p => !vus.has(p.pid))]);
                 window.toast(`${r.produits.length} produits ajoutés à la liste déroulante`);
                 rendre();
             } catch (_) { window.toast('Réseau indisponible', 'error'); }
@@ -175,9 +215,12 @@
         const texte = $('cu-liste').value;
         if (!texte.trim()) { window.toast('Liste vide', 'error'); return; }
         $('cu-compte-rendu').hidden = true;
-        lignes = []; rendre();
+        lignes = []; rendre(); rendreACote(null);
         const r = await lancer('/api/coursesu/rapprocher', {texte}, 'Recherche des produits', e.currentTarget);
-        if (r) { lignes = r.lignes; rendre(); }
+        if (r) {
+            lignes = r.lignes; rendre(); rendreACote(r);
+            if (!lignes.length) window.toast('Aucun article à chercher dans cette liste', 'error');
+        }
     });
 
     $('cu-retenir').addEventListener('click', async () => {

@@ -13,6 +13,7 @@ from app.deps import templates
 from app.http import erreur, lire_json
 from app.services import coursesu
 from app.services import coursesu_mcp as mcp
+from app.services.coursesu_liste import lire_ligne, trier_par_prix
 
 router = APIRouter()
 
@@ -58,7 +59,9 @@ async def rapprocher(request: Request):
 
 @router.post("/api/coursesu/rechercher")
 async def rechercher(request: Request):
-    """Recherche libre (bouton « Chercher » d'une ligne)."""
+    """Recherche libre (bouton « Chercher » d'une ligne). `ligne` : texte
+    d'origine de la ligne (« Carotte (6) ») pour convertir la quantité selon
+    chaque produit trouvé. Résultats du moins cher au plus cher au kg / L."""
     body = await lire_json(request)
     q = str(body.get("q") or "").strip()
     if len(q) < 2:
@@ -72,9 +75,12 @@ async def rechercher(request: Request):
     except mcp.CoursesuErreur:
         return erreur("Courses U a répondu par une erreur.", 502)
     connus = {p["pid"] for p in await coursesu.produits_connus()}
-    return {"produits": [coursesu._vue({**p, "pid": str(p.get("pid")),
-                                        "deja_achete": str(p.get("pid")) in connus})
-                         for p in res.get("products") or []]}
+    article = lire_ligne(str(body.get("ligne") or "")[:200])
+    nom, besoin, defaut = (article["article"], article["besoin"], article["quantite"]) if article else ("", None, 1)
+    return {"produits": trier_par_prix([
+        coursesu._vue({**p, "pid": str(p.get("pid")), "deja_achete": str(p.get("pid")) in connus},
+                      nom, besoin, defaut)
+        for p in res.get("products") or []])}
 
 
 def _indispo(e: mcp.CoursesuIndisponible) -> JSONResponse:

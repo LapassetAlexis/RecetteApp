@@ -24,3 +24,9 @@
 .cu-cherche { display: inline-flex; gap: 4px; }
 .cu-promo { margin-top: 8px; padding: 8px; border-radius: 8px; background: #f1f6fe; font-size: .85rem; }
 .cu-actions { display: flex; gap: 10px; justify-content: flex-end; margin: 14px 0; flex-wrap: wrap; }
+.cu-tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.cu-rayon { font-size: .72rem; color: var(--t2, #777); border: 1px solid var(--bo, #ddd); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.cu-besoin { font-size: .8rem; color: var(--t2, #777); font-weight: 400; }
+.cu-conv { font-size: .82rem; margin-top: 4px; color: #1d4f9a; }
+.cu-a-cote { font-size: .88rem; }
+.cu-titres { font-size: .78rem; color: var(--t2, #777); margin-top: 4px; }

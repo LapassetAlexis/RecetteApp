@@ -36,11 +36,11 @@ from app.services.coursesu_historique import (  # noqa: F401 (ré-export)
     produits_connus,
     statistiques,
 )
+from app.services.coursesu_liste import analyser_liste, convertir_quantite, prix_comparable, trier_par_prix
 from app.services.coursesu_panier import remplir_panier  # noqa: F401 (ré-export)
 from app.services.coursesu_texte import (
     classer_historique,
     decode_offre,
-    parse_liste,
     prix_unitaire_effectif,
     promo_plus_interessante,
 )
@@ -150,12 +150,16 @@ def _depuis_historique(p: dict) -> dict:
             "dernier_achat": p.get("dernier_achat"), "a_jour": False}
 
 
-def _vue(p: dict | None) -> dict | None:
-    """Ce que la page affiche d'un produit."""
+def _vue(p: dict | None, article: str = "", besoin: dict | None = None, defaut: int = 1) -> dict | None:
+    """Ce que la page affiche d'un produit. Avec un besoin (« 6 », « 150 g »),
+    `conversion` donne le nombre d'unités de ce produit à mettre au panier."""
     if not p:
         return None
     eff = prix_unitaire_effectif(p)
+    comparable = prix_comparable({**p, "prix_effectif": {"value": eff[0], "per": eff[1]} if eff else None})
     return {
+        "prix_comparable": {"value": comparable[0], "per": comparable[1]} if comparable else None,
+        "conversion": convertir_quantite(article, besoin, p, defaut),
         "pid": p["pid"], "libelle": p.get("name"), "marque": p.get("brand"), "format": p.get("package"),
         "prix": p.get("price"), "prix_unite": p.get("unitPrice"),
         "prix_effectif": {"value": eff[0], "per": eff[1]} if eff else None,
@@ -182,10 +186,19 @@ def fusionner_candidats(historique: list[dict], recherche: list[dict], limite: i
     return sortie[:limite]
 
 
-async def rapprocher_article(article: str, quantite: int, connus: list[dict]) -> dict:
-    """Un article → ligne de l'écran de validation."""
+async def rapprocher_article(article: str, quantite: int, connus: list[dict],
+                            besoin: dict | None = None, texte: str | None = None,
+                            rayon: str | None = None) -> dict:
+    """Un article → ligne de l'écran de validation. Les candidats sont triés
+    du moins cher au plus cher au kg / L ; la quantité suit le conditionnement
+    du produit choisi (voir `convertir_quantite`)."""
     ligne: dict[str, Any] = {"article": article, "quantite": quantite, "statut": "a_choisir",
-                             "raison": "", "choix": None, "candidats": [], "promo": None}
+                             "raison": "", "choix": None, "candidats": [], "promo": None,
+                             "besoin": besoin, "texte": texte or article, "rayon": rayon,
+                             "conversion": None}
+
+    def vue(p):
+        return _vue(p, article, besoin, quantite)
     try:
         recherche = (await mcp.appeler("search_products", {"query": article[:100], "limit": 15})).get(
             "products") or []
@@ -207,7 +220,7 @@ async def rapprocher_article(article: str, quantite: int, connus: list[dict]) ->
         historique = [choisi] + [h for h in historique if h["pid"] != choisi["pid"]]
         ligne.update(statut="repris", raison="Repris : ton choix habituel pour cet article.")
     candidats = fusionner_candidats(historique, recherche)
-    ligne["candidats"] = [_vue(c) for c in candidats]
+    ligne["candidats"] = trier_par_prix([vue(c) for c in candidats])
 
     if not corr:
         if not candidats:
@@ -228,13 +241,16 @@ async def rapprocher_article(article: str, quantite: int, connus: list[dict]) ->
             if not config.settings.deepseek_api_key:
                 ligne["raison"] += " (IA non configurée)"
 
-    ligne["choix"] = _vue(choisi)
+    ligne["choix"] = vue(choisi)
+    if ligne["choix"]:
+        ligne["conversion"] = ligne["choix"]["conversion"]
+        ligne["quantite"] = ligne["conversion"]["quantite"]
     if choisi and choisi.get("a_jour", True) is False and corr:
         ligne["raison"] += " Prix non relu (produit absent de la recherche : peut-être indisponible)."
     if choisi:
         promo = promo_plus_interessante(choisi, recherche)
         if promo:
-            ligne["promo"] = {**_vue({**promo, "deja_achete": promo["pid"] in par_pid_connus}),
+            ligne["promo"] = {**vue({**promo, "deja_achete": promo["pid"] in par_pid_connus}),
                               "gain": promo["gain"]}
             if ligne["statut"] == "repris":
                 ligne["statut"] = "promo"
@@ -242,13 +258,17 @@ async def rapprocher_article(article: str, quantite: int, connus: list[dict]) ->
 
 
 async def rapprocher(suivi: dict, texte: str) -> dict:
-    articles = parse_liste(texte)[:MAX_ARTICLES]
+    """Titres et repas sans ingrédients sont mis de côté, jamais rapprochés."""
+    liste = analyser_liste(texte)
+    articles = liste["articles"][:MAX_ARTICLES]
+    reste = {"repas": liste["repas"], "ignorees": liste["ignorees"]}
     if not articles:
-        return {"lignes": []}
+        return {"lignes": [], **reste}
     connus = await produits_connus()
     lignes = []
     for i, a in enumerate(articles, 1):
         suivi["avancement"] = f"{i}/{len(articles)} : {a['article']}"
-        lignes.append(await rapprocher_article(a["article"], a["quantite"], connus))
+        lignes.append(await rapprocher_article(a["article"], a["quantite"], connus, a["besoin"],
+                                               a["texte"], a["rayon"]))
         suivi["partiel"] = lignes
-    return {"lignes": lignes}
+    return {"lignes": lignes, **reste}

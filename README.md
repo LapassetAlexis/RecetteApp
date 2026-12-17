@@ -216,7 +216,12 @@ créneau.
    encore lues (quantité tirée du badge « Qté : n »). Par produit : EAN,
    libellé, marque, format, rayon, fréquence et dernier achat.
 2. **Coller la liste** : un article par ligne, quantité optionnelle
-   (« 2 lait », « lait x2 »).
+   (« 2 lait », « lait x2 », « Carotte (6) », « Brocolis (150 g) »,
+   « Concentré de tomates (2 boîte) »). La liste du planning se colle telle
+   quelle : titres de rayon (« — Fruits & légumes — », lignes finissant par
+   « : ») ignorés, le rayon restant affiché ; repas sans ingrédients
+   (« Soupe (dimanche soir) », lignes sous « Repas … ») mis à part, jamais
+   cherchés.
 3. **Trouver les produits** : article déjà connu → produit retenu la dernière
    fois (« Repris »). Sinon : produits déjà achetés qui ressemblent, puis
    recherche Courses U ; l'IA (DeepSeek) choisit seulement si elle est sûre,
@@ -225,7 +230,13 @@ créneau.
    décodée : « 20% EN € », « 2+1 OFFERT », « -80% SUR LE 2ÈME »…) est proposé
    (« Promo plus intéressante »).
 4. **Valider** : changer le produit, la quantité, décocher une ligne. Les
-   choix sont retenus pour la prochaine fois.
+   choix sont retenus pour la prochaine fois. La liste déroulante va du moins
+   cher au plus cher au kg / L (puis à la pièce, puis sans prix unitaire),
+   prix au kg affiché, ★ pour un produit déjà acheté. La quantité suit le
+   conditionnement du produit choisi, arrondie au supérieur, avec le calcul
+   affiché (« 6 carotte ≈ 900 g → 1 × 2 kg ») : poids moyen par pièce des
+   fruits et légumes courants (`POIDS_PIECE` dans `coursesu_liste.py`),
+   contenance lue dans le format ou déduite du prix et du prix au kg.
 5. **Remplir le panier** : seules les lignes cochées avec un produit sont
    ajoutées (en plus de ce que contient déjà le panier), puis le panier réel
    est relu : compte rendu des ajouts et des échecs (indisponible, quantité

@@ -28,16 +28,18 @@
 </div>
 
 <div class="card">
-    <label for="cu-liste" class="cu-label">Ta liste (un article par ligne, quantité optionnelle : « 2 lait demi-écrémé », « pain de mie x2 »)</label>
+    <label for="cu-liste" class="cu-label">Ta liste (un article par ligne, quantité optionnelle : « 2 lait demi-écrémé », « pain de mie x2 », « Carotte (6) », « Brocolis (150 g) ». Titres de rayon et repas sont mis de côté.)</label>
     <textarea id="cu-liste" rows="8" placeholder="lait demi-écrémé&#10;2 yaourts nature&#10;pommes de terre"></textarea>
     <button type="button" class="btn btn-primary" id="cu-rapprocher">🔎 Trouver les produits</button>
 </div>
 
 <div id="cu-tache" class="alert" hidden aria-live="polite"></div>
 
+<div id="cu-a-cote" class="card cu-a-cote" hidden></div>
+
 <section id="cu-validation" hidden>
     <h2 class="section-title">✅ Validation</h2>
-    <p class="hero-sub">Chaque ligne cochée sera ajoutée au panier. Change le produit si besoin ; tes choix sont retenus pour la prochaine fois.</p>
+    <p class="hero-sub">Chaque ligne cochée sera ajoutée au panier. Change le produit si besoin (liste du moins cher au plus cher au kg / L, ★ = déjà acheté) ; la quantité suit le conditionnement du produit choisi. Tes choix sont retenus pour la prochaine fois.</p>
     <div id="cu-lignes" class="cu-lignes"></div>
     <div class="cu-actions">
         <button type="button" class="btn btn-secondary" id="cu-retenir">💾 Retenir mes choix</button>

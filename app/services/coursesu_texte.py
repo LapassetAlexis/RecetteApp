@@ -1,5 +1,6 @@
-"""Courses U : lecture de la liste saisie, des badges et des offres du site, et
+"""Courses U : normalisation du texte, lecture des badges et des offres du site,
 rapprochement texte article ↔ produit. Fonctions pures, sans réseau ni base.
+La liste collée se lit dans `coursesu_liste`.
 
 Formes lues sur coursesu.com (serveur MCP magasins-u) :
 - badge d'une ligne de commande : « FRANCE Qté : 2 » ;
@@ -14,46 +15,6 @@ import unicodedata
 
 # Quantité maximale par produit acceptée par l'outil (set_cart_items).
 QUANTITE_MAX = 24
-
-_PUCE = re.compile(r"^\s*(?:[-*•·]|\[\s?[xX ]?\s?\]|\d+[.)])\s+")
-_UNITES_MESURE = r"(?:kg|g|gr|grammes?|l|litres?|cl|ml|dl)"
-_QTE_DEBUT = re.compile(rf"^(\d{{1,2}})\s*(?:x|×|\*)?\s+(?!{_UNITES_MESURE}\b)(.+)$", re.I)
-_QTE_FIN = re.compile(r"^(.+?)\s*(?:[x×*]\s*(\d{1,2})|\((\d{1,2})\))\s*$", re.I)
-
-
-def parse_liste(texte: str) -> list[dict]:
-    """Liste collée → [{"article", "quantite"}], un article par ligne.
-
-    Quantité optionnelle en début (« 2 lait », « 2x lait ») ou en fin
-    (« lait x2 », « lait (2) »). Un nombre suivi d'une unité (« 500 g de
-    farine ») fait partie de l'article. Lignes vides et puces ignorées ;
-    les doublons (même article normalisé) sont fusionnés en additionnant."""
-    lignes: list[dict] = []
-    index: dict[str, dict] = {}
-    for brute in (texte or "").splitlines():
-        ligne = _PUCE.sub("", brute).strip()
-        if not ligne:
-            continue
-        quantite = 1
-        m = _QTE_DEBUT.match(ligne)
-        if m and int(m.group(1)) <= QUANTITE_MAX:
-            quantite, ligne = int(m.group(1)), m.group(2).strip()
-        else:
-            m = _QTE_FIN.match(ligne)
-            if m and int(m.group(2) or m.group(3)) <= QUANTITE_MAX:
-                quantite = int(m.group(2) or m.group(3))
-                ligne = m.group(1).strip()
-        quantite = max(1, quantite)
-        cle = normaliser(ligne)
-        if not cle:
-            continue
-        if cle in index:
-            index[cle]["quantite"] = min(index[cle]["quantite"] + quantite, QUANTITE_MAX)
-            continue
-        index[cle] = {"article": ligne, "quantite": quantite}
-        lignes.append(index[cle])
-    return lignes
-
 
 # ── Normalisation et ressemblance ─────────────────────────────────────
 
