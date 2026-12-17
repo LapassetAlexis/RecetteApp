@@ -37,16 +37,43 @@
 body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background: var(--bg); color: var(--text); line-height:1.5; }
 
 /* ── Nav ─────────────────────────────────────── */
+/* Ordinateur (≥ 768 px) : barre du haut, 5 liens + « ⋯ ». Mobile : onglets
+   du bas (.tabbar) et feuille « Plus » (#nav-plus). */
 .nav { background: var(--surface); border-bottom:1px solid var(--bo); position:sticky; top:0; z-index:100; box-shadow:var(--sh); }
-.nav-inner { max-width:1320px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; padding:10px 16px; }
+.nav-inner { max-width:1320px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); padding:6px 16px; min-height:56px; }
 .nav-brand { font-size:1.15rem; font-weight:700; text-decoration:none; color:var(--pr-text); white-space:nowrap; }
-.nav-links { display:flex; gap:4px; }
-.nav-links a, .nav-logout button { text-decoration:none; color:var(--text); padding:6px 12px; border-radius:8px; font-weight:500; font-size:0.9rem; white-space:nowrap; }
-.nav-links a:hover, .nav-logout button:hover { background:var(--bg); }
-.nav-links a.active { background:var(--bg); color:var(--pr-text); }
-/* Déconnexion : formulaire POST, bouton présenté comme un lien du menu. */
+.nav-links { display:flex; align-items:center; gap:4px; }
+.nav-links a, .nav-more { display:inline-flex; align-items:center; min-height:44px; text-decoration:none; color:var(--text); padding:0 12px; border-radius:var(--r-sm); font-weight:500; font-size:var(--fs-sm); white-space:nowrap; }
+.nav-more { border:0; background:none; font-family:inherit; font-size:1.25rem; line-height:1; cursor:pointer; min-width:44px; justify-content:center; }
+.nav-links a:hover, .nav-more:hover, .nav-more[aria-expanded="true"] { background:var(--surface-2); }
+.nav-links a.active, .nav-more.active { background:var(--accent-soft); color:var(--accent-text); }
+/* Déconnexion : formulaire POST, bouton présenté comme une entrée du menu. */
 .nav-logout { display:contents; }
-.nav-logout button { font-family:inherit; line-height:inherit; background:none; border:0; cursor:pointer; }
+.nav-plus .menu-item { font-size:var(--fs-md); }
+.nav-plus .menu-item[aria-current="page"] { background:var(--accent-soft); color:var(--accent-text); font-weight:600; }
+.nav-plus h2 { font-size:var(--fs-lg); margin:0; }
+/* Onglets du bas : masqués sur ordinateur. */
+.tabbar { display:none; }
+@media (min-width:768px) {
+    /* « ⋯ » : menu déroulant sous le bouton (même feuille qu'en mobile). */
+    .sheet.nav-plus { position:fixed; inset:0; align-items:flex-start; justify-content:flex-end; z-index:150; }
+    .nav-plus .sheet-bg { background:transparent; }
+    .nav-plus .sheet-box.sheet-box { width:260px; margin:56px max(16px, calc((100vw - 1320px) / 2 + 16px)) 0 0; padding:6px; border-radius:var(--r-md); }
+    .nav-plus .sheet-h, .nav-plus .nav-plus-mobile { display:none; }
+}
+@media (max-width:767.98px) {
+    body { --tabbar-h: calc(57px + env(safe-area-inset-bottom)); padding-bottom:var(--tabbar-h); }
+    .nav { display:none; }
+    .tabbar { display:grid; grid-template-columns:repeat(4, 1fr); position:fixed; left:0; right:0; bottom:0; z-index:90; background:var(--surface); border-top:1px solid var(--line); box-shadow:0 -2px 8px rgba(0,0,0,.06); padding-bottom:env(safe-area-inset-bottom); }
+    .tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:56px; min-width:48px; padding:4px 2px; border:0; background:none; font-family:inherit; color:var(--text-2); text-decoration:none; cursor:pointer; }
+    .tab-i { font-size:1.25rem; line-height:1; }
+    .tab-l { font-size:var(--fs-xs); font-weight:600; }
+    .tab[aria-current="page"], .tab.tab-on { color:var(--accent-text); }
+    .tab[aria-current="page"] .tab-l, .tab.tab-on .tab-l { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
+    .footer { display:none; }
+    /* Ce qui collait en bas de l'écran passe au-dessus des onglets. */
+    .toast-zone { bottom:calc(var(--tabbar-h) + 12px); }
+}
 
 /* ── Layout ──────────────────────────────────── */
 .container { max-width:1320px; margin:0 auto; padding:16px; }
@@ -55,6 +82,11 @@ body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; back
 .hero p { color:var(--t2); font-size:0.9rem; }
 .card { background:var(--surface); border-radius:var(--r); padding:20px; box-shadow:var(--sh); margin-bottom:16px; }
 .text-center { text-align:center; }
+@media (max-width:767.98px) {
+    /* Titre de page : aligné à gauche, compact (pas de barre collante en haut). */
+    .hero { text-align:left; padding:var(--sp-3) 0 var(--sp-2); }
+    .hero h1 { font-size:var(--fs-xl); line-height:1.3; }
+}
 
 /* ── Form ────────────────────────────────────── */
 .form-g { margin-bottom:14px; }
@@ -168,7 +200,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 .validated-badge { text-align:center; color:var(--sc-text); font-weight:700; font-size:0.9rem; margin-bottom:16px; }
 
 /* ── Bulk bar ────────────────────────────────── */
-.bulk { position:sticky; bottom:0; background:var(--surface); border-top:2px solid var(--pr); padding:10px 16px; display:flex; align-items:center; gap:10px; box-shadow:0 -4px 12px rgba(0,0,0,0.1); z-index:50; margin-bottom:16px; border-radius:12px 12px 0 0; font-weight:600; font-size:0.9rem; }
+.bulk { position:sticky; bottom:var(--tabbar-h); background:var(--surface); border-top:2px solid var(--pr); padding:10px 16px; display:flex; align-items:center; gap:10px; box-shadow:0 -4px 12px rgba(0,0,0,0.1); z-index:50; margin-bottom:16px; border-radius:12px 12px 0 0; font-weight:600; font-size:0.9rem; }
 
 /* ── Modal ───────────────────────────────────── */
 .modal { position:fixed; top:0;left:0;right:0;bottom:0; display:flex; align-items:center; justify-content:center; z-index:2000; }
@@ -299,14 +331,6 @@ a.meal-warn:hover { background:#f9e0c4; }
     .shop-grid { grid-template-columns:1fr; }
     .form-r { flex-direction:column; gap:0; }
     .recettes-grid { grid-template-columns:1fr 1fr; }
-    .hero h1 { font-size:1.2rem; }
-    /* Menu : logo réduit au pictogramme, liens sur deux lignes au plus,
-       cibles tactiles de 44 px (critère N14). */
-    .nav-inner { padding:4px 8px; gap:4px; align-items:flex-start; }
-    .nav-brand { font-size:1.3rem; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
-    .nav-brand-txt { display:none; }
-    .nav-links { flex:1; min-width:0; gap:2px; flex-wrap:wrap; justify-content:flex-end; }
-    .nav-links a, .nav-logout button { min-height:44px; display:inline-flex; align-items:center; padding:0 9px; font-size:0.84rem; }
     .meal-cb { min-height:44px; min-width:44px; }
     input.ck { width:22px; height:22px; }
     .shop-src, .step-del { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
@@ -329,8 +353,6 @@ a.meal-warn:hover { background:#f9e0c4; }
 }
 @media (max-width:480px) {
     .recettes-grid { grid-template-columns:1fr; }
-    .nav-links a, .nav-logout button { padding:0 7px; font-size:var(--fs-xs); }
-    .hero h1 { font-size:1.1rem; }
     .modal-box { width:96%; }
 }
 @media (min-width:1024px) {

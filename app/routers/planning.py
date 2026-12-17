@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
+from app.routers.pages import id_semaine_courante
 from app.services import store
 from app.services.creations import place_brique, place_free_meal
 from app.services.nutrition_week import _week_nutrition
@@ -164,18 +165,17 @@ async def voir_planning(request: Request, planning_id: int):
     # Repas sans ingrédients en cache (« recette pas terminée ») : avertissement.
     mark_non_enrichis(plats, set(await db.get_all_enriched_ingredients()))
 
-    # Libellés des 7 jours dérivés de la date du jour 1 (week_start).
-    jours = day_labels(planning.get("week_start", ""))
+    jours = day_labels(planning.get("week_start", ""))  # libellés des 7 jours (depuis le jour 1)
     # Période affichée : jours 1..nb_jours (les jours hors période sont masqués).
     nb_jours = nb_jours_periode(data)
 
     return templates.TemplateResponse(
         request,
         "planning.html",
-        {
+        {   # Onglet actif : « Semaine » pour la semaine en cours, sinon « Historique ».
+            "nav_actif": "semaine" if await id_semaine_courante() == planning_id else "historique",
             "planning": planning,
-            # Titre aligné sur la grille : jusqu'à la fin de la période, même
-            # si son dernier jour n'a pas de repas.
+            # Titre : jusqu'à la fin de la période, même si le dernier jour est vide.
             "titre": week_label(planning.get("week_start", ""), plats, nb_jours),
             "plats": plats,
             "day_labels": jours,

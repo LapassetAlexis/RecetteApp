@@ -1,5 +1,5 @@
 """Parcours avec authentification (M09) : connexion, bouton « Déconnexion »
-du menu (formulaire POST) en 1280 et 390 px, limite des échecs de connexion.
+du menu « ⋯ » / de la feuille « Plus » (formulaire POST) en 1280 et 390 px, limite des échecs de connexion.
 
 Serveur dédié avec authentification : fixture `server_auth` (tests/e2e/conftest.py)."""
 
@@ -19,22 +19,24 @@ def test_deconnexion_par_le_menu(browser: Browser, server_auth, largeur):
     try:
         _connexion(page, server_auth)
         expect(page).to_have_url(server_auth + "/historique")
+        # Déconnexion dans le menu « ⋯ » (ordinateur) ou la feuille « Plus » (mobile).
+        ouvrir = page.locator(".nav-more" if largeur >= 768 else ".tabbar [data-nav-plus]")
+        ouvrir.click()
         bouton = page.locator("form.nav-logout button")
         expect(bouton).to_be_visible()
-        expect(bouton).to_have_text("Déconnexion")
+        expect(bouton).to_contain_text("Déconnexion")
         assert page.locator('a[href="/logout"]').count() == 0
         pas_de_defilement_horizontal(page)
-        # Même présentation que les liens du menu (pas de bouton natif gris).
+        # Même présentation que les autres entrées du menu (pas de bouton natif gris).
         styles = page.evaluate("""() => {
             const b = getComputedStyle(document.querySelector('.nav-logout button'));
-            const a = getComputedStyle(document.querySelector('.nav-links a'));
+            const a = getComputedStyle(document.querySelector('#nav-plus a.menu-item'));
             return {bg: b.backgroundColor, bord: b.borderTopWidth, taille: [b.fontSize, a.fontSize],
                     haut: document.querySelector('.nav-logout button').getBoundingClientRect().height};
         }""")
         assert styles["bg"] in ("rgba(0, 0, 0, 0)", "transparent") and styles["bord"] == "0px"
         assert styles["taille"][0] == styles["taille"][1]
-        if largeur < 500:
-            assert styles["haut"] >= 44
+        assert styles["haut"] >= 44
 
         bouton.click()
         expect(page).to_have_url(server_auth + "/login")

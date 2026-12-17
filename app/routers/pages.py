@@ -122,12 +122,25 @@ def planning_en_cours(plannings: list[dict], today: date) -> dict | None:
     return plannings[0] if plannings else None
 
 
-@router.get("/semaine")
-async def semaine_courante():
-    """« Cette semaine » : planning validé en cours, à défaut le plus récent,
-    à défaut le constructeur (accueil)."""
+async def id_semaine_courante() -> int | None:
+    """Id du planning que désigne « Cette semaine » (onglet « Semaine »)."""
     p = planning_en_cours(await db.list_plannings(limit=SEMAINE_FENETRE), date.today())
-    return RedirectResponse(f"/planning/{p['id']}" if p else "/", status_code=303)
+    return p["id"] if p else None
+
+
+VUES_PLANNING = ("repas", "courses", "nutrition")
+
+
+@router.get("/semaine")
+async def semaine_courante(vue: str = ""):
+    """« Cette semaine » : planning validé en cours, à défaut le plus récent,
+    à défaut le constructeur (accueil). `?vue=courses` (onglet « Courses »)
+    ouvre directement la vue demandée du planning."""
+    pid = await id_semaine_courante()
+    if not pid:
+        return RedirectResponse("/", status_code=303)
+    suite = f"?vue={vue}" if vue in VUES_PLANNING else ""
+    return RedirectResponse(f"/planning/{pid}{suite}", status_code=303)
 
 
 HISTORIQUE_PAGE = 20

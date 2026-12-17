@@ -17,21 +17,51 @@
 </head>
 <body>
     {% set path = request.url.path %}
-    <nav class="nav">
+    {#- Onglet actif. Une page peut l'imposer (`nav_actif`) : le planning de la
+        semaine en cours est « semaine », un autre planning « historique ». -#}
+    {%- if nav_actif is defined and nav_actif -%}{% set actif = nav_actif %}
+    {%- elif path == '/' -%}{% set actif = 'planifier' %}
+    {%- elif path.startswith('/recette') or path == '/ajouter' -%}{% set actif = 'recettes' %}
+    {%- elif path.startswith('/coursesu') -%}{% set actif = 'coursesu' %}
+    {%- elif path.startswith('/historique') or path.startswith('/planning') -%}{% set actif = 'historique' %}
+    {%- elif path.startswith('/admin') -%}{% set actif = 'admin' %}
+    {%- else -%}{% set actif = '' %}{%- endif %}
+    {% macro lien(href, cle, libelle, titre='') -%}
+    <a href="{{ href }}"{% if actif == cle %} class="active" aria-current="page"{% endif %}{% if titre %} title="{{ titre }}"{% endif %}>{{ libelle }}</a>
+    {%- endmacro %}
+    <nav class="nav" aria-label="Menu principal">
         <div class="nav-inner">
-            <a href="/" class="nav-brand" aria-label="Menu Planner — accueil"><span aria-hidden="true">🍽️</span><span class="nav-brand-txt"> Menu Planner</span></a>
+            <a href="/" class="nav-brand" aria-label="RecetteApp — accueil"><span aria-hidden="true">🍽️</span><span class="nav-brand-txt"> RecetteApp</span></a>
             <div class="nav-links">
-                <a href="/" class="{{ 'active' if path == '/' else '' }}"{% if path == '/' %} aria-current="page"{% endif %}>Planifier</a>
-                <a href="/semaine" title="Planning de la semaine en cours">Cette semaine</a>
-                <a href="/recettes" class="{{ 'active' if path.startswith('/recette') else '' }}">Recettes</a>
-                <a href="/ajouter" class="{{ 'active' if path == '/ajouter' else '' }}">Ajouter</a>
-                <a href="/coursesu" class="{{ 'active' if path == '/coursesu' else '' }}"{% if path == '/coursesu' %} aria-current="page"{% endif %} title="Remplir le panier Courses U depuis une liste">Courses U</a>
-                <a href="/historique" class="{{ 'active' if path.startswith('/historique') or path.startswith('/planning') else '' }}">Historique</a>
-                <a href="/admin" class="{{ 'active' if path.startswith('/admin') else '' }}"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Données</a>
-                {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" title="Se déconnecter">Déconnexion</button></form>{% endif %}
+                {{ lien('/semaine', 'semaine', 'Cette semaine', 'Planning de la semaine en cours') }}
+                {{ lien('/', 'planifier', 'Planifier') }}
+                {{ lien('/recettes', 'recettes', 'Recettes') }}
+                {{ lien('/coursesu', 'coursesu', 'Courses U', 'Remplir le panier Courses U depuis une liste') }}
+                {{ lien('/historique', 'historique', 'Historique') }}
+                <button type="button" class="nav-more{% if actif == 'admin' %} active{% endif %}" data-nav-plus aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-plus" aria-label="Plus : ajouter une recette, données, déconnexion">⋯</button>
             </div>
         </div>
     </nav>
+    {#- Onglets du bas (mobile). Masqués en mode cuisine et sur la liste
+        publique (gabarits autonomes, sans base.html). -#}
+    <nav class="tabbar" aria-label="Onglets">
+        <a href="/semaine" class="tab"{% if actif == 'semaine' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📅</span><span class="tab-l">Semaine</span></a>
+        <a href="/recettes" class="tab"{% if actif == 'recettes' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📖</span><span class="tab-l">Recettes</span></a>
+        <a href="/semaine?vue=courses" class="tab"{% if actif in ('courses', 'coursesu') %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🛒</span><span class="tab-l">Courses</span></a>
+        <button type="button" class="tab{% if actif in ('planifier', 'historique', 'admin') %} tab-on{% endif %}" data-nav-plus aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-plus"><span class="tab-i" aria-hidden="true">☰</span><span class="tab-l">Plus</span></button>
+    </nav>
+    {#- « Plus » : feuille en bas sur mobile, menu sous « ⋯ » sur ordinateur. -#}
+    <div class="sheet nav-plus" id="nav-plus" role="dialog" aria-modal="true" aria-labelledby="nav-plus-t" hidden>
+        <div class="sheet-bg" data-nav-close></div>
+        <div class="sheet-box">
+            <div class="sheet-h"><h2 id="nav-plus-t">Plus</h2><button type="button" class="btn btn-icon" data-nav-close aria-label="Fermer">✕</button></div>
+            <a class="menu-item nav-plus-mobile" href="/"{% if actif == 'planifier' %} aria-current="page"{% endif %}><span aria-hidden="true">🗓️</span> Planifier une semaine</a>
+            <a class="menu-item nav-plus-mobile" href="/historique"{% if actif == 'historique' %} aria-current="page"{% endif %}><span aria-hidden="true">📚</span> Historique</a>
+            <a class="menu-item" href="/ajouter"{% if path == '/ajouter' %} aria-current="page"{% endif %}><span aria-hidden="true">➕</span> Ajouter une recette</a>
+            <a class="menu-item" href="/admin"{% if actif == 'admin' %} aria-current="page"{% endif %}><span aria-hidden="true">💾</span> Données</a>
+            {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" class="menu-item" title="Se déconnecter"><span aria-hidden="true">🚪</span> Déconnexion</button></form>{% endif %}
+        </div>
+    </div>
 
     <main class="container">
         {% if path.startswith('/admin') and not auth_enabled %}
@@ -41,7 +71,7 @@
     </main>
 
     <footer class="footer">
-        <p>Menu Planner v{{ version }} — hébergé sur le homelab Tristabeau ⚡ · <a href="/admin">Données</a></p>
+        <p>RecetteApp v{{ version }}</p>
     </footer>
 
     <!-- Barre de progression de navigation (retour visuel à chaque action) -->
@@ -99,6 +129,33 @@
             setTimeout(() => t.remove(), 250);
         }, type === 'error' ? 4500 : 2800);
     };
+    // Menu « Plus » (feuille en mobile, menu sous « ⋯ » sur ordinateur) :
+    // Échap, clic à l'extérieur ou ✕ ferment ; le focus revient au bouton.
+    (function () {
+        const sheet = document.getElementById('nav-plus');
+        if (!sheet) return;
+        const openers = document.querySelectorAll('[data-nav-plus]');
+        let opener = null;
+        function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+        function close() {
+            if (sheet.hidden) return;
+            sheet.hidden = true;
+            document.removeEventListener('keydown', onKey);
+            openers.forEach(b => b.setAttribute('aria-expanded', 'false'));
+            if (opener && document.contains(opener)) opener.focus();
+        }
+        function open(btn) {
+            opener = btn;
+            sheet.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            document.addEventListener('keydown', onKey);
+            const first = sheet.querySelector('.menu-item');
+            if (first) first.focus();
+        }
+        openers.forEach(b => b.addEventListener('click', () => (sheet.hidden ? open(b) : close())));
+        sheet.querySelectorAll('[data-nav-close]').forEach(el => el.addEventListener('click', close));
+    })();
+
     // Enregistrement du service worker (mode hors-ligne).
     // N'agit qu'en contexte sécurisé (HTTPS ou localhost) ; ignoré sinon.
     if ('serviceWorker' in navigator && window.isSecureContext) {

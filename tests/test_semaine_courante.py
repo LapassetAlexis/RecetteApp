@@ -93,15 +93,16 @@ def test_semaine_repli_sur_le_plus_recent(client, aujourdhui):
 # ── Menu et page « Données » ────────────────────────────────────────────
 
 def _nav(html: str) -> str:
-    return re.search(r'<div class="nav-links">(.*?)</div>', html, re.DOTALL).group(1)
+    """Menu du haut, onglets du bas et feuille « Plus »."""
+    return re.search(r'<nav class="nav"(.*?)<main', html, re.DOTALL).group(1)
 
 
 def test_menu_cette_semaine_et_donnees(client):
     nav = _nav(client.get("/").text)
     assert 'href="/semaine"' in nav and ">Cette semaine<" in nav
-    assert 'href="/admin"' in nav and ">Données<" in nav
+    assert 'href="/admin"' in nav and "Données</a>" in nav
     nav_admin = _nav(client.get("/admin").text)
-    assert re.search(r'href="/admin" class="active" aria-current="page">Données<', nav_admin)
+    assert re.search(r'href="/admin" aria-current="page">.*Données<', nav_admin)
 
 
 def test_bandeau_admin_sans_auth(client):
@@ -115,6 +116,6 @@ def test_pas_de_bandeau_quand_auth_active(tmp_path):
         c.post("/login", data={"username": "chef", "password": "secret", "next": "/admin"})
         r = c.get("/admin")
         assert r.status_code == 200 and "Accès non protégé" not in r.text
-        assert ">Déconnexion<" in _nav(r.text)
+        assert "Déconnexion</button>" in _nav(r.text)
     with _client(tmp_path) as c:  # remet l'app sans auth pour les tests suivants
         assert "Accès non protégé" in c.get("/admin").text

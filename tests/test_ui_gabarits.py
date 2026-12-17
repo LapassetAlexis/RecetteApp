@@ -91,11 +91,48 @@ def test_constructeur_modale_et_navigation(client):
     assert not re.search(r'class="active"[^>]*>Historique<', nav)
 
 
-def test_onglet_actif_planning(client, planning_id):
-    html = client.get(f"/planning/{planning_id}").text
-    nav = re.search(r'<div class="nav-links">(.*?)</div>', html, re.DOTALL).group(1)
-    assert re.search(r'class="active"[^>]*>Historique<', nav)
-    assert not re.search(r'class="active"[^>]*>Planifier<', nav)
+def _onglets(html: str) -> tuple[str, str]:
+    haut = re.search(r'<div class="nav-links">(.*?)</div>', html, re.DOTALL).group(1)
+    bas = re.search(r'<nav class="tabbar"(.*?)</nav>', html, re.DOTALL).group(1)
+    return haut, bas
+
+
+def test_onglet_actif_planning_autre_semaine(client, planning_id):
+    """Brouillon (pas la semaine en cours) : « Historique » actif."""
+    haut, bas = _onglets(client.get(f"/planning/{planning_id}").text)
+    assert re.search(r'class="active" aria-current="page">Historique<', haut)
+    assert not re.search(r'aria-current="page"[^>]*>Cette semaine<', haut)
+    assert 'href="/semaine" class="tab" aria-current' not in bas
+
+
+def test_onglet_actif_planning_semaine_en_cours(client, planning_id):
+    """Planning que désigne « Cette semaine » : onglet « Semaine » actif."""
+    assert client.post(f"/planning/{planning_id}/valider").json().get("success")
+    haut, bas = _onglets(client.get(f"/planning/{planning_id}").text)
+    assert re.search(r'class="active" aria-current="page"[^>]*>Cette semaine<', haut)
+    assert not re.search(r'class="active"[^>]*>Historique<', haut)
+    assert 'href="/semaine" class="tab" aria-current="page"' in bas
+
+
+def test_onglets_du_bas_et_feuille_plus(client):
+    html = client.get("/recettes").text
+    _, bas = _onglets(html)
+    for href, nom in (("/semaine", "Semaine"), ("/recettes", "Recettes"), ("/semaine?vue=courses", "Courses")):
+        assert f'href="{href}"' in bas and f">{nom}<" in bas
+    assert 'href="/recettes" class="tab" aria-current="page"' in bas
+    assert re.search(r'data-nav-plus[^>]*>.*Plus<', bas, re.DOTALL)
+    feuille = re.search(r'<div class="sheet nav-plus"(.*?)</div>\s*</div>', html, re.DOTALL).group(1)
+    for nom in ("Planifier une semaine", "Historique", "Ajouter une recette", "Données"):
+        assert nom in feuille, nom
+    assert "Déconnexion" not in feuille  # sans authentification
+
+
+def test_semaine_transmet_la_vue(client, planning_id):
+    assert client.post(f"/planning/{planning_id}/valider").json().get("success")
+    r = client.get("/semaine?vue=courses", follow_redirects=False)
+    assert r.headers["location"] == f"/planning/{planning_id}?vue=courses"
+    r = client.get("/semaine?vue=<x>", follow_redirects=False)
+    assert r.headers["location"] == f"/planning/{planning_id}"
 
 
 def _root_vars():
@@ -121,3 +158,10 @@ def test_css_mort_et_group_picker_global_retires():
                 ".cook-render", ".cook-step", ".hero-force", ".group-picker"):
         assert cls not in css, cls
     assert ":focus-visible" in css
+
+
+def test_mode_cuisine_et_liste_publique_sans_onglets():
+    """Gabarits autonomes : ni onglets du bas ni menu du haut."""
+    for nom in ("cuisine.html", "courses_public.html"):
+        src = (TEMPLATES / nom).read_text(encoding="utf-8")
+        assert "{% extends" not in src and "tabbar" not in src and 'class="nav"' not in src, nom

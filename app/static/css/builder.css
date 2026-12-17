@@ -122,7 +122,7 @@
     }
     /* Grille très haute en mobile : les boutons restent accessibles en bas d'écran. */
     .build-actions {
-        position: sticky; bottom: 0; z-index: 40;
+        position: sticky; bottom: var(--tabbar-h, 0px); z-index: 40;
         padding: 10px 0;
         background: var(--surface); border-top: 1px solid var(--bo);
     }
