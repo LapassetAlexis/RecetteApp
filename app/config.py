@@ -55,6 +55,19 @@ class Settings:
         default_factory=lambda: os.getenv("RECETTEAPP_PUBLIC_URL", "https://agonerecettes.duckdns.org").rstrip("/")
     )
 
+    # Courses U : serveur MCP magasins-u (réseau local uniquement, jamais
+    # exposé sur Internet) et son jeton. Vides = page Courses U inactive.
+    coursesu_mcp_url: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_URL", "").strip())
+    coursesu_mcp_token: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_TOKEN", "").strip())
+
+    # DeepSeek : choix du produit quand un article n'est pas encore connu.
+    # Vide = pas d'IA, l'article reste « À choisir ».
+    deepseek_api_key: str = field(default_factory=lambda: os.getenv("DEEPSEEK_API_KEY", "").strip())
+    deepseek_base_url: str = field(
+        default_factory=lambda: os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    )
+    deepseek_model: str = field(default_factory=lambda: os.getenv("DEEPSEEK_MODEL", "deepseek-flash"))
+
     # App
     app_title: str = field(default_factory=lambda: os.getenv("APP_TITLE", "Menu Planner"))
     # Si SECRET_KEY absent : on génère une clé aléatoire au démarrage plutôt

@@ -203,6 +203,37 @@ qui crée la page dans Notion.
 
 ---
 
+### 9. Courses U (`/coursesu`)
+
+Remplit le panier du drive Courses U à partir d'une liste, par le serveur MCP
+[magasins-u-mcp-server](https://github.com/Cohozen/magasins-u-mcp-server) qui
+tourne sur le réseau local (vrai navigateur, connexion faite à la main par
+noVNC, 3 à 8 s entre deux requêtes au site). RecetteApp ne connaît ni
+identifiant ni mot de passe, ne passe aucune commande et ne réserve aucun
+créneau.
+
+1. **Importer l'historique** : achats récents et lignes des commandes pas
+   encore lues (quantité tirée du badge « Qté : n »). Par produit : EAN,
+   libellé, marque, format, rayon, fréquence et dernier achat.
+2. **Coller la liste** : un article par ligne, quantité optionnelle
+   (« 2 lait », « lait x2 »).
+3. **Trouver les produits** : article déjà connu → produit retenu la dernière
+   fois (« Repris »). Sinon : produits déjà achetés qui ressemblent, puis
+   recherche Courses U ; l'IA (DeepSeek) choisit seulement si elle est sûre,
+   sinon la ligne reste « À choisir ». Un équivalent en promo (même rayon fin,
+   format proche, au moins 15 % moins cher au kg / L une fois l'offre
+   décodée : « 20% EN € », « 2+1 OFFERT », « -80% SUR LE 2ÈME »…) est proposé
+   (« Promo plus intéressante »).
+4. **Valider** : changer le produit, la quantité, décocher une ligne. Les
+   choix sont retenus pour la prochaine fois.
+5. **Remplir le panier** : seules les lignes cochées avec un produit sont
+   ajoutées (en plus de ce que contient déjà le panier), puis le panier réel
+   est relu : compte rendu des ajouts et des échecs (indisponible, quantité
+   limitée). Le créneau et la validation se font sur coursesu.com.
+
+Session Courses U expirée : la page l'indique avec le lien noVNC local où se
+reconnecter ; rien ne se reconnecte tout seul.
+
 ## 💾 Données (`/admin`)
 
 Les recettes vivent dans Notion, mais les plannings, listes de courses,
@@ -290,6 +321,10 @@ reste indisponible, l'app se rabat sur Ollama.
 | `DATABASE_PATH` | `/data/app_recettes.db` | Fichier SQLite |
 | `RECETTEAPP_API_KEY` | — | Clé partagée de l'[API pont](#-api-pont-muscuapp). Vide = API désactivée |
 | `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens renvoyés par l'API pont |
+| `COURSESU_MCP_URL` | — | Adresse locale du serveur MCP Courses U (`http://<ip>:<port>/mcp`). Vide = page `/coursesu` inactive |
+| `COURSESU_MCP_TOKEN` | — | Jeton du serveur MCP Courses U (son `MCP_TOKEN`) |
+| `DEEPSEEK_API_KEY` | — | Clé DeepSeek pour choisir un produit quand l'article est nouveau. Vide = pas d'IA |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | Modèle DeepSeek |
 
 > 🔒 **Connexion optionnelle** : renseigner `AUTH_USER` **et** `AUTH_PASSWORD`
 > active un formulaire de connexion (`/login`). La session dure 30 jours (cookie

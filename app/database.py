@@ -108,6 +108,37 @@ class Database:
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     data_json TEXT NOT NULL
                 );
+
+                -- Courses U : produits déjà achetés (achats récents + commandes)
+                CREATE TABLE IF NOT EXISTS cu_produits (
+                    pid TEXT PRIMARY KEY,
+                    ean TEXT,
+                    libelle TEXT NOT NULL,
+                    marque TEXT,
+                    format TEXT,
+                    rayon TEXT,
+                    prix REAL,
+                    unite_valeur REAL,
+                    unite_per TEXT,
+                    frequence INTEGER NOT NULL DEFAULT 0,
+                    quantite_totale INTEGER NOT NULL DEFAULT 0,
+                    dernier_achat TEXT,
+                    maj_le TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                -- Commandes déjà comptées dans la fréquence (import idempotent)
+                CREATE TABLE IF NOT EXISTS cu_commandes (
+                    order_id TEXT PRIMARY KEY,
+                    date TEXT,
+                    importee_le TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                -- Correspondance article (normalisé) → produit, apprise des choix
+                CREATE TABLE IF NOT EXISTS cu_correspondances (
+                    article TEXT PRIMARY KEY,
+                    article_saisi TEXT NOT NULL,
+                    pid TEXT NOT NULL,
+                    libelle TEXT,
+                    maj_le TEXT NOT NULL DEFAULT (datetime('now'))
+                );
             """)
             # Migrations idempotentes : on ajoute les colonnes manquantes en
             # vérifiant d'abord leur présence (PRAGMA). Pas de try/except

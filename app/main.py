@@ -17,7 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import settings
 from app.deps import BASE_DIR, VERSION, db, llm, notion, templates
 from app.http import ERREUR_INTERNE, CorpsInvalide, erreur
-from app.routers import admin, auth, catalogue, courses, cuisine, pages, planning, pont, recettes
+from app.routers import admin, auth, catalogue, courses, coursesu, cuisine, pages, planning, pont, recettes
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
 
@@ -112,5 +112,6 @@ async def _interne(request: Request, exc: Exception):
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 for _router in (pages.router, planning.router, courses.router, recettes.router,
-                catalogue.router, auth.router, admin.router, cuisine.router, pont.router):
+                catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
+                coursesu.router):
     app.include_router(_router)

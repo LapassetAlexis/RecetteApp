@@ -27,6 +27,12 @@ services:
       # API pont serveur à serveur (MuscuApp) : vide = désactivée
       RECETTEAPP_API_KEY: "${RECETTEAPP_API_KEY:-}"
       RECETTEAPP_PUBLIC_URL: "${RECETTEAPP_PUBLIC_URL:-https://agonerecettes.duckdns.org}"
+      # Courses U : serveur MCP du réseau local (vide = page /coursesu inactive)
+      COURSESU_MCP_URL: "${COURSESU_MCP_URL:-}"
+      COURSESU_MCP_TOKEN: "${COURSESU_MCP_TOKEN:-}"
+      # IA de rapprochement des articles (vide = pas d'IA)
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      DEEPSEEK_MODEL: "${DEEPSEEK_MODEL:-deepseek-flash}"
     volumes:
       - menu-planner-data:/data
     depends_on:

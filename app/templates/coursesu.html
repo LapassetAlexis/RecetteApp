@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Courses U{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/coursesu.css?v={{ asset_version }}">{% endblock %}
+{% block content %}
+<div class="hero">
+    <h1>🛒 Courses U</h1>
+    <p class="hero-sub">Colle ta liste, vérifie les produits proposés, puis remplis ton panier Courses U. Aucune commande n'est passée : le créneau et la validation se font sur le site.</p>
+</div>
+
+{% if not configure %}
+<div class="alert alert-warn" role="note">Courses U n'est pas configuré : définir <code>COURSESU_MCP_URL</code> et <code>COURSESU_MCP_TOKEN</code>.</div>
+{% endif %}
+
+<div class="card cu-etat" id="cu-etat" aria-live="polite">
+    <div class="cu-etat-ligne">
+        <span id="cu-session">Session Courses U : vérification…</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="cu-verifier">↻ Vérifier</button>
+    </div>
+    <div id="cu-lien" class="alert alert-warn" hidden></div>
+    <div class="cu-etat-ligne">
+        <span id="cu-histo">Historique : …</span>
+        <span class="cu-import">
+            <label for="cu-nb-cmd">Commandes à lire</label>
+            <input type="number" id="cu-nb-cmd" min="1" max="30" value="10">
+            <button type="button" class="btn btn-secondary btn-sm" id="cu-importer">⬇️ Importer l'historique</button>
+        </span>
+    </div>
+</div>
+
+<div class="card">
+    <label for="cu-liste" class="cu-label">Ta liste (un article par ligne, quantité optionnelle : « 2 lait demi-écrémé », « pain de mie x2 »)</label>
+    <textarea id="cu-liste" rows="8" placeholder="lait demi-écrémé&#10;2 yaourts nature&#10;pommes de terre"></textarea>
+    <button type="button" class="btn btn-primary" id="cu-rapprocher">🔎 Trouver les produits</button>
+</div>
+
+<div id="cu-tache" class="alert" hidden aria-live="polite"></div>
+
+<section id="cu-validation" hidden>
+    <h2 class="section-title">✅ Validation</h2>
+    <p class="hero-sub">Chaque ligne cochée sera ajoutée au panier. Change le produit si besoin ; tes choix sont retenus pour la prochaine fois.</p>
+    <div id="cu-lignes" class="cu-lignes"></div>
+    <div class="cu-actions">
+        <button type="button" class="btn btn-secondary" id="cu-retenir">💾 Retenir mes choix</button>
+        <button type="button" class="btn btn-primary" id="cu-remplir">🛒 Remplir le panier</button>
+    </div>
+</section>
+
+<section id="cu-compte-rendu" hidden>
+    <h2 class="section-title">📋 Compte rendu</h2>
+    <div id="cu-cr"></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/coursesu.js?v={{ asset_version }}"></script>
+{% endblock %}

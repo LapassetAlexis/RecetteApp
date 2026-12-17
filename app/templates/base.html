@@ -25,6 +25,7 @@
                 <a href="/semaine" title="Planning de la semaine en cours">Cette semaine</a>
                 <a href="/recettes" class="{{ 'active' if path.startswith('/recette') else '' }}">Recettes</a>
                 <a href="/ajouter" class="{{ 'active' if path == '/ajouter' else '' }}">Ajouter</a>
+                <a href="/coursesu" class="{{ 'active' if path == '/coursesu' else '' }}"{% if path == '/coursesu' %} aria-current="page"{% endif %} title="Remplir le panier Courses U depuis une liste">Courses U</a>
                 <a href="/historique" class="{{ 'active' if path.startswith('/historique') or path.startswith('/planning') else '' }}">Historique</a>
                 <a href="/admin" class="{{ 'active' if path.startswith('/admin') else '' }}"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Données</a>
                 {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" title="Se déconnecter">Déconnexion</button></form>{% endif %}

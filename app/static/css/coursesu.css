@@ -1,0 +1,26 @@
+/* Page Courses U : état, liste, écran de validation, compte rendu. */
+.cu-etat-ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; }
+.cu-import { display: flex; gap: 6px; align-items: center; font-size: .85rem; }
+.cu-import input { width: 4.5em; }
+.cu-label { display: block; font-weight: 600; margin-bottom: 6px; }
+#cu-liste { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bo, #ddd); margin-bottom: 10px; }
+.cu-lignes { display: grid; gap: 10px; }
+.cu-ligne { background: var(--surface, #fff); border-radius: 10px; padding: 10px 12px; box-shadow: var(--sh); }
+.cu-retiree { opacity: .5; }
+.cu-tete { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.cu-st { font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.cu-st-repris { background: #e8f8e8; color: #1e6b35; }
+.cu-st-choisir { background: #fdeede; color: #a0531c; }
+.cu-st-promo { background: #e6effd; color: #1d4f9a; }
+.cu-raison { font-size: .8rem; color: var(--t2, #777); margin: 2px 0 4px; }
+.cu-choix { font-size: .9rem; }
+.cu-nom { font-weight: 600; }
+.cu-prix { font-size: .82rem; color: var(--t2, #666); }
+.cu-offre { color: #b03a2e; font-weight: 600; }
+.cu-deja { font-size: .75rem; color: #1e6b35; }
+.cu-ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: .85rem; }
+.cu-ctrl input[type=number] { width: 3.5em; }
+.cu-ctrl select { max-width: 100%; flex: 1 1 220px; }
+.cu-cherche { display: inline-flex; gap: 4px; }
+.cu-promo { margin-top: 8px; padding: 8px; border-radius: 8px; background: #f1f6fe; font-size: .85rem; }
+.cu-actions { display: flex; gap: 10px; justify-content: flex-end; margin: 14px 0; flex-wrap: wrap; }
