@@ -8,7 +8,7 @@
     <header class="detail-head">
         <h1>{{ recette.nom | clean_title }}</h1>
         {% set faits = [] %}
-        {% if duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
+        {% if duree_label %}{% set _ = faits.append('⏱ ' ~ duree_label) %}{% elif duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
         {% if nutrition and nutrition.calories %}{% set _ = faits.append(nutrition.calories | round | int ~ ' kcal') %}{% endif %}
         {% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines') %}{% endif %}
         {% if faits %}<p class="detail-faits">{{ faits | join(' · ') }}{% if nutrition and (nutrition.calories or nutrition.proteines) %} par part{% endif %}</p>{% endif %}
@@ -27,6 +27,7 @@
             <button type="button" class="star-clear" title="Retirer la note" aria-label="Retirer la note"{{ '' if note_len else ' hidden' }}>✕</button>
         </div>
         <p class="detail-usage">{{ usage_label or "Jamais planifiée dans une semaine validée" }}</p>
+        {% if utilisee_dans %}<p class="detail-usage" id="utilisee-dans">Utilisée dans : {% for u in utilisee_dans %}<a href="/recette/{{ u.id }}">{{ u.nom }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
     </header>
 
     {# Trois actions au plus : Cuisiner (principale), Planifier, ⋯. Barre collante en bas en mobile. #}
@@ -54,11 +55,27 @@
                 <button type="button" id="srv-plus" aria-label="Une personne de plus">+</button>
             </div>
         </div>
+        {% set sr_par_id = {} %}{% for s in sous_recettes or [] %}{% set _ = sr_par_id.update({s.id: s}) %}{% endfor %}
         <ul class="ing-list">
             {% for i in ingredients %}
+            {% set s = sr_par_id.get(i.sous_recette.id) if i.sous_recette else none %}
+            {% if s and s.ok %}
+            <li class="ing-sr">
+                <details class="sr-det">
+                    <summary><span class="ing-n">{{ s.nom }}</span><span class="sr-q" data-portions="{{ s.portions }}" data-base="{{ s.base }}">{{ s.libelle }}</span></summary>
+                    <a class="sr-lien" href="/recette/{{ s.id }}">Ouvrir la recette « {{ s.nom }} » →</a>
+                    <ul class="ing-list sr-ings">
+                        {% for j in s.ingredients %}
+                        <li class="ing" data-qty="{{ j.quantite }}" data-unit="{{ j.unite }}"><span class="ing-q"></span><span class="ing-n">{{ j.nom }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            </li>
+            {% else %}
             <li class="ing" data-qty="{{ i.quantite }}" data-unit="{{ i.unite }}">
                 <span class="ing-q"></span><span class="ing-n">{{ i.nom }}</span>
             </li>
+            {% endif %}
             {% endfor %}
         </ul>
     </section>
@@ -67,6 +84,17 @@
         <p>Aucun ingrédient enregistré pour cette recette.</p>
         <a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>
     </div>
+    {% endif %}
+
+    {% set avant = (sous_recettes or []) | selectattr('ok') | selectattr('etapes') | list %}
+    {% if avant %}
+    <details class="card sr-avant" id="sr-avant">
+        <summary><h2>À préparer avant</h2><span class="fsec-resume">{{ avant | map(attribute='nom') | join(' · ') }}</span></summary>
+        {% for s in avant %}
+        <h3 class="sr-avant-t"><a href="/recette/{{ s.id }}">{{ s.nom }}</a></h3>
+        <ol class="instr-list">{% for e in s.etapes %}<li>{{ e }}</li>{% endfor %}</ol>
+        {% endfor %}
+    </details>
     {% endif %}
 
     {% if instructions %}
@@ -116,6 +144,7 @@
         </div>
         <div class="modal-body">
             <p>Supprimer « {{ recette.nom | clean_title }} » ? La recette sera archivée dans Notion et retirée de la liste.</p>
+            {% if utilisee_dans %}<p class="del-parentes">Elle est utilisée dans {% for u in utilisee_dans %}« {{ u.nom }} »{{ ', ' if not loop.last }}{% endfor %} : {{ 'cette recette gardera' if utilisee_dans|length == 1 else 'ces recettes garderont' }} « {{ recette.nom | clean_title }} » comme ingrédient simple.</p>{% endif %}
         </div>
         <div class="modal-foot">
             <button class="btn btn-ghost btn-sm" type="button" id="del-cancel">Annuler</button>

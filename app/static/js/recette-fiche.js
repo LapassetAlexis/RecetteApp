@@ -26,8 +26,21 @@
         return String(Math.round(n * 100) / 100);
     }
 
+    // Quantité d'une sous-recette : « 1 recette (4 portions) », « ½ recette (2 portions) », « 3 portions ».
+    function libellePortions(p, base) {
+        const nb = `${qtyFr(fmtQty(p))} portion${p > 1 ? 's' : ''}`;
+        if (base && p === base) return `1 recette (${nb})`;
+        if (base && p * 2 === base) return `½ recette (${nb})`;
+        if (base && p === base * 2) return `2 recettes (${nb})`;
+        return nb;
+    }
+
     function render() {
         const ratio = servings / BASE_SERVINGS;
+        document.querySelectorAll('.sr-q').forEach(el => {
+            const p = parseFloat(el.dataset.portions) * ratio;
+            if (p > 0) el.textContent = libellePortions(Math.round(p * 100) / 100, parseFloat(el.dataset.base) || 0);
+        });
         const cookLines = [`>> Serves: ${servings}`, ''];
         document.querySelectorAll('.ing').forEach(li => {
             const raw = li.dataset.qty, unit = li.dataset.unit || '';

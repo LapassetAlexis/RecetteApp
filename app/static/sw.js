@@ -24,7 +24,7 @@
 // Seules les réponses 200 « normales » sont mises en cache : ni erreurs,
 // ni redirections (ex. renvoi vers /login quand l'auth est active).
 
-const CACHE = 'menu-planner-v13';
+const CACHE = 'menu-planner-v14';
 const OFFLINE_URL = '/static/offline.html';
 const MAX_PAGES = 20;
 // Inclut les CSS/JS de la liste de courses publique (demandés avec ?v=… :

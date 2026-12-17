@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import recipe_base, recipe_nature, recipe_types
 from app.deps import db, notion
+from app.services import sous_recettes
 from app.text_utils import clean_recipe_title
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,8 @@ async def api_catalogue():
         logger.error(f"Erreur Notion (catalogue): {e}")
         return JSONResponse({"error": "Catalogue Notion indisponible."}, status_code=502)
     try:
-        durees = await db.get_all_enriched_durations()
+        # Durée totale : celle des sous-recettes s'ajoute (filtre « rapide »).
+        durees = sous_recettes.durees_totales(await db.get_all_enriched_durations(), await db.get_all_enriched())
     except Exception as e:
         logger.warning(f"Lecture des durées en cache échouée: {e}")
         durees = {}

@@ -13,11 +13,12 @@ SQLite du volume `/data`. Ce module :
 
 import json
 import logging
+import re
 from datetime import datetime
 from typing import Any
 
 from app.database import Database
-from app.text_utils import parse_ingredient_lines
+from app.text_utils import clean_recipe_title, parse_ingredient_lines
 
 logger = logging.getLogger(__name__)
 
@@ -218,11 +219,31 @@ def _has_ingredients(entry: dict[str, Any] | None) -> bool:
         return True  # contenu inconnu : on le laisse tel quel
 
 
-def ingredients_from_text(text: str) -> list[dict[str, str]]:
+_SOUS_RECETTE = re.compile(r"^\s*[-•*]?\s*(.+?)\s*\(sous-recette,\s*([\d.,]+)\s*portions?\)\s*$", re.I)
+
+
+def ingredients_from_text(text: str, titres: dict[str, str] | None = None) -> list[dict]:
     """Ingrédients structurés depuis la copie texte Notion (une ligne chacun ;
-    « sel, poivre » en donne deux)."""
-    return [ing for line in (text or "").splitlines()
-            for ing in parse_ingredient_lines(line) if ing.get("nom")]
+    « sel, poivre » en donne deux). « Pâte à pizza (sous-recette, 4 portions) »
+    redevient un lien si `titres` ({titre en minuscules: id}) connaît la
+    recette ; sinon un ingrédient simple « Pâte à pizza »."""
+    out: list[dict] = []
+    for line in (text or "").splitlines():
+        m = _SOUS_RECETTE.match(line)
+        if m:
+            nom = m.group(1).strip()
+            rid = (titres or {}).get(clean_recipe_title(nom).lower())
+            try:
+                portions = float(m.group(2).replace(",", "."))
+            except ValueError:
+                portions = 0
+            ligne: dict = {"nom": nom, "quantite": "", "unite": ""}
+            if rid and portions > 0:
+                ligne["sous_recette"] = {"id": rid, "portions": int(portions) if portions.is_integer() else portions}
+            out.append(ligne)
+            continue
+        out.extend(ing for ing in parse_ingredient_lines(line) if ing.get("nom"))
+    return out
 
 
 async def rehydrate_from_notion(db: Database, notion: Any) -> dict[str, int]:
@@ -233,6 +254,7 @@ async def rehydrate_from_notion(db: Database, notion: Any) -> dict[str, int]:
     ingrédient reçoit seulement ce champ (durée, nutrition, portions gardées)."""
     recettes = await notion.get_all_recipes(force=True)
     stats = {"recettes": len(recettes), "restaurees": 0, "deja_en_cache": 0, "sans_texte": 0}
+    titres = {clean_recipe_title(r.get("nom") or "").lower(): r["id"] for r in recettes if r.get("id")}
     for r in recettes:
         nid = r.get("id")
         if not nid:
@@ -241,7 +263,7 @@ async def rehydrate_from_notion(db: Database, notion: Any) -> dict[str, int]:
         if _has_ingredients(cached):
             stats["deja_en_cache"] += 1
             continue
-        ings = ingredients_from_text(r.get("ingredients_text", ""))
+        ings = ingredients_from_text(r.get("ingredients_text", ""), titres)
         if not ings:
             stats["sans_texte"] += 1
             continue

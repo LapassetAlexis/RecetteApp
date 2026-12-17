@@ -119,7 +119,7 @@ def _nombre(valeur) -> float | None:
         return None
 
 
-def fiche(recette: dict, cached: dict | None) -> dict:
+def fiche(recette: dict, cached: dict | None, cache: dict | None = None) -> dict:
     """Fiche courte d'une recette : identité, liens et nutrition par portion.
 
     Tolère les propriétés Notion vides ou absentes (titre, URL, nature,
@@ -130,7 +130,9 @@ def fiche(recette: dict, cached: dict | None) -> dict:
         raise ValueError("recette sans id")
     cached = cached if isinstance(cached, dict) else None
     ingredients = cached_ingredients(cached)
-    nutri = detail_nutrition(cached, ingredients, detail_base_servings(cached, recette)) or {}
+    # `cache` (toutes les recettes) : kcal et protéines incluent les sous-recettes.
+    nutri = detail_nutrition(cached, ingredients, detail_base_servings(cached, recette),
+                             cache=cache, recette_id=page_id) or {}
     kcal = _nombre(nutri.get("calories"))
     proteines = _nombre(nutri.get("proteines"))
     repas = recette.get("repas")
@@ -153,7 +155,7 @@ def fiches(recettes: list, cache: dict[str, dict]) -> list[dict]:
     out = []
     for r in recettes:
         try:
-            out.append(fiche(r, cache.get(chaine(r.get("id")))))
+            out.append(fiche(r, cache.get(chaine(r.get("id"))), cache))
         except Exception as e:
             rid = chaine(r.get("id")) if isinstance(r, dict) else ""
             logger.warning("Pont : recette %s sautée (données inattendues) : %s: %s",

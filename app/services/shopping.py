@@ -9,7 +9,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db
-from app.services import store
+from app.services import sous_recettes, store
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
 from app.services.shopping_list import finalize_items, purge_orphans
@@ -63,6 +63,7 @@ async def collect_shopping(
 
     collected: list[dict] = []
     non_enrichis: list[str] = []
+    cache: dict | None = None   # tout le cache, lu une fois s'il y a une sous-recette
     for src in sources:
         nid = src.get("notion_id", "")
         title = clean_recipe_title(src.get("nom_recette", ""))
@@ -79,11 +80,22 @@ async def collect_shopping(
             if not (src.get("libre") or not nid):
                 non_enrichis.append(title or src.get("nom_recette", ""))
             continue
+        # Sous-recettes dépliées avant la fusion (farine de la pâte + farine
+        # d'une autre recette s'additionnent) ; origine « Pizza › Pâte à pizza ».
+        if any(sous_recettes.lien(i) for i in ings):
+            if cache is None:
+                cache = await db.get_all_enriched()
+            alertes: list[str] = []
+            ings = sous_recettes.developper(ings, cache, chemin=(nid,), alertes=alertes)
+            non_enrichis.extend(a for a in alertes if a not in non_enrichis)   # sous-recette à compléter
         # Factorisation en aval : re-normalise (unités qui avaient fui dans le
         # nom sur d'anciens caches) et éclate les listes de condiments.
         clean: list[dict] = []
         for ing in ings:
-            clean.extend(normalize_cached_ingredient(ing))
+            for n in normalize_cached_ingredient(ing):
+                if ing.get("via"):
+                    n["via"] = ing["via"]
+                clean.append(n)
         # Diviseur = base de portions PROPRE à la recette (colonne cache), pas la
         # constante globale : une recette « pour 1 » mise pour 2 pers → ×2.
         try:
@@ -92,7 +104,8 @@ async def collect_shopping(
             base = BASE_SERVINGS
         factor = _persons_for(src) / (base or BASE_SERVINGS)
         for ing in scale_ingredients(clean, factor):
-            ing["recette"] = title
+            via = ing.pop("via", "")
+            ing["recette"] = f"{title}{sous_recettes.SEP}{via}" if via else title
             collected.append(ing)
     return collected, non_enrichis
 
@@ -153,6 +166,12 @@ def ingredients_to_text(ings: list[dict]) -> str:
     for i in ings:
         nom = (i.get("nom") or "").strip()
         if not nom:
+            continue
+        sr = sous_recettes.lien(i)
+        if sr:
+            # Relue par backup.rehydrate_from_notion (lien retrouvé par le titre).
+            n = str(sr["portions"]).replace(".", ",")
+            out.append(f"- {nom} (sous-recette, {n} portion{'s' if sr['portions'] > 1 else ''})")
             continue
         parts = [str(i.get("quantite", "")).strip(), str(i.get("unite", "")).strip(), nom]
         out.append("- " + " ".join(p for p in parts if p))

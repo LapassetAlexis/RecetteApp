@@ -18,8 +18,15 @@ from app.http import (
     erreur_exception,
     lire_json,
 )
+from app.services import sous_recettes
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
-from app.services.recette_edition import ajouter, analysis_response, enrichir_context, enrichir_enregistrer
+from app.services.recette_edition import (
+    ajouter,
+    analysis_response,
+    enrichir_context,
+    enrichir_enregistrer,
+    lire_cache,
+)
 from app.services.recette_planifier import draft_choices_safe, planifier
 from app.services.recettes import (
     attach_usage,
@@ -49,7 +56,8 @@ async def liste_recettes(request: Request):
     # Ingrédients + durée en cache (recherche par ingrédient, badge temps)
     try:
         ings_by_id = await db.get_all_enriched_ingredients()
-        duree_by_id = await db.get_all_enriched_durations()
+        # Durée totale : celle des sous-recettes s'ajoute (filtre « ≤ 30 min »).
+        duree_by_id = sous_recettes.durees_totales(await db.get_all_enriched_durations(), await lire_cache())
     except Exception as e:
         logger.warning(f"Lecture cache recettes échouée: {e}")
         ings_by_id, duree_by_id = {}, {}
@@ -96,6 +104,14 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
             instructions = []
 
         duree = cached.get("cuisson_minutes") if cached else 0
+        cache = await lire_cache()
+        sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
+        for s in sous["sous_recettes"]:
+            try:
+                s["etapes"] = await notion.get_recipe_instructions(s["id"]) if s["ok"] else []
+            except Exception as e:
+                logger.warning(f"Étapes de la sous-recette {s['id']} illisibles : {e}")
+                s["etapes"] = []
         usage = (await recipe_usage()).get(page_id)
         return templates.TemplateResponse(
             request,
@@ -106,8 +122,9 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
                 "base_servings": base_servings,
                 "portions": portions_demandees(portions, base_servings),
                 "instructions": instructions,
-                "nutrition": detail_nutrition(cached, ingredients, base_servings),
+                "nutrition": detail_nutrition(cached, ingredients, base_servings, cache, page_id),
                 "duree": duree or 0,
+                **sous,
                 "usage_label": usage_label(usage),
                 "drafts": await draft_choices_safe(),
             },
@@ -148,6 +165,7 @@ async def enrichir_submit(
     duree_minutes: int = Form(0),
     base_servings: int = Form(4),
     source_url: str = Form(""),
+    sous_recettes: str = Form(""),
 ):
     """Étape 2 : applique les changements validés à la recette Notion + cache.
     En cas d'échec Notion, le formulaire est ré-affiché avec toute la saisie."""
@@ -158,7 +176,7 @@ async def enrichir_submit(
         "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "etat": etat, "ingredients_text": ingredients_text, "steps": steps,
         "image_url": image_url, "nutrition_json": nutrition_json, "duree_minutes": duree_minutes,
-        "base_servings": base_servings, "source_url": source_url,
+        "base_servings": base_servings, "source_url": source_url, "sous_recettes": sous_recettes,
     })
     if erreur:
         return templates.TemplateResponse(request, "enrichir.html", erreur)
@@ -203,7 +221,8 @@ async def ajouter_page(request: Request):
     return templates.TemplateResponse(
         request,
         "ajouter.html",
-        {**form_options(), "success": None, "error": None, "form": None},
+        {**form_options(), **sous_recettes.formulaire_ctx("", [], await lire_cache()),
+         "success": None, "error": None, "form": None},
     )
 
 
@@ -219,6 +238,7 @@ async def ajouter_recette(
     moment: str = Form(""),
     base_servings: int = Form(4),
     ingredients_manual: str = Form(""),
+    sous_recettes: str = Form(""),
     steps: list[str] = Form([]),
     image_url: str = Form(""),
 ):
@@ -227,6 +247,7 @@ async def ajouter_recette(
     ctx = await ajouter({
         "url": url, "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "base_servings": base_servings, "ingredients_manual": ingredients_manual,
+        "sous_recettes": sous_recettes,
         "steps": steps, "image_url": image_url,
     })
     return templates.TemplateResponse(request, "ajouter.html", ctx)

@@ -6,6 +6,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db, llm, notion
+from app.services import sous_recettes
 from app.services.recettes import cached_ingredients, detail_base_servings, form_options, positive
 from app.services.shopping import ingredients_to_text
 from app.text_utils import normalize_title_case, parse_ingredient_lines, split_instructions
@@ -39,6 +40,17 @@ def parse_lines(lines) -> list[dict]:
     """Ingrédients structurés d'une saisie ligne à ligne : « sel, poivre »
     donne deux ingrédients (`parse_ingredient_lines`), lignes vides ignorées."""
     return [i for line in lines for i in parse_ingredient_lines(str(line or "")) if i.get("nom")]
+
+
+# ── Sous-recettes dans les formulaires ──────────────────────────────────
+
+
+async def lire_cache() -> dict:
+    try:
+        return await db.get_all_enriched()
+    except Exception as e:
+        logger.warning(f"Lecture du cache des recettes échouée : {e}")
+        return {}
 
 
 # ── Édition d'une recette (formulaire « Modifier ») ──────────────────────
@@ -83,9 +95,11 @@ async def enrichir_context(recette: dict, page_id: str, url: str = "", refetch: 
         except Exception:
             instructions_text = ""
 
+    liees = [i for i in cached_ingredients(cached) if sous_recettes.lien(i)]
     return {
         "recette": recette,
-        "ingredients": ingredients,
+        "ingredients": sous_recettes.simples(ingredients),
+        **sous_recettes.formulaire_ctx(page_id, liees, await lire_cache()),
         "steps": split_instructions(instructions_text),
         "image_url": image_url,
         "nutrition_json": nutrition_json,
@@ -112,6 +126,8 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
     source_url = (f.get("source_url") or "").strip()
     steps = [s.strip() for s in f.get("steps") or [] if s.strip()]
     structured = parse_lines((f.get("ingredients_text") or "").split("\n"))
+    cache = await lire_cache()
+    liees, erreur_sr = sous_recettes.lire_formulaire(f.get("sous_recettes"), page_id, nom_norm, cache)
     nutrition_json = f.get("nutrition_json") or ""
     try:
         nutrition = nutrition_json if json.loads(nutrition_json) else ""
@@ -120,6 +136,27 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
     duree_minutes = f.get("duree_minutes") or 0
     bs = positive(f.get("base_servings"), BASE_SERVINGS)
     image_url = f.get("image_url") or ""
+
+    def _ctx(msg: str) -> dict:
+        return {
+            "recette": recette,
+            "ingredients": structured,
+            **sous_recettes.formulaire_ctx(page_id, liees or sous_recettes.saisie_brute(f.get("sous_recettes")), cache),
+            "steps": steps,
+            "image_url": image_url,
+            "nutrition_json": nutrition_json,
+            "duree_minutes": duree_minutes,
+            "base_servings": bs,
+            **form_options(),
+            "source_url": source_url,
+            "needs_url": not recette.get("url"),
+            "error": msg,
+        }
+
+    if erreur_sr:
+        return _ctx(erreur_sr + " Rien n'a été enregistré.")
+    # Sous-recettes d'abord (à préparer avant), puis les ingrédients simples.
+    structured = liees + structured
     echecs: list[str] = []
     reussites: list[str] = []
 
@@ -175,19 +212,8 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
     msg += " Corrige puis re-valide pour réécrire ce qui a échoué."
     # La saisie est reportée sur la recette pour re-cocher type/tags/nom.
     recette.update(nom=nom_norm, **{k: v for k, v in meta.items()})
-    return {
-        "recette": recette,
-        "ingredients": structured,
-        "steps": steps,
-        "image_url": image_url,
-        "nutrition_json": nutrition_json,
-        "duree_minutes": duree_minutes,
-        "base_servings": bs,
-        **form_options(),
-        "source_url": source_url,
-        "needs_url": not recette.get("url"),
-        "error": msg,
-    }
+    structured = sous_recettes.simples(structured)
+    return _ctx(msg)
 
 
 # ── Ajout d'une recette ──────────────────────────────────────────────────
@@ -217,7 +243,10 @@ async def ajouter(f: dict) -> dict:
         "moment": moment or "Les deux", "base_servings": bs, "ingredients_manual": ingredients,
         "steps": steps, "image_url": image_url,
     }
-    ctx: dict = {**form_options(), "success": None, "error": None, "form": None, "page_id": ""}
+    cache = await lire_cache()
+    liees, _ = sous_recettes.lire_formulaire(f.get("sous_recettes"), "", nom, cache)
+    ctx: dict = {**form_options(), **sous_recettes.formulaire_ctx("", liees, cache),
+                 "success": None, "error": None, "form": None, "page_id": ""}
     try:
         if url and not nom:
             extracted = await llm.extract_recipe_from_url(url)
@@ -247,6 +276,9 @@ async def ajouter(f: dict) -> dict:
             logger.warning(f"Impossible de sauvegarder {label}: {e}")
             echecs.append(label)
 
+    if liees:
+        # Sous-recettes d'abord dans Notion et dans le cache local.
+        ingredients = "\n".join(filter(None, [ingredients_to_text(liees), ingredients]))
     if page_id and ingredients:
         await _etape("les ingrédients", notion.update_ingredients(page_id, ingredients))
     if page_id and steps:
@@ -254,7 +286,7 @@ async def ajouter(f: dict) -> dict:
     if page_id and image_url:
         await _etape("l'image", notion.update_image(page_id, image_url))
     if page_id and ingredients:
-        ings_list = parse_lines(ingredients.split("\n"))
+        ings_list = liees + parse_lines((f.get("ingredients_manual") or "").split("\n"))
         await _etape("le cache local des ingrédients", db.save_enriched(
             notion_id=page_id, recipe_name=nom, ingredients=json.dumps(ings_list), base_servings=bs,
         ))

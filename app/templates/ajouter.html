@@ -63,6 +63,7 @@
             <label for="ingredients_manual">Ingrédients</label>
             <textarea id="ingredients_manual" name="ingredients_manual" rows="5" class="inp" placeholder="Un ingrédient par ligne : 200 g de farine">{{ f.ingredients_manual or '' }}</textarea>
         </div>
+        {% include "partials/_sous_recettes.html" %}
         <div class="form-g">
             <label>Étapes <small class="muted-sm">(une étape par bloc)</small></label>
             <div id="steps">

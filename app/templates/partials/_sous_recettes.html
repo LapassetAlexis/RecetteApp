@@ -1,0 +1,19 @@
+{# Bloc « Recettes utilisées comme ingrédient » (enrichir, ajouter) : la liste
+   est tenue par form-recette.js dans le champ caché `sous_recettes` (JSON
+   [{id, nom, portions}], ordre conservé). Lignes initiales rendues ici. #}
+<div class="form-g sr-bloc" id="sr-bloc">
+    <label id="sr-label">Recettes utilisées comme ingrédient <small class="muted-sm">(pâte, sauce, fond…)</small></label>
+    <input type="hidden" name="sous_recettes" id="sr-json" value='{{ sous_recettes_form | default([]) | tojson }}'>
+    <ul class="sr-liste" id="sr-liste" aria-labelledby="sr-label"></ul>
+    <button type="button" class="btn btn-secondary btn-sm" id="sr-ajouter" aria-expanded="false" aria-controls="sr-choix">+ Ajouter une recette</button>
+    <div class="sr-choix" id="sr-choix" hidden>
+        <input type="search" id="sr-cherche" class="inp" placeholder="Chercher une recette" aria-label="Chercher une recette à utiliser comme ingrédient" autocomplete="off">
+        <div class="sr-options" id="sr-options" role="listbox" aria-label="Recettes">
+            {% for c in sous_recettes_choix | default([]) %}
+            <button type="button" class="sr-opt" role="option" data-id="{{ c.id }}" data-nom="{{ c.nom }}" data-base="{{ c.base }}">{{ c.nom }}</button>
+            {% else %}
+            <p class="muted-sm">Aucune autre recette avec des ingrédients.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>

@@ -140,12 +140,16 @@
     const next = document.getElementById('ck-next');
     const bar = document.getElementById('ck-bar');
     const posEl = document.getElementById('ck-pos');
+    const skips = Array.from(document.querySelectorAll('.ck-skip'));
     let cur = 0;
     function go(i) {
         if (!steps.length) return;
         cur = Math.max(0, Math.min(steps.length - 1, i | 0));
         steps.forEach((li, k) => li.classList.toggle('on', k === cur));
-        if (posEl) posEl.textContent = `Étape ${cur + 1} / ${steps.length}`;
+        // Étapes d'une sous-recette : « Pâte à pizza · étape 2 / 4 · Étape 2 / 12 ».
+        const label = steps[cur].dataset.label;
+        if (posEl) posEl.textContent = `${label ? label + ' · ' : ''}Étape ${cur + 1} / ${steps.length}`;
+        skips.forEach(b => { b.hidden = b.dataset.sr !== steps[cur].dataset.sr; });
         if (bar) bar.style.width = `${((cur + 1) / steps.length) * 100}%`;
         if (prev) prev.disabled = cur === 0;
         if (next) next.textContent = cur === steps.length - 1 ? '✓ Terminer' : 'Suivant →';
@@ -156,6 +160,18 @@
         state.timers = [];
         location.href = data.retour || '/recettes';
     }
+    // « J'ai déjà … » : saute les étapes de la sous-recette, coche ses ingrédients.
+    skips.forEach(b => b.addEventListener('click', () => {
+        const sr = b.dataset.sr;
+        let last = -1;
+        steps.forEach((li, k) => { if (li.dataset.sr === sr) last = k; });
+        document.querySelectorAll(`.ck-ing-list[data-sr="${CSS.escape(sr)}"] input[type=checkbox]`)
+            .forEach(x => { x.checked = true; });
+        state.ings = ingBoxes.filter(x => x.checked).map(x => Number(x.dataset.i));
+        refreshIngs();
+        go(last + 1);
+        next?.focus();
+    }));
     prev?.addEventListener('click', () => go(cur - 1));
     next?.addEventListener('click', () => (cur === steps.length - 1 ? finish() : go(cur + 1)));
     const stepsVisible = () => body.dataset.tab === 'steps' ||

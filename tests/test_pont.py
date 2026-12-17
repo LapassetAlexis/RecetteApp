@@ -208,10 +208,10 @@ def test_fiche_inutilisable_sautee_et_journalisee(client, avec_cle, monkeypatch,
     monkeypatch.setattr(main.db, "get_all_enriched", lambda: _vide())
     orig = pont.fiche
 
-    def _fiche(r, c):
+    def _fiche(r, c, cache=None):
         if r.get("id") == "mauvais":
             raise TypeError("donnée inattendue")
-        return orig(r, c)
+        return orig(r, c, cache)
     monkeypatch.setattr(pont, "fiche", _fiche)
     with caplog.at_level("WARNING", logger="app.services.pont"):
         r = client.get("/api/pont/recettes", headers=H)

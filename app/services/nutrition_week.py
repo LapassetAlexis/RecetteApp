@@ -4,6 +4,7 @@ import json
 
 from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
+from app.services import sous_recettes
 from app.services.planning import plat_accompagnements
 
 
@@ -21,6 +22,7 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
         return None
 
     per_recipe: dict[str, dict] = {}
+    cache: dict | None = None
     for nid in ids:
         cached = await db.get_enriched(nid)
         if not cached or not cached.get("ingredients"):
@@ -28,11 +30,16 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
         try:
             ings = [
                 {"nom": i.get("nom", ""), "quantite": str(i.get("quantite", "") or ""),
-                 "unite": i.get("unite", "")}
+                 "unite": i.get("unite", ""), **({"sous_recette": i["sous_recette"]} if "sous_recette" in i else {})}
                 for i in json.loads(cached["ingredients"]) if i.get("nom")
             ]
-        except (json.JSONDecodeError, TypeError):
+        except (json.JSONDecodeError, TypeError, AttributeError):
             continue
+        # Sous-recettes dépliées : la pizza compte sa pâte.
+        if any(sous_recettes.lien(i) for i in ings):
+            if cache is None:
+                cache = await db.get_all_enriched()
+            ings = sous_recettes.developper(ings, cache, chemin=(nid,))
         nut = None
         if cached.get("nutrition"):
             try:

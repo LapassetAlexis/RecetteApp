@@ -396,6 +396,16 @@ rayon de la liste de courses (`"Fruits & légumes"`, `"Viande & poisson"`…,
 `"Autre"` par défaut). Les champs vides de Notion ou du cache donnent `""`,
 `[]` ou `null`.
 
+**Sous-recettes** : une recette peut en utiliser une autre comme ingrédient
+(« Pâte à pizza » dans « Pizza 4 fromages », réglé dans « Modifier »).
+`ingredients` est alors **déplié** : les ingrédients de la sous-recette,
+mis à l'échelle, remplacent sa ligne et portent `"via"` (`"Pâte à pizza"`,
+ou `"Pâte à pizza › Levain"` sur plusieurs niveaux, 3 au plus). Le détail
+liste aussi `"sous_recettes"` : `[{"id", "titre", "url", "portions"}]`
+(`portions` = portions de la sous-recette pour `nombre_portions`). Sans
+sous-recette, la réponse est inchangée, avec `"sous_recettes": []`. Une
+sous-recette supprimée, vide ou en boucle reste une ligne simple.
+
 **Ingrédients de plusieurs recettes** : un seul appel pour une semaine ; ids
 en double fusionnés, ordre de la demande gardé ; les ids inconnus (ou
 illisibles, journalisés) sont listés dans `inconnus`. Plus de 30 ids, liste
@@ -457,6 +467,7 @@ RecetteApp/
 │   │   ├── nutrition_week.py    # Nutrition de la semaine
 │   │   ├── pont.py              # API pont : fiches, recherche tolérante, import idempotent
 │   │   ├── pont_ingredients.py  # API pont : ingrédients d'une ou plusieurs recettes
+│   │   ├── sous_recettes.py     # Sous-recettes : dépliage, mise à l'échelle, boucles
 │   │   └── backup.py            # Export, import, réhydratation
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)

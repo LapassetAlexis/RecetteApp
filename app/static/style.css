@@ -436,6 +436,31 @@ a.meal-warn:hover { background:#f9e0c4; }
 .ing:last-child { border-bottom:0; }
 .ing-q { font-weight:700; color:var(--text); overflow-wrap:anywhere; }
 .ing-n { color:var(--text); }
+/* Sous-recette : ligne dépliable (▸), ses ingrédients en retrait. */
+.ing-sr { border-bottom:1px solid var(--line); }
+.sr-det > summary { display:grid; grid-template-columns:1fr auto; grid-template-areas:"n f" "q f"; column-gap:var(--sp-3); align-items:center; padding:10px 0; cursor:pointer; list-style:none; font-size:var(--fs-md); min-height:44px; }
+.sr-det > summary::-webkit-details-marker { display:none; }
+.sr-det > summary::after { content:"▸"; grid-area:f; color:var(--text-2); font-size:var(--fs-lg); }
+.sr-det[open] > summary::after { content:"▾"; }
+.sr-det > summary .ing-n { grid-area:n; font-weight:700; }
+.sr-det > summary .sr-q { grid-area:q; font-weight:400; color:var(--text-2); font-size:var(--fs-sm); }
+.sr-lien { display:inline-block; margin:0 0 4px var(--sp-4); font-size:var(--fs-sm); color:var(--pr-text); }
+.sr-ings { padding-left:var(--sp-4); border-left:3px solid var(--accent-soft); margin-bottom:var(--sp-2); }
+.sr-avant > summary { display:flex; align-items:center; gap:var(--sp-2); cursor:pointer; list-style:none; min-height:44px; }
+.sr-avant > summary::-webkit-details-marker { display:none; }
+.sr-avant > summary::after { content:"▸"; margin-left:auto; color:var(--text-2); }
+.sr-avant[open] > summary::after { content:"▾"; }
+.sr-avant-t { font-size:var(--fs-md); margin:var(--sp-3) 0 0; }
+.del-parentes { color:var(--pr-text); font-size:var(--fs-sm); }
+/* Formulaire : bloc « Recettes utilisées comme ingrédient ». */
+.sr-liste { list-style:none; margin:0 0 var(--sp-2); padding:0; }
+.sr-ligne { display:flex; align-items:center; gap:var(--sp-2); padding:6px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.sr-ligne .sr-nom { flex:1 1 140px; font-weight:600; }
+.sr-ligne select { width:auto; max-width:100%; }
+.sr-choix { margin-top:var(--sp-2); }
+.sr-options { display:flex; flex-direction:column; max-height:240px; overflow:auto; margin-top:6px; border:1px solid var(--line); border-radius:8px; }
+.sr-opt { text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:10px 12px; min-height:44px; font:inherit; color:var(--text); cursor:pointer; }
+.sr-opt:hover, .sr-opt:focus-visible { background:var(--accent-soft); }
 /* Étapes : 17 px, interligne 1,6, numéro en pastille. */
 .instr-list { list-style:none; counter-reset:etape; margin:var(--sp-2) 0 0; padding:0; font-size:var(--fs-md); line-height:1.6; }
 .instr-list li { counter-increment:etape; position:relative; padding-left:44px; margin-bottom:var(--sp-4); }

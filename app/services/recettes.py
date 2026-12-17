@@ -20,6 +20,7 @@ from app.config import (
 )
 from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
+from app.services import sous_recettes
 
 logger = logging.getLogger(__name__)
 
@@ -88,16 +89,23 @@ def recipe_stats(recettes: list[dict], ings_by_id: dict[str, str],
 
 
 def cached_ingredients(cached: dict | None) -> list[dict]:
-    """Ingrédients structurés {nom, quantite (texte), unite} du cache local."""
+    """Ingrédients structurés {nom, quantite (texte), unite} du cache local.
+    Une ligne sous-recette garde son lien (`sous_recette` : {id, portions})."""
     if not cached or not cached.get("ingredients"):
         return []
     try:
-        # Champs à null (anciens caches, saisies partielles) ramenés à "".
-        return [
-            {"nom": str(i["nom"]), "quantite": str(i.get("quantite") or ""),
-             "unite": str(i.get("unite") or "")}
-            for i in json.loads(cached["ingredients"]) if isinstance(i, dict) and i.get("nom")
-        ]
+        out = []
+        for i in json.loads(cached["ingredients"]):
+            if not (isinstance(i, dict) and i.get("nom")):
+                continue
+            # Champs à null (anciens caches, saisies partielles) ramenés à "".
+            ligne = {"nom": str(i["nom"]), "quantite": str(i.get("quantite") or ""),
+                     "unite": str(i.get("unite") or "")}
+            sr = sous_recettes.lien(i)
+            if sr:
+                ligne["sous_recette"] = sr
+            out.append(ligne)
+        return out
     except (json.JSONDecodeError, TypeError):
         return []
 
@@ -131,9 +139,12 @@ def portions_demandees(raw: str | None, base: int) -> int:
     return max(1, min(MAX_PORTIONS, n))
 
 
-def detail_nutrition(cached: dict | None, ingredients: list[dict], base_servings: int) -> dict | None:
+def detail_nutrition(cached: dict | None, ingredients: list[dict], base_servings: int,
+                     cache: dict | None = None, recette_id: str = "") -> dict | None:
     """Nutrition par part : valeurs exactes de la source (JSON-LD) si on les a
-    stockées, sinon estimation calculée depuis les ingrédients."""
+    stockées, sinon estimation calculée depuis les ingrédients. Avec `cache`
+    ({id: ligne du cache}), les sous-recettes sont dépliées avant l'estimation
+    (la confiance porte sur la liste dépliée)."""
     if cached and cached.get("nutrition"):
         try:
             src = json.loads(cached["nutrition"]) or {}
@@ -145,6 +156,8 @@ def detail_nutrition(cached: dict | None, ingredients: list[dict], base_servings
             src.setdefault("source", "source")
             src.setdefault("confiance", "Excellente")  # valeurs officielles du site
             return src
+    if cache is not None and any(sous_recettes.lien(i) for i in ingredients or []):
+        ingredients = sous_recettes.developper(ingredients, cache, chemin=(recette_id,) if recette_id else ())
     if ingredients:
         return estimate_nutrition(ingredients, base_servings)
     return None

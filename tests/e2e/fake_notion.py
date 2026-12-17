@@ -5,7 +5,7 @@ Lancé en sous-processus par `conftest.py` :
     python -m tests.e2e.fake_notion <chemin_base> <port>
 
 Le module remplace les méthodes du client Notion partagé (`app.deps.notion`)
-par un catalogue de 10 recettes en mémoire (dont une au nom piégé
+par un catalogue de 12 recettes en mémoire (dont une au nom piégé
 `Salade "César" <b>x</b>`), enregistre leurs ingrédients dans le cache local
 (base SQLite temporaire) puis démarre uvicorn. Aucun appel réseau.
 """
@@ -33,7 +33,7 @@ def _recette(rid, nom, repas=("Plat",), base=(), nature="Recette", tags=(), note
     }
 
 
-# Catalogue : 10 recettes. Les ingrédients sont choisis pour les parcours :
+# Catalogue : 12 recettes. Les ingrédients sont choisis pour les parcours :
 # « tomates » en grammes (bœuf) ET à la pièce (quiche) donnent deux lignes
 # distinctes dans la liste de courses (B7).
 RECETTES = [
@@ -47,6 +47,9 @@ RECETTES = [
     _recette("h1", "Haricots verts sautés", base=["Légume"]),
     _recette("r1", "Riz", repas=(), base=["Féculent"], nature="Ingrédient"),
     _recette("t1", "Tarte aux pommes", repas=["Dessert"]),
+    # Sous-recettes : la pizza utilise la pâte (recette entière, base 4).
+    _recette("pp", "Pâte à pizza", repas=(), nature="Ingrédient"),
+    _recette("pz", "Pizza 4 fromages"),
 ]
 
 INGREDIENTS = {
@@ -68,12 +71,22 @@ INGREDIENTS = {
     "h1": [{"nom": "haricots verts", "quantite": "400", "unite": "g"}],
     "r1": [{"nom": "riz", "quantite": "300", "unite": "g"}],
     "t1": [{"nom": "pommes", "quantite": "6", "unite": ""}],
+    "pp": [{"nom": "farine", "quantite": "500", "unite": "g"},
+           {"nom": "eau", "quantite": "30", "unite": "cl"}],
+    "pz": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 4}},
+           {"nom": "mozzarella", "quantite": "250", "unite": "g"},
+           {"nom": "gorgonzola", "quantite": "100", "unite": "g"}],
 }
+
+# Durées (cache local) : « 25 min + 1 h 30 (pâte à pizza) » sur la fiche de la pizza.
+DUREES = {"pp": 90, "pz": 25}
 
 # Étapes avec durées (minuteurs du mode cuisine) ; les autres recettes ont
 # trois étapes sans durée.
 INSTRUCTIONS = {
     "c1": ["Faire revenir les oignons 1 min.", "Ajouter les lentilles et laisser mijoter 20 min.", "Servir chaud."],
+    "pp": ["Mélanger la farine et l'eau.", "Pétrir.", "Laisser lever.", "Étaler la pâte."],
+    "pz": ["Garnir la pâte.", "Cuire 12 min.", "Servir."],
 }
 
 
@@ -171,7 +184,8 @@ def serve(db_path: str, port: int) -> None:
         await main.db.init()
         for r in RECETTES:
             if r["id"] in INGREDIENTS:
-                await main.db.save_enriched(r["id"], r["nom"], ingredients=json.dumps(INGREDIENTS[r["id"]]))
+                await main.db.save_enriched(r["id"], r["nom"], ingredients=json.dumps(INGREDIENTS[r["id"]]),
+                                            cuisson_minutes=DUREES.get(r["id"], 0))
 
     asyncio.run(seed())
     uvicorn.run(main.app, host="127.0.0.1", port=port, log_level="warning")

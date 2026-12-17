@@ -126,12 +126,12 @@ def test_filtres_du_picker_et_nom_piege(B, page: Page):
             esc: window.Common.esc('Salade "César" <b>x</b>'),
         };
     }""")
-    assert r["total"] == 10
-    assert "Tarte aux pommes" not in r["plats"] and len(r["plats"]) == 9
+    assert r["total"] == 12
+    assert "Tarte aux pommes" not in r["plats"] and len(r["plats"]) == 11
     assert sorted(r["accomp"]) == ["Haricots verts sautés", "Riz", "Soupe de potiron"]
     assert r["cesar"] == ['Salade "César" <b>x</b>']
     assert r["rapide"] == ["Poulet rôti"]
-    assert r["briques"] == ["Riz"]
+    assert r["briques"] == ["Pâte à pizza", "Riz"]
     assert r["esc"] == "Salade &quot;César&quot; &lt;b&gt;x&lt;/b&gt;"
 
 

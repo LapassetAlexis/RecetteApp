@@ -39,6 +39,7 @@
                 <textarea id="ingredients_text" name="ingredients_text" rows="9" class="inp">{% for i in ingredients %}{{ [i.quantite, i.unite, i.nom]|select|join(' ') }}
 {% endfor %}</textarea>
             </div>
+            {% include "partials/_sous_recettes.html" %}
             <div class="form-g">
                 <label>Étapes <small class="muted-sm">(une étape par bloc)</small></label>
                 <div id="steps">
