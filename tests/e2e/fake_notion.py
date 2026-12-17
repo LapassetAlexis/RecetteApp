@@ -168,7 +168,8 @@ def _figer_aujourdhui() -> None:
 
 def serve(db_path: str, port: int) -> None:
     os.environ["DATABASE_PATH"] = db_path
-    for var in ("AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN", "GEMINI_API_KEY", "GROQ_API_KEY"):
+    for var in ("AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN", "GEMINI_API_KEY", "GROQ_API_KEY",
+                "DEEPSEEK_API_KEY", "COURSESU_MCP_URL", "COURSESU_MCP_TOKEN"):
         os.environ.pop(var, None)
 
     import uvicorn
@@ -178,6 +179,9 @@ def serve(db_path: str, port: int) -> None:
     main.db.path = db_path
     main.settings.database_path = db_path
     install(main.notion)
+    # Courses U simulé : aucun appel au vrai site, aucun vrai panier.
+    from tests.e2e.fake_coursesu import installer
+    installer()
     _figer_aujourdhui()
 
     async def seed():

@@ -2,55 +2,109 @@
 {% block title %}Courses U{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/coursesu.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
-<div class="hero">
+{# Assistant en trois étapes, une seule visible : 1 Liste · 2 Vérifier · 3 Panier.
+   Aucune commande n'est passée : le créneau et la validation se font sur le site. #}
+<header class="cu-head">
     <h1>🛒 Courses U</h1>
-    <p class="hero-sub">Colle ta liste, vérifie les produits proposés, puis remplis ton panier Courses U. Aucune commande n'est passée : le créneau et la validation se font sur le site.</p>
-</div>
+    <ol class="cu-fil" id="cu-fil" aria-label="Étapes">
+        <li><button type="button" class="cu-fil-b" data-etape="1" aria-current="step"><span class="cu-fil-n">1</span> Liste</button></li>
+        <li><button type="button" class="cu-fil-b" data-etape="2" disabled><span class="cu-fil-n">2</span> Vérifier</button></li>
+        <li><button type="button" class="cu-fil-b" data-etape="3" disabled><span class="cu-fil-n">3</span> Panier</button></li>
+    </ol>
+    <p class="cu-session" aria-live="polite">
+        <span class="cu-dot" id="cu-dot" aria-hidden="true"></span>
+        <span id="cu-session">Vérification de la session…</span>
+        <button type="button" class="btn btn-ghost btn-sm cu-verifier" id="cu-verifier" aria-label="Vérifier la session Courses U" title="Vérifier la session">↻</button>
+    </p>
+</header>
 
 {% if not configure %}
-<div class="alert alert-warn" role="note">Courses U n'est pas configuré : définir <code>COURSESU_MCP_URL</code> et <code>COURSESU_MCP_TOKEN</code>.</div>
+<div class="alert alert-warn cu-bandeau" id="cu-non-configure" role="note">
+    <strong>Courses U n'est pas activé sur ce serveur.</strong>
+    <details class="cu-tech"><summary>Détail technique</summary>
+        Courses U n'est pas configuré : définir <code>COURSESU_MCP_URL</code> et <code>COURSESU_MCP_TOKEN</code> dans l'environnement du conteneur.
+    </details>
+</div>
 {% endif %}
 
-<div class="card cu-etat" id="cu-etat" aria-live="polite">
-    <div class="cu-etat-ligne">
-        <span id="cu-session">Session Courses U : vérification…</span>
-        <button type="button" class="btn btn-ghost btn-sm" id="cu-verifier">↻ Vérifier</button>
+{# Session expirée ou indisponible : un seul bandeau, bloquant pour l'étape 1. #}
+<div class="alert alert-error cu-bandeau" id="cu-expiree" role="alert" hidden>
+    <strong id="cu-expiree-t">Session Courses U expirée</strong>
+    <p id="cu-expiree-msg"></p>
+    <div class="cu-bandeau-actions">
+        <a class="btn btn-secondary btn-sm" id="cu-novnc" href="#" target="_blank" rel="noopener" hidden>Ouvrir le navigateur Courses U</a>
+        <button type="button" class="btn btn-primary btn-sm" id="cu-reessayer">Réessayer</button>
     </div>
-    <div id="cu-lien" class="alert alert-warn" hidden></div>
-    <div class="cu-etat-ligne">
-        <span id="cu-histo">Historique : …</span>
-        <span class="cu-import">
+</div>
+
+{# Avancement d'une opération longue (recherche, remplissage, import). #}
+<div class="card cu-progression" id="cu-progression" hidden>
+    <div class="cu-barre" role="progressbar" aria-labelledby="cu-prog-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cu-barre">
+        <div class="cu-barre-v" id="cu-barre-v"></div>
+    </div>
+    <p class="cu-prog-t" id="cu-prog-t" aria-live="polite"></p>
+    <p class="cu-aide">Le site impose quelques secondes entre deux recherches.</p>
+</div>
+
+<section class="cu-etape" id="cu-etape-1" aria-labelledby="cu-e1-t">
+    <h2 class="sr-only" id="cu-e1-t">Étape 1 : ta liste</h2>
+    <div class="card">
+        <label for="cu-liste" class="cu-label">Ta liste</label>
+        <textarea id="cu-liste" rows="8" aria-describedby="cu-liste-aide" placeholder="lait demi-écrémé&#10;2 yaourts nature&#10;pommes de terre"></textarea>
+        <p class="cu-aide" id="cu-liste-aide">Un article par ligne. Quantité au début ou à la fin : 2 lait, pain de mie x2.</p>
+        <button type="button" class="btn btn-primary cu-plein" id="cu-rapprocher">🔎 Trouver les produits</button>
+    </div>
+    <details class="card cu-reglages" id="cu-reglages">
+        <summary>Réglages</summary>
+        <p id="cu-histo" class="cu-aide">Historique : …</p>
+        <p id="cu-quota" class="cu-aide" hidden></p>
+        <div class="cu-import">
             <label for="cu-nb-cmd">Commandes à lire</label>
-            <input type="number" id="cu-nb-cmd" min="1" max="30" value="10">
+            <input type="number" id="cu-nb-cmd" min="1" max="30" value="10" inputmode="numeric">
             <button type="button" class="btn btn-secondary btn-sm" id="cu-importer">⬇️ Importer l'historique</button>
-        </span>
+        </div>
+    </details>
+</section>
+
+<section class="cu-etape" id="cu-etape-2" aria-labelledby="cu-e2-t" hidden>
+    <div class="cu-e2-head">
+        <h2 id="cu-e2-t" class="cu-h2">Vérifier</h2>
+        <button type="button" class="btn btn-icon btn-secondary btn-sm" id="cu-plus" aria-haspopup="menu" aria-expanded="false" aria-controls="cu-menu" aria-label="Autres actions">⋯</button>
+        <div class="menu" id="cu-menu" role="menu" hidden>
+            <button type="button" class="menu-item" role="menuitem" id="cu-retenir">💾 Retenir mes choix</button>
+            <button type="button" class="menu-item" role="menuitem" id="cu-nouvelle-2">📝 Nouvelle liste</button>
+        </div>
     </div>
-</div>
-
-<div class="card">
-    <label for="cu-liste" class="cu-label">Ta liste (un article par ligne, quantité optionnelle : « 2 lait demi-écrémé », « pain de mie x2 », « Carotte (6) », « Brocolis (150 g) ». Titres de rayon et repas sont mis de côté.)</label>
-    <textarea id="cu-liste" rows="8" placeholder="lait demi-écrémé&#10;2 yaourts nature&#10;pommes de terre"></textarea>
-    <button type="button" class="btn btn-primary" id="cu-rapprocher">🔎 Trouver les produits</button>
-</div>
-
-<div id="cu-tache" class="alert" hidden aria-live="polite"></div>
-
-<div id="cu-a-cote" class="card cu-a-cote" hidden></div>
-
-<section id="cu-validation" hidden>
-    <h2 class="section-title">✅ Validation</h2>
-    <p class="hero-sub">Chaque ligne cochée sera ajoutée au panier. Change le produit si besoin (liste du moins cher au plus cher au kg / L, ★ = déjà acheté) ; la quantité suit le conditionnement du produit choisi. Tes choix sont retenus pour la prochaine fois.</p>
+    <div class="cu-filtres" id="cu-filtres" role="group" aria-label="Filtrer par statut"></div>
+    <div id="cu-a-cote" class="cu-a-cote" hidden></div>
     <div id="cu-lignes" class="cu-lignes"></div>
-    <div class="cu-actions">
-        <button type="button" class="btn btn-secondary" id="cu-retenir">💾 Retenir mes choix</button>
-        <button type="button" class="btn btn-primary" id="cu-remplir">🛒 Remplir le panier</button>
+    <div class="cu-barre-action" id="cu-barre-action">
+        <div class="cu-resume"><strong id="cu-resume">0 produit</strong><span id="cu-minimum" class="cu-aide"></span></div>
+        <button type="button" class="btn btn-primary" id="cu-remplir" disabled>🛒 Remplir le panier (0)</button>
     </div>
 </section>
 
-<section id="cu-compte-rendu" hidden>
-    <h2 class="section-title">📋 Compte rendu</h2>
+<section class="cu-etape" id="cu-etape-3" aria-labelledby="cu-e3-t" hidden>
+    <h2 class="sr-only" id="cu-e3-t">Étape 3 : ton panier</h2>
     <div id="cu-cr"></div>
+    <a class="btn btn-primary cu-plein" id="cu-ouvrir-panier" href="https://www.coursesu.com/panier" target="_blank" rel="noopener">Ouvrir mon panier Courses U</a>
+    <p class="cu-aide cu-centre">Le créneau et la validation se font sur le site.</p>
+    <p class="cu-centre"><button type="button" class="btn btn-ghost btn-sm" id="cu-nouvelle">📝 Nouvelle liste</button></p>
 </section>
+
+{# Confirmation avant de remplir le panier (Common.confirmModal). #}
+<div class="modal" id="cu-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cu-confirm-t">
+    <div class="modal-bg" data-cancel></div>
+    <div class="modal-box">
+        <div class="modal-top"><h3 id="cu-confirm-t">🛒 Remplir le panier</h3></div>
+        <div class="modal-body"><p id="cu-confirm-msg"></p><p class="cu-confirm-rappel"><strong>Aucune commande n'est passée.</strong></p></div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-ghost btn-sm" data-cancel>Annuler</button>
+            <button type="button" class="btn btn-primary btn-sm" data-ok id="cu-confirm-ok">Ajouter au panier</button>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="page-data">{{ {"configure": configure} | tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
