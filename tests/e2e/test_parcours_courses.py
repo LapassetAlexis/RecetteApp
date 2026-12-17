@@ -5,7 +5,7 @@ synchronisées dans les deux sens (L09)."""
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import semaine, semaine_validee
+from tests.e2e.outils import action_courses, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -23,11 +23,11 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
     # Quiche (tomates à la pièce) + bœuf (tomates en grammes) : deux lignes « Tomates ».
     cases = semaine(2, {"1:midi": "g1", "1:soir": "q1", "2:soir": "b1"})
     pid = semaine_validee(page, server, cases, "2026-11-02")
-    page.goto(f"{server}/planning/{pid}")
+    page.goto(f"{server}/planning/{pid}?vue=courses")
 
     # (Re)génération de la liste depuis la page.
     with page.expect_navigation():
-        page.click("#btn-regen")
+        action_courses(page, "#btn-regen")
     tomates = _ligne(page, "Tomates")
     expect(tomates).to_have_count(2)
     cles = tomates.evaluate_all("els => els.map(e => e.dataset.item)")

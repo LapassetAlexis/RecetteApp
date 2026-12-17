@@ -252,5 +252,18 @@
         chargerEtat();
     });
 
+    // Liste envoyée par « Commander sur Courses U » (page planning) : articles
+    // non cochés, lue une seule fois, sans écraser une saisie en cours.
+    try {
+        const recue = sessionStorage.getItem('cu-liste');
+        if (recue) {
+            sessionStorage.removeItem('cu-liste');
+            if (!$('cu-liste').value.trim()) {
+                $('cu-liste').value = recue;
+                window.toast('Liste reprise de ton planning : vérifie-la puis « Trouver les produits »', 'info');
+            }
+        }
+    } catch (e) { /* stockage indisponible : saisie à la main */ }
+
     chargerEtat();
 })();

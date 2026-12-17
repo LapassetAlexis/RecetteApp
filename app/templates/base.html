@@ -26,8 +26,9 @@
     {%- elif path.startswith('/historique') or path.startswith('/planning') -%}{% set actif = 'historique' %}
     {%- elif path.startswith('/admin') -%}{% set actif = 'admin' %}
     {%- else -%}{% set actif = '' %}{%- endif %}
+    {% set actif_haut = 'semaine' if actif == 'courses' else actif %}
     {% macro lien(href, cle, libelle, titre='') -%}
-    <a href="{{ href }}"{% if actif == cle %} class="active" aria-current="page"{% endif %}{% if titre %} title="{{ titre }}"{% endif %}>{{ libelle }}</a>
+    <a href="{{ href }}"{% if actif_haut == cle %} class="active" aria-current="page"{% endif %}{% if titre %} title="{{ titre }}"{% endif %}>{{ libelle }}</a>
     {%- endmacro %}
     <nav class="nav" aria-label="Menu principal">
         <div class="nav-inner">

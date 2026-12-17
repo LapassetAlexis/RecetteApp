@@ -89,7 +89,8 @@ def test_modale_changer_si_notion_echoue(page: Page, server, largeur, erreurs_co
         status=502, content_type="application/json",
         body=json.dumps({"error": "Notion est injoignable, réessaie plus tard."})))
     page.goto(f"{server}/planning/{pid}")
-    page.locator(".meal-ch:visible").first.click()
+    page.locator(".meal-more:visible").first.click()
+    page.locator(".meal-menu:visible .meal-ch").click()
     expect(page.locator("#modal")).to_be_visible()
     alerte = page.locator("#alt-list [role=alert]")
     expect(alerte).to_have_text("⚠️ Notion est injoignable, réessaie plus tard.")

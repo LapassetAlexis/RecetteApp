@@ -139,7 +139,11 @@ def test_cette_semaine_en_mobile(mobile: Page, server):
     expect(mobile).to_have_url(re.compile(rf"/planning/{pid}$"))
     expect(mobile.locator(".week-list")).to_be_visible()
     expect(mobile.locator(".tabbar a[aria-current=page]")).to_contain_text("Semaine")
-    # cases à cocher des repas : zone cliquable de 44 px
+    # Sélection groupée (menu « ⋯ » de la semaine) : cases de 44 px.
+    expect(mobile.locator(".week-list .meal-cb").first).to_be_hidden()
+    mobile.locator("#pl-more").click()
+    mobile.locator("#btn-select").click()
+    expect(mobile.locator(".week-list .meal-cb").first).to_be_visible()
     tailles = mobile.evaluate("""() => [...document.querySelectorAll('.week-list .meal-cb')]
         .map(l => { const b = l.getBoundingClientRect(); return Math.min(b.width, b.height); })""")
     assert tailles and min(tailles) >= 44, tailles

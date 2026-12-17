@@ -3,7 +3,7 @@
 // Données serveur lues dans #page-data : {pid, day_labels}.
 (function () {
     'use strict';
-    const {copyText, requestJson, postJson, pageData, modal} = window.Common;
+    const {copyText, requestJson, postJson, pageData, modal, menu} = window.Common;
     const DATA = pageData();
     const pid = DATA.pid;
     const $ = id => document.getElementById(id);
@@ -321,15 +321,63 @@
     document.querySelectorAll('.meal-add').forEach(b => b.onclick = function () {
         openAdd(Number(this.dataset.jour), this.dataset.moment);
     });
-    document.querySelectorAll('.side-add').forEach(b => b.onclick = function () {
-        const s = this.closest('.meal-side'); openSidePicker({jours: parseJours(s), m: s.dataset.moment});
+    // Entrées du menu « ⋯ » d'un repas : le créneau vient du menu (data-jours, data-moment).
+    const slotOf = el => { const s = el.closest('[data-moment]'); return {jours: parseJours(s), m: s.dataset.moment}; };
+    document.querySelectorAll('.side-add').forEach(b => b.onclick = function () { openSidePicker(slotOf(this)); });
+    document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () { openSidePicker(slotOf(this), this.dataset.nom); });
+    document.querySelectorAll('.side-rm').forEach(b => b.onclick = function () { removeSide(slotOf(this), this.dataset.nom); });
+
+    // ── Menus « ⋯ » (semaine, liste de courses, chaque repas) ───────────
+    menu($('pl-more'), $('pl-menu'));
+    menu($('shop-menu-btn'), $('shop-menu'));
+    document.querySelectorAll('.meal-more').forEach(b => menu(b, b.parentElement.querySelector('.meal-menu')));
+
+    // Sélection groupée : cases masquées tant que « Sélectionner » n'est pas actif.
+    $('btn-select')?.addEventListener('click', function () {
+        const on = $('vue-repas').classList.toggle('pl-selecting');
+        this.setAttribute('aria-pressed', String(on));
+        this.textContent = on ? '☑️ Terminer la sélection' : '☑️ Sélectionner des repas';
+        if (!on) { document.querySelectorAll('.ck:checked').forEach(c => { c.checked = false; }); updateBulkBar(); }
+        showVue('repas');
     });
-    document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () {
-        const s = this.closest('.meal-side'); openSidePicker({jours: parseJours(s), m: s.dataset.moment}, this.dataset.nom);
+
+    // ── Vues Repas · Courses · Nutrition (?vue=, gardée au rechargement) ──
+    // Onglets du bas : « Courses » actif sur la vue Courses de la semaine en
+    // cours, « Semaine » sur les autres vues (si l'un des deux l'était déjà).
+    function syncTabbar(vue) {
+        const sem = document.querySelector('.tabbar a[href="/semaine"]');
+        const crs = document.querySelector('.tabbar a[href="/semaine?vue=courses"]');
+        if (!sem || !crs || !(sem.hasAttribute('aria-current') || crs.hasAttribute('aria-current'))) return;
+        const actif = vue === 'courses' ? crs : sem, autre = vue === 'courses' ? sem : crs;
+        actif.setAttribute('aria-current', 'page');
+        autre.removeAttribute('aria-current');
+    }
+    function showVue(vue) {
+        const box = $('pl-vues');
+        if (!box || !['repas', 'courses', 'nutrition'].includes(vue)) return;
+        box.dataset.vue = vue;
+        document.querySelectorAll('.pl-tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.vue === vue)));
+        const url = new URL(location.href);
+        url.searchParams.set('vue', vue);
+        history.replaceState(null, '', url);
+        syncTabbar(vue);
+    }
+    document.querySelectorAll('.pl-tab').forEach(t => t.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        showVue(t.dataset.vue);
+    }));
+    // Flèches gauche / droite entre les onglets (role="tablist").
+    document.querySelector('.pl-seg')?.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const tabs = [...document.querySelectorAll('.pl-tab')].filter(t => t.offsetParent !== null);
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        next.focus();
+        showVue(next.dataset.vue);
     });
-    document.querySelectorAll('.side-rm').forEach(b => b.onclick = function () {
-        const s = this.closest('.meal-side'); removeSide({jours: parseJours(s), m: s.dataset.moment}, this.dataset.nom);
-    });
+    window.PlanningVues = {showVue};
     $('free-toggle').onclick = () => toggleForm('free-form', 'free-nom');
     $('free-go').onclick = createFreeMeal;
     $('brique-toggle').onclick = () => toggleForm('brique-form', 'brique-nom');

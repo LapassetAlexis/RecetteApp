@@ -6,7 +6,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.outils import construire, semaine, semaine_validee
+from tests.e2e.outils import action_courses, construire, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -16,10 +16,10 @@ CHARGE = re.compile(r"\bloading\b")
 
 def _page_planning(page: Page, server, week_start: str) -> int:
     pid = semaine_validee(page, server, semaine(2, {"1:midi": "p1", "2:soir": "c1"}), week_start)
-    page.goto(f"{server}/planning/{pid}")
+    page.goto(f"{server}/planning/{pid}?vue=courses")
     if not page.locator("#shop-add").is_visible():
         with page.expect_navigation():
-            page.click("#btn-regen")
+            action_courses(page, "#btn-regen")
     return pid
 
 
@@ -121,7 +121,7 @@ def test_session_expiree_redirige_vers_login(page: Page, server, erreurs_console
     with page.expect_request(lambda r: "/login?next=" in r.url and r.resource_type == "document") as req:
         page.locator("#shop-g .shop-c").first.check()
         expect(page.locator(".toast-error")).to_have_text("Session expirée, reconnecte-toi")
-    assert req.value.url.endswith(f"/login?next=%2Fplanning%2F{pid}")
+    assert req.value.url.endswith(f"/login?next=%2Fplanning%2F{pid}%3Fvue%3Dcourses")
     _sans_erreur_de_chargement(erreurs_console, 401)
 
 
@@ -139,7 +139,7 @@ def test_session_expiree_sur_une_action_de_page(page: Page, server):
     with page.expect_request(lambda r: "/login?next=" in r.url and r.resource_type == "document") as req:
         page.click("#btn-share")
         expect(page.locator(".toast-error")).to_have_text("Session expirée, reconnecte-toi")
-    assert req.value.url.endswith(f"/login?next=%2Fplanning%2F{pid}")
+    assert req.value.url.endswith(f"/login?next=%2Fplanning%2F{pid}%3Fvue%3Dcourses")
 
 
 def test_reponse_non_json(page: Page, server, erreurs_console):

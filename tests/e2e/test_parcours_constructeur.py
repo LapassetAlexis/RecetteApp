@@ -67,7 +67,7 @@ def test_brouillon_puis_changement_de_date_puis_validation(page: Page, server):
 
     page.click("#btn-b")
     page.wait_for_url(f"{server}/planning/{pid}")  # même planning, pas de copie
-    expect(page.locator(".hero-sub strong")).to_have_text("Mardi 01/12 → vendredi 04/12")
+    expect(page.locator(".pl-head h1")).to_have_text("Semaine du 1 au 4 déc.")
     expect(page.locator(".week-grid .day-head > span:first-child")).to_have_text(
         ["Mar 01/12", "Mer 02/12", "Jeu 03/12", "Ven 04/12"])
     # B5 : aucun jour hors période affiché « Absent » (grille et liste mobile).
@@ -141,6 +141,7 @@ def _semaine_validee_ouverte(page: Page, server) -> int:
     cases = semaine(2, {"1:midi": "p1", "1:soir": "c1", "2:midi": "g1", "2:soir": "s1"})
     pid = semaine_validee(page, server, cases, "2026-10-14")
     page.goto(f"{server}/planning/{pid}")
+    page.click("#pl-more")
     page.click("#btn-edit-builder")
     page.wait_for_url(f"{server}/?planning={pid}")
     expect(page.locator("#draft-id-input")).to_have_value(str(pid))

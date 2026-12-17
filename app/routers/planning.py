@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
-from app.routers.pages import id_semaine_courante
+from app.routers.pages import aujourdhui, id_semaine_courante
 from app.services import store
 from app.services.creations import place_brique, place_free_meal
 from app.services.nutrition_week import _week_nutrition
@@ -35,6 +35,7 @@ from app.services.planning_construire import (
     periode_saisie,
     planning_from_builder,
 )
+from app.services.planning_vues import data_lisible, jours_vue, nav_planning, titre_court, vue_demandee
 from app.services.shopping import refresh_shopping_and_save, repas_libres
 from app.services.shopping_list import load_shopping_view
 
@@ -131,30 +132,14 @@ async def construire(
         return _error("Enregistrement impossible : réessaie dans un instant.", 502 if externe(e) else 500)
 
 
-def _repas_lisible(p) -> bool:
-    return (isinstance(p, dict) and type(p.get("jour")) is int and 1 <= p["jour"] <= 7
-            and p.get("moment") in ("midi", "soir") and isinstance(p.get("nom_recette"), str))
-
-
-def _data_lisible(raw) -> dict | None:
-    """`data_json` s'il a la forme attendue (`plats` : liste de repas {jour
-    1-7, moment midi|soir, nom_recette}), sinon None."""
-    try:
-        data = json.loads(raw or "{}")
-    except (json.JSONDecodeError, TypeError):
-        return None
-    ok = isinstance(data, dict) and isinstance(data.setdefault("plats", []), list)
-    return data if ok and all(_repas_lisible(p) for p in data["plats"]) else None
-
-
 @router.get("/planning/{planning_id}", response_class=HTMLResponse)
-async def voir_planning(request: Request, planning_id: int):
-    """Affiche un planning existant."""
+async def voir_planning(request: Request, planning_id: int, vue: str = ""):
+    """Affiche un planning existant, sur la vue `?vue=repas|courses|nutrition`."""
     planning = await db.get_planning_with_recipes(planning_id)
     if not planning:
         return RedirectResponse(url="/")
 
-    data = _data_lisible(planning.get("data_json"))
+    data = data_lisible(planning.get("data_json"))
     if data is None:
         logger.warning("Planning %s illisible (data_json mal formé) : page 422", planning_id)
         return page_erreur(request, templates, "Ce planning est illisible : ses repas sont mal formés. "
@@ -168,18 +153,22 @@ async def voir_planning(request: Request, planning_id: int):
     jours = day_labels(planning.get("week_start", ""))  # libellés des 7 jours (depuis le jour 1)
     # Période affichée : jours 1..nb_jours (les jours hors période sont masqués).
     nb_jours = nb_jours_periode(data)
+    week_rows, vue = group_week(plats), vue_demandee(vue)
 
     return templates.TemplateResponse(
         request,
         "planning.html",
-        {   # Onglet actif : « Semaine » pour la semaine en cours, sinon « Historique ».
-            "nav_actif": "semaine" if await id_semaine_courante() == planning_id else "historique",
+        {   # Onglet actif : « Semaine » (ou « Courses ») pour la semaine en cours, sinon « Historique ».
+            "nav_actif": nav_planning(await id_semaine_courante() == planning_id, vue),
+            "vue": vue, "titre_court": titre_court(planning.get("week_start", ""), nb_jours),
+            "jours_vue": jours_vue(week_rows, jours, nb_jours, data.get("off_meals", []),
+                                   planning.get("week_start", ""), aujourdhui()),
             "planning": planning,
             # Titre : jusqu'à la fin de la période, même si le dernier jour est vide.
             "titre": week_label(planning.get("week_start", ""), plats, nb_jours),
             "plats": plats,
             "day_labels": jours,
-            "week_rows": group_week(plats),
+            "week_rows": week_rows,
             "week_nutrition": await _week_nutrition(plats, jours),
             "repas_libres": repas_libres(plats, jours),
             "shop": await load_shopping_view(data),

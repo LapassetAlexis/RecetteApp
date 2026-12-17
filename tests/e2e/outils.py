@@ -128,3 +128,21 @@ def connexion(page: Page, server: str, mot_de_passe="secret", chemin="/historiqu
     page.fill('input[name="username"]', "chef")
     page.fill('input[name="password"]', mot_de_passe)
     page.locator('button[type="submit"]').click()
+
+
+def action_repas(page: Page, case: str, action: str, nom: str | None = None) -> None:
+    """Ouvre le menu « ⋯ » d'un repas (sélecteur `case`) puis choisit l'entrée
+    `action` (classe : meal-ch, side-add, side-ch, side-rm ; `nom` filtre
+    l'accompagnement visé)."""
+    page.locator(f"{case} .meal-more").click()
+    entree = page.locator(f"{case} .meal-menu .{action}")
+    if nom:
+        entree = entree.filter(has_text=nom)
+    entree.click()
+
+
+def action_courses(page: Page, bouton: str) -> None:
+    """Clique une action rangée dans le menu « ⋯ » de la liste de courses
+    (Copier, Imprimer, Régénérer, Placard, Révoquer le lien)."""
+    page.locator("#shop-menu-btn").click()
+    page.locator(f"#shop-menu {bouton}").click()

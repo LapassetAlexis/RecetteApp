@@ -47,12 +47,56 @@
     function checkbox(item) {
         return document.querySelector(`.shop-i[data-item="${CSS.escape(item)}"] .shop-c`);
     }
+    // ── Rangement : article coché → « Déjà pris », sinon dans son rayon ──
+    function insertSorted(grid, el) {
+        const ord = Number(el.dataset.ord);
+        const next = [...grid.children].find(c => Number(c.dataset.ord) > ord);
+        grid.insertBefore(el, next || null);
+    }
+    function place(el) {
+        const cb = el.querySelector('.shop-c');
+        let grid = $('shop-pris-g');
+        if (!cb.checked) {
+            const sec = [...document.querySelectorAll('#shop-g .shop-rayon')].find(r => r.dataset.rayon === el.dataset.rayon);
+            grid = sec && sec.querySelector('.shop-grid');
+        }
+        if (grid && el.parentElement !== grid) insertSorted(grid, el);
+    }
+    // Compteurs « n restants sur N », onglet « Courses (n) », rayons vides masqués.
+    function refreshCounts() {
+        if (!$('shop-g')) return;
+        let restants = 0;
+        document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
+            const n = sec.querySelectorAll('.shop-i').length;
+            restants += n;
+            sec.hidden = n === 0;
+            const badge = sec.querySelector('.rayon-n');
+            if (badge) badge.textContent = n;
+        });
+        const pris = document.querySelectorAll('#shop-pris-g .shop-i').length;
+        if ($('shop-rest')) $('shop-rest').textContent = restants;
+        if ($('shop-n')) $('shop-n').textContent = restants + pris;
+        if ($('shop-n-tab')) $('shop-n-tab').textContent = restants;
+        if ($('shop-pris-n')) $('shop-pris-n').textContent = pris;
+        if ($('shop-pris')) $('shop-pris').hidden = pris === 0;
+        if ($('shop-fini')) $('shop-fini').hidden = restants > 0;
+        const compte = document.querySelector('.shop-compte');
+        if (compte) compte.hidden = restants + pris === 0;
+        if ($('shop-rest-l')) $('shop-rest-l').textContent = restants > 1 ? 'restants' : 'restant';
+        if ($('btn-coursesu')) $('btn-coursesu').hidden = restants === 0;
+    }
+    function rangerTout() {
+        document.querySelectorAll('#shop-g .shop-i').forEach(place);
+        refreshCounts();
+    }
+
     async function flushQueue() {
         const q = loadQueue();
         const items = Object.keys(q);
         if (!items.length) return;
         // Affiche d'abord l'état en attente (le serveur ne l'a pas encore).
         items.forEach(item => { const cb = checkbox(item); if (cb) cb.checked = !!q[item]; });
+        rangerTout();
         for (const item of items) {
             try {
                 await postCheck(item, !!q[item]);
@@ -85,6 +129,7 @@
             const cb = el.querySelector('.shop-c');
             if (cb && cb.checked !== checked.has(k)) cb.checked = checked.has(k);
         });
+        rangerTout();
     }
 
     // ── Articles manuels, masques et placard ────────────────────────────
@@ -95,10 +140,11 @@
         const wasOpen = $('shop-masques')?.open;
         body.innerHTML = d.html;
         if (wasOpen && $('shop-masques')) $('shop-masques').open = true;
-        if ($('shop-n')) $('shop-n').textContent = d.nb;
+        rangerTout();
         if ($('placard-n') && typeof d.nb_placard === 'number') $('placard-n').textContent = d.nb_placard;
         // Une liste faite seulement d'articles manuels se partage aussi.
         if ($('shop-share') && d.nb > 0) $('shop-share').hidden = false;
+        if ($('btn-copy') && d.nb > 0) $('btn-copy').hidden = false;
     }
     async function listAction(url, body, method) {
         try {
@@ -212,19 +258,37 @@
             libres.forEach(li => lines.push(`- ${li.textContent.trim().replace(/\s+/g, ' ')}`));
             lines.push('');
         }
+        lines.push(...lignesParRayon());
+        copyText(lines.join('\n').trim()).then(ok => toast(ok ? 'Liste copiée ✓' : 'Copie impossible', ok ? 'success' : 'error'));
+    }
+    // Articles NON cochés, rangés par rayon (« — Rayon — » puis « - Nom (qté) »).
+    // Sans titres (titres=false) : format remis à Courses U, « - nom (quantité
+    // unité) » que parse_liste convertit selon le conditionnement.
+    function lignesParRayon(titres = true) {
+        const lines = [];
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
-            // Uniquement les articles NON cochés (déjà achetés = exclus).
             const items = [];
             sec.querySelectorAll('.shop-i').forEach(l => {
                 if (l.querySelector('.shop-c')?.checked) return;
-                const nom = l.querySelector('span').textContent.trim();
+                const nom = l.querySelector('.shop-nom').textContent.trim();
                 const q = l.querySelector('small')?.textContent.trim();
                 items.push(`- ${nom}${q ? ` (${q})` : ''}`);
             });
             if (!items.length) return;   // rayon entièrement coché → omis
-            lines.push(`\n— ${sec.dataset.rayon} —`, ...items);
+            if (titres) lines.push(`\n— ${sec.dataset.rayon} —`);
+            lines.push(...items);
         });
-        copyText(lines.join('\n').trim()).then(ok => toast(ok ? 'Liste copiée ✓' : 'Copie impossible', ok ? 'success' : 'error'));
+        return lines;
+    }
+
+    // ── Vers Courses U : articles non cochés, sans les repas libres ─────
+    function commanderCoursesU() {
+        const texte = lignesParRayon(false).join('\n').trim();
+        if (!texte) { toast('Plus rien à acheter : tout est coché', 'info'); return; }
+        try { sessionStorage.setItem('cu-liste', texte); }
+        catch (e) { toast('Impossible de préparer la liste', 'error'); return; }
+        window.navStart?.();
+        location.href = '/coursesu';
     }
 
     // ── Génération / régénération de la liste ───────────────────────────
@@ -267,7 +331,11 @@
     body?.addEventListener('change', e => {
         if (e.target.classList.contains('shop-rayon-sel')) { setRayon(e.target); return; }
         const cb = e.target.closest('.shop-c');
-        if (cb) onToggle(cb.closest('.shop-i').dataset.item, cb.checked);
+        if (!cb) return;
+        const line = cb.closest('.shop-i');
+        onToggle(line.dataset.item, cb.checked);
+        place(line);
+        refreshCounts();
     });
     body?.addEventListener('click', e => {
         const b = e.target.closest('button');
@@ -277,11 +345,8 @@
         if (!line) return;
         // Bouton dans un <label> : ne pas cocher la case au passage.
         e.preventDefault();
-        if (b.classList.contains('shop-src')) {
-            // 🍽 « recettes liées » : le title ne s'affiche pas au doigt → un tap
-            // déplie la liste sous l'ingrédient.
-            line.classList.toggle('src-open');
-        } else if (b.classList.contains('shop-more')) {
+        if (b.classList.contains('shop-more')) {
+            // « ⋯ » : recettes liées et actions de la ligne, dépliées dessous.
             const open = line.classList.toggle('acts-open');
             b.setAttribute('aria-expanded', String(open));
         } else if (ACTIONS[b.dataset.act]) {
@@ -292,6 +357,7 @@
     flushQueue();  // rejoue les changements offline en attente
     $('shop-add')?.addEventListener('submit', addExtra);
     $('btn-copy')?.addEventListener('click', copyShop);
+    $('btn-coursesu')?.addEventListener('click', commanderCoursesU);
     $('btn-share')?.addEventListener('click', partagerListe);
     $('btn-unshare')?.addEventListener('click', revoquerLien);
     $('btn-placard')?.addEventListener('click', openPlacard);

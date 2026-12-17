@@ -3,11 +3,13 @@
 édition groupée en une requête (repas libre, brique : une seule recette
 créée pour les deux jours)."""
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fake_notion import NOM_PIEGE
-from tests.e2e.outils import semaine, semaine_validee
+from tests.e2e.outils import action_repas, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -29,7 +31,7 @@ def test_changer_case_fusionnee_nom_piege_puis_accompagnement_libre(page: Page, 
     vraie recette (pas « repas libre ») — B17. Puis un accompagnement libre est
     ajouté aux deux jours en une fois."""
     _planning_fusionne(page, server)
-    page.locator(f"{FUSION} .meal-ch").click()
+    action_repas(page, FUSION, "meal-ch")
     expect(page.locator("#modal")).to_be_visible()
     expect(page.locator("#modal-ctx")).to_have_text("Mer–Jeu midi")
     ligne = page.locator("#alt-list .alt").filter(has_text="César")
@@ -47,10 +49,11 @@ def test_changer_case_fusionnee_nom_piege_puis_accompagnement_libre(page: Page, 
     page.wait_for_load_state("load")
     expect(page.locator(f"{FUSION} .meal-name")).to_have_text(NOM_PIEGE)
     expect(page.locator(f"{FUSION} .meal-warn")).to_have_count(0)        # pas « 📝 Repas libre »
-    expect(page.locator(f"{FUSION} a.meal-name")).to_have_attribute("href", "/recette/x1")
+    expect(page.locator(f"{FUSION} a.meal-name")).to_have_attribute(
+        "href", re.compile(r"^/recette/x1(\?portions=\d+)?$"))
 
     # Accompagnement libre sur la case fusionnée : une requête, deux jours.
-    page.locator(f"{FUSION} .side-add").click()
+    action_repas(page, FUSION, "side-add")
     expect(page.locator("#modal h3")).to_have_text("🥦 Ajouter un accompagnement")
     page.click("#free-toggle")
     page.fill("#free-nom", "Salade verte")
@@ -72,7 +75,7 @@ def _compter(page: Page, fragment: str) -> list:
 def test_repas_libre_case_fusionnee_une_requete(page: Page, server):
     _planning_fusionne(page, server, "2026-11-11")
     vus = _compter(page, "/api/free-meal/")
-    page.locator(f"{FUSION} .meal-ch").click()
+    action_repas(page, FUSION, "meal-ch")
     page.click("#free-toggle")
     page.fill("#free-nom", "Steak frites")
     page.fill("#free-ings", "2 steaks\n500 g de pommes de terre")
@@ -85,7 +88,7 @@ def test_repas_libre_case_fusionnee_une_requete(page: Page, server):
 def test_brique_case_fusionnee_une_requete(page: Page, server):
     _planning_fusionne(page, server, "2026-11-12")
     vus = _compter(page, "/api/brique/")
-    page.locator(f"{FUSION} .meal-ch").click()
+    action_repas(page, FUSION, "meal-ch")
     page.click("#brique-toggle")
     page.fill("#brique-nom", "Steak haché")
     page.locator("#brique-form label.tgl").filter(has_text="Viande").click()

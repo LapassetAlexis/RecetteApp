@@ -143,7 +143,7 @@ def test_page_privee_non_gardee_hors_ligne(page: Page, browser: Browser, server)
     ctx = _contexte_sw(browser)
     priv = ctx.new_page()
     try:
-        priv.goto(f"{server}/planning/{pid}")
+        priv.goto(f"{server}/planning/{pid}?vue=courses")
         _sw_actif(priv)
         priv.reload()  # visite contrôlée par le service worker
         assert priv.evaluate("!!navigator.serviceWorker.controller")

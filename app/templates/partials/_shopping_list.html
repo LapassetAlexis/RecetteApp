@@ -1,37 +1,45 @@
 {# Corps de la liste de courses de la page planning. Rendu aussi seul par les
    actions de /api/courses/… (ajout, retrait, masque, placard) : variables
-   `shop` (services.shopping.shopping_view) et `planning.id`. #}
+   `shop` (services.shopping.shopping_view) et `planning.id`.
+   Une colonne, une ligne par article ; un article coché descend dans
+   « Déjà pris (n) », replié. #}
+{% macro ligne(item) -%}
+<label class="shop-i{% if item.extra %} shop-extra{% endif %}" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
+    <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span class="shop-nom">{{ item.nom|capitalize }}</span>
+    {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
+    <button type="button" class="shop-more row-more" aria-expanded="false" aria-label="Autres actions pour {{ item.nom }}" title="Recettes liées, je l'ai déjà…">⋯</button>
+    <span class="shop-acts">
+        {% if item.recettes %}<span class="shop-srcs">🍽 {{ item.recettes | join(' · ') }}</span>{% endif %}
+        {% if item.extra %}
+        <button type="button" class="shop-act" data-act="suppr">✕ Retirer de la liste</button>
+        <select class="shop-act shop-rayon-sel" aria-label="Rayon de {{ item.nom }}">
+            {% for r in shop.rayons %}<option value="{{ r }}"{% if r == item.rayon %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <button type="button" class="shop-act" data-act="masquer">Je l'ai déjà</button>
+        <button type="button" class="shop-act" data-act="placard">🏠 Toujours à la maison</button>
+        {% endif %}
+    </span>
+</label>
+{%- endmacro %}
 {% if shop.articles %}
 <div id="shop-g">
     {% for grp in shop.par_rayon %}
-    <div class="shop-rayon" data-rayon="{{ grp.rayon }}">
-        <h3 class="rayon-h">{{ grp.rayon }} <span class="rayon-n">{{ grp['items']|length }}</span></h3>
+    {% set rest = grp['items'] | rejectattr('checked') | list %}
+    <div class="shop-rayon" data-rayon="{{ grp.rayon }}"{% if not rest %} hidden{% endif %}>
+        <h3 class="rayon-h">{{ grp.rayon }} <span class="rayon-n">{{ rest|length }}</span></h3>
         <div class="shop-grid">
-            {% for item in grp['items'] %}
-            <label class="shop-i{% if item.extra %} shop-extra{% endif %}" data-item="{{ item.key }}">
-                <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}</span>
-                {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
-                {% if item.recettes %}
-                <button type="button" class="shop-src" title="{{ item.recettes | join(' · ') }}" aria-label="Voir les recettes liées">🍽</button>
-                {% endif %}
-                <button type="button" class="shop-more" aria-expanded="false" aria-label="Autres actions pour {{ item.nom }}" title="Autres actions">⋯</button>
-                {% if item.recettes %}<span class="shop-srcs">🍽 {{ item.recettes | join(' · ') }}</span>{% endif %}
-                <span class="shop-acts">
-                    {% if item.extra %}
-                    <button type="button" class="shop-act" data-act="suppr">✕ Retirer de la liste</button>
-                    <select class="shop-act shop-rayon-sel" aria-label="Rayon de {{ item.nom }}">
-                        {% for r in shop.rayons %}<option value="{{ r }}"{% if r == item.rayon %} selected{% endif %}>{{ r }}</option>{% endfor %}
-                    </select>
-                    {% else %}
-                    <button type="button" class="shop-act" data-act="masquer">Je l'ai déjà</button>
-                    <button type="button" class="shop-act" data-act="placard">🏠 Toujours à la maison</button>
-                    {% endif %}
-                </span>
-            </label>
-            {% endfor %}
+            {% for item in rest %}{{ ligne(item) }}{% endfor %}
         </div>
     </div>
     {% endfor %}
+    <p class="shop-fini" id="shop-fini"{% if shop.nb_restants %} hidden{% endif %}>✅ Tout est pris !</p>
+    <details class="shop-pris" id="shop-pris"{% if not shop.pris %} hidden{% endif %}>
+        <summary>Déjà pris (<span id="shop-pris-n">{{ shop.pris|length }}</span>)</summary>
+        <div class="shop-grid" id="shop-pris-g">
+            {% for item in shop.pris %}{{ ligne(item) }}{% endfor %}
+        </div>
+    </details>
 </div>
 {% elif shop.genere %}
 <p class="shop-vide">Tous les articles sont masqués.</p>

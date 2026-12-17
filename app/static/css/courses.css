@@ -53,6 +53,37 @@
 .shop-empty-s { color:var(--t2); margin-bottom:16px; }
 .shop-empty .loading-tip { margin-top:10px; }
 
+/* ── Vue « Courses » du planning : une colonne, lignes de 52 px ── */
+#vue-courses { max-width: 760px; }
+.shop-card { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--sh-1); padding: var(--sp-4); }
+.shop-card .shop-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.shop-titre { font-size: var(--fs-lg); }
+.shop-compte { color: var(--text-2); font-size: var(--fs-sm); }
+.shop-compte strong { color: var(--text); font-size: var(--fs-md); }
+.shop-card .shop-tools { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); width: 100%; }
+.shop-card .shop-tools > .btn, .shop-card .shop-share { flex: 1 1 auto; }
+.shop-card .shop-share .btn { width: 100%; }
+.shop-menu-w { flex: 0 0 auto; }
+#vue-courses .shop-grid { grid-template-columns: 1fr; gap: 0; }
+#vue-courses .shop-i { min-height: 52px; gap: var(--sp-3); padding: 4px 0 4px 4px; border: 0; border-bottom: 1px solid var(--line);
+    border-radius: 0; font-size: var(--fs-md); background: transparent; }
+#vue-courses .shop-i:hover { border-color: var(--line); background: var(--bg); }
+#vue-courses .shop-i .shop-c { width: 24px; height: 24px; }
+#vue-courses .shop-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#vue-courses .shop-i small { margin-left: 0; background: none; padding: 0; font-size: var(--fs-sm);
+    color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+#vue-courses .shop-more { margin-left: 0; color: var(--text-2); font-size: 1.25rem; }
+#vue-courses .shop-acts { padding: 0 0 var(--sp-2) 36px; }
+#vue-courses .shop-srcs { display: block; flex-basis: 100%; padding: 0 0 4px; font-size: var(--fs-sm); }
+#vue-courses .shop-i:has(.shop-c:checked) { background: transparent; text-decoration: none; opacity: 1; }
+#vue-courses .shop-i:has(.shop-c:checked) .shop-nom { text-decoration: line-through; color: var(--text-2); }
+.shop-fini { padding: var(--sp-4) 0; text-align: center; color: var(--ok); font-weight: 600; }
+.shop-pris { margin-top: var(--sp-4); }
+.shop-pris summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--text-2); }
+.shop-pris summary::before { content: "▸"; margin-right: 6px; }
+.shop-pris[open] summary::before { content: "▾"; }
+#vue-courses .rayon-h { margin-top: var(--sp-3); }
+
 /* ── Page publique /courses/<jeton> ────────────── */
 .pub-wrap { max-width:680px; margin:0 auto; padding:16px; }
 .pub-h { display:flex; align-items:baseline; flex-wrap:wrap; gap:10px; margin-bottom:16px; }

@@ -25,7 +25,7 @@ def test_session_expiree_pendant_une_coche(browser: Browser, server_auth, largeu
         # Requêtes du contexte : elles portent le cookie de session.
         pid = semaine_validee(page, server, semaine(1, {"1:midi": "g1"}), "2026-11-02")
         assert page.request.post(f"{server}/generate-shopping/{pid}").json()["success"]
-        page.goto(f"{server}/planning/{pid}")
+        page.goto(f"{server}/planning/{pid}?vue=courses")
         ligne = page.locator("#shop-g .shop-i").first
         expect(ligne).to_be_visible()
 
@@ -35,7 +35,7 @@ def test_session_expiree_pendant_une_coche(browser: Browser, server_auth, largeu
             ligne.locator(".shop-c").click()
         assert rep.value.status == 401
         expect(page.get_by_text("Session expirée, reconnecte-toi")).to_be_visible()
-        cible = f"/planning/{pid}"
+        cible = f"/planning/{pid}?vue=courses"
         expect(page).to_have_url(re.compile(re.escape(f"{server}/login?next={quote(cible, safe='')}") + "$"))
 
         # Reconnexion : retour au planning.

@@ -122,6 +122,12 @@ def planning_en_cours(plannings: list[dict], today: date) -> dict | None:
     return plannings[0] if plannings else None
 
 
+def aujourdhui() -> date:
+    """Date du jour (vraie date, même dans les tests e2e qui figent celle du
+    routeur planning pour la duplication)."""
+    return date.today()
+
+
 async def id_semaine_courante() -> int | None:
     """Id du planning que désigne « Cette semaine » (onglet « Semaine »)."""
     p = planning_en_cours(await db.list_plannings(limit=SEMAINE_FENETRE), date.today())

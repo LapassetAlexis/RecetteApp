@@ -156,5 +156,58 @@
         return _data;
     }
 
-    window.Common = {esc, copyText, requestJson, postJson, modal, confirmModal, sessionExpired, pageData, qtyFr};
+    // Menu « ⋯ » : `btn` ouvre / ferme `el` (une `.menu` masquée par `hidden`).
+    // Placé en position fixe sous le bouton (au-dessus s'il manque de place) :
+    // il n'est pas rogné par une case en overflow:hidden. Un seul menu ouvert
+    // à la fois ; Échap, clic ailleurs, défilement ou choix d'une entrée le
+    // ferment ; Échap rend le focus au bouton.
+    let menuOuvert = null;
+    function fermerMenu(focus) {
+        if (!menuOuvert) return;
+        const {btn, el} = menuOuvert;
+        menuOuvert = null;
+        el.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        if (focus) btn.focus();
+    }
+    let menusBranches = false;
+    function brancherMenus() {
+        if (menusBranches) return;
+        menusBranches = true;
+        document.addEventListener('click', e => {
+            if (menuOuvert && !menuOuvert.el.contains(e.target) && !menuOuvert.btn.contains(e.target)) fermerMenu(false);
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && menuOuvert) { e.preventDefault(); fermerMenu(true); }
+        });
+        window.addEventListener('scroll', () => fermerMenu(false), {passive: true});
+        window.addEventListener('resize', () => fermerMenu(false));
+    }
+    function menu(btn, el) {
+        if (!btn || !el) return;
+        brancherMenus();
+        el.classList.add('menu-fixed');
+        btn.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (menuOuvert && menuOuvert.el === el) { fermerMenu(false); return; }
+            fermerMenu(false);
+            el.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            const r = btn.getBoundingClientRect();
+            const w = el.offsetWidth, h = el.offsetHeight;
+            const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+            let top = r.bottom + 4;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+            el.style.left = left + 'px';
+            el.style.top = top + 'px';
+            menuOuvert = {btn, el};
+            const first = [...el.querySelectorAll('.menu-item')].find(i => !i.hidden && !i.disabled);
+            if (first) first.focus();
+        });
+        // Une entrée choisie ferme le menu (après son propre gestionnaire).
+        el.addEventListener('click', e => { if (e.target.closest('.menu-item')) fermerMenu(false); });
+    }
+
+    window.Common = {esc, copyText, requestJson, postJson, modal, confirmModal, sessionExpired, pageData, qtyFr, menu};
 })();

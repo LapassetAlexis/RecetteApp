@@ -12,7 +12,7 @@ de la régénération.
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import semaine, semaine_validee
+from tests.e2e.outils import action_courses, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -23,7 +23,7 @@ def _planning(page: Page, server: str, week_start: str) -> int:
     """Planning validé (gratin + quiche), liste générée, page planning ouverte."""
     pid = semaine_validee(page, server, semaine(2, {"1:midi": "g1", "2:soir": "q1"}), week_start)
     assert "error" not in page.request.post(f"{server}/generate-shopping/{pid}").json()
-    page.goto(f"{server}/planning/{pid}")
+    page.goto(f"{server}/planning/{pid}?vue=courses")
     expect(page.locator("#shop-g")).to_be_visible()
     return pid
 
@@ -55,7 +55,7 @@ def test_placard_retire_depuis_son_ecran(page: Page, server, largeur, request):
     expect(page.locator("#placard-n")).to_have_text("1")
 
     # Écran du placard : liste complète, piège à focus, retrait.
-    page.click("#btn-placard")
+    action_courses(page, "#btn-placard")
     modale = page.locator("#placard-modal")
     expect(modale).to_be_visible()
     # Le placard garde le nom normalisé (singulier, minuscules).
@@ -104,7 +104,7 @@ def test_coche_publique_puis_revocation(page: Page, browser: Browser, server):
     with page.expect_response(lambda r: r.url.endswith(f"/planning/{pid}/partager")) as rep:
         page.click("#btn-share")
     lien = rep.value.json()["url"]
-    expect(page.locator("#btn-unshare")).to_be_visible()
+    page.wait_for_function("!document.getElementById('btn-unshare').hidden")
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
     erreurs: list[str] = []
@@ -128,9 +128,9 @@ def test_coche_publique_puis_revocation(page: Page, browser: Browser, server):
                      f"courses-file:{lien}")
         page.once("dialog", lambda d: d.accept())
         with page.expect_response(lambda r: r.url.endswith("/partager")) as rev:
-            page.click("#btn-unshare")
+            action_courses(page, "#btn-unshare")
         assert rev.value.json() == {"url": None}
-        expect(page.locator("#btn-unshare")).to_be_hidden()
+        page.wait_for_function("document.getElementById('btn-unshare').hidden")
 
         # Page publique ouverte : au prochain sondage, message et file vidée.
         with pub.expect_response(lambda r: r.url.endswith("/etat")):
@@ -164,7 +164,7 @@ def test_regenerer_demande_confirmation_si_coche(page: Page, server):
         messages.append(d.message)
         d.dismiss()
     page.once("dialog", _refuser)
-    page.click("#btn-regen")
+    action_courses(page, "#btn-regen")
     expect(_ligne(page, "Lardons").locator(".shop-c")).to_be_checked()
     assert messages and "décochés" in messages[0]
     etat = page.request.get(f"{server}/api/courses/{pid}/etat").json()
@@ -172,7 +172,7 @@ def test_regenerer_demande_confirmation_si_coche(page: Page, server):
 
     page.once("dialog", lambda d: d.accept())
     with page.expect_navigation():
-        page.click("#btn-regen")
+        action_courses(page, "#btn-regen")
     expect(_ligne(page, "Lardons").locator(".shop-c")).not_to_be_checked()
 
 

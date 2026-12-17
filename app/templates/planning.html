@@ -1,42 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Planning semaine{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/planning.css?v={{ asset_version }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/planning.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/courses.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
-<div class="hero">
-    <h1>📅 Planning semaine</h1>
-    <p class="hero-sub">
-        <strong>{{ titre or ("Semaine du " ~ planning.week_start) }}</strong>{% if planning.nb_personnes %} — {{ planning.nb_personnes }} pers.{% endif %}
-    </p>
+<div class="pl-head">
+    <div class="pl-titre">
+        <h1>{{ titre_court }}</h1>
+        <p class="pl-sous" title="{{ titre or ('Semaine du ' ~ planning.week_start) }}">{% if planning.nb_personnes %}👤 {{ planning.nb_personnes }} pers.{% endif %}</p>
+    </div>
+    {% if valide %}<span class="badge badge-ok validated-badge" title="Semaine validée, enregistrée dans l'historique">✓ Validée</span>
+    {% else %}<span class="badge badge-warn">Brouillon</span>{% endif %}
+    <div class="pl-menu-w">
+        <button type="button" class="btn btn-icon" id="pl-more" aria-haspopup="menu" aria-expanded="false" aria-controls="pl-menu" aria-label="Actions sur la semaine">⋯</button>
+        <div class="menu" id="pl-menu" role="menu" hidden>
+            <a class="menu-item" role="menuitem" id="btn-edit-builder" href="/?planning={{ planning.id }}">✏️ Modifier dans le constructeur</a>
+            <button type="button" class="menu-item" role="menuitem" id="btn-copy-menu">📋 Copier le menu</button>
+            <button type="button" class="menu-item" role="menuitem" id="btn-enrich-week">🍲 Enrichir ma semaine</button>
+            <button type="button" class="menu-item" role="menuitem" id="btn-select" aria-pressed="false">☑️ Sélectionner des repas</button>
+            <a class="menu-item" role="menuitem" href="/">🗓️ Nouveau planning</a>
+        </div>
+    </div>
 </div>
 
 {% if not valide %}
-<div class="card validate-bar">
-    <span>📝 <strong>Brouillon</strong> — pas encore enregistré dans l'historique. Ajuste si besoin, puis valide.</span>
+<div class="banner banner-warn validate-bar">
+    <span>📝 <strong>Brouillon</strong> : pas encore enregistré dans l'historique. Ajuste si besoin, puis valide.</span>
     <button class="btn btn-primary" id="btn-valider">✅ Valider la semaine</button>
 </div>
-{% else %}
-<div class="validated-badge">✅ Semaine validée — enregistrée dans l'historique</div>
 {% endif %}
 
-<div class="week-toolbar">
-    <a class="btn btn-ghost btn-sm" id="btn-edit-builder" href="/?planning={{ planning.id }}" title="Rouvrir cette semaine dans la grille du constructeur">✏️ Modifier dans le constructeur</a>
-    <button class="btn btn-ghost btn-sm" id="btn-copy-menu" title="Copier le menu de la semaine">📋 Copier le menu</button>
-    <button class="btn btn-ghost btn-sm" id="btn-enrich-week" title="Relancer l'enrichissement de toutes les recettes de la semaine">🍲 Enrichir ma semaine</button>
+{# Trois vues, une visible à la fois (?vue=…, gardée au rechargement). À partir
+   de 1024 px, Repas et Nutrition s'affichent ensemble. Sans JS, les onglets
+   sont des liens. #}
+<div class="seg pl-seg" role="tablist" aria-label="Vues du planning">
+    {% for v, lib in [('repas', 'Repas'), ('courses', 'Courses'), ('nutrition', 'Nutrition')] %}
+    <a role="tab" id="tab-{{ v }}" class="pl-tab pl-tab-{{ v }}" href="?vue={{ v }}" data-vue="{{ v }}" aria-controls="vue-{{ v }}" aria-selected="{{ 'true' if vue == v else 'false' }}">{{ lib }}{% if v == 'courses' and shop.nb_total %} <span class="badge badge-neutral" id="shop-n-tab">{{ shop.nb_restants }}</span>{% endif %}</a>
+    {% endfor %}
 </div>
 
-{% include "partials/_week_grid.html" %}
-
-{% include "partials/_week_list.html" %}
+<div class="pl-vues" id="pl-vues" data-vue="{{ vue }}">
+    <section class="pl-vue" id="vue-repas" role="tabpanel" aria-labelledby="tab-repas">
+        {% include "partials/_week_grid.html" %}
+        {% include "partials/_week_list.html" %}
+    </section>
+    <section class="pl-vue" id="vue-nutrition" role="tabpanel" aria-labelledby="tab-nutrition">
+        {% include "partials/_nutrition.html" %}
+    </section>
+    <section class="pl-vue" id="vue-courses" role="tabpanel" aria-labelledby="tab-courses">
+        {% include "partials/_shopping.html" %}
+    </section>
+</div>
 
 {% include "partials/_modal_change.html" %}
-
-{% include "partials/_nutrition.html" %}
-
-{% include "partials/_shopping.html" %}
-
-<div class="act">
-    <a href="/" class="btn btn-primary">🔄 Nouveau planning</a>
-</div>
 {% endblock %}
 
 {% block scripts %}

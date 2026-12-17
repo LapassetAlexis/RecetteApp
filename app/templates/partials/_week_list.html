@@ -1,34 +1,37 @@
 {% from "partials/_meal.html" import meal_inner %}
-{% set labels = {'midi':'☀️ Midi','soir':'🌙 Soir'} %}
-<!-- Liste empilée (mobile) : sections Midi / Soir, une carte par repas -->
-<div class="week-list">
-    {% for moment in ['midi','soir'] %}
-    <div class="wl-section {{ moment }}">
-        <h3 class="wl-h">{{ labels[moment] }}</h3>
-        {% for run in week_rows[moment] %}
-        {% set last = run.start + run.span - 1 %}
-        {% set daylabel = (day_labels[run.start-1].court ~ '–' ~ day_labels[last-1].court) if run.span > 1 else (day_labels[run.start-1].long ~ ' ' ~ day_labels[run.start-1].date) %}
-        <div class="meal {{ moment }}" data-jours="{{ run.jours | join(',') }}" data-moment="{{ moment }}">
-            {{ meal_inner(run, moment, run.plat, daylabel) }}
-        </div>
-        {% endfor %}
-        {% for d in range(1, (nb_jours | default(7)) + 1) %}
-        {% if (d ~ ':' ~ moment) in off_meals %}
-        <div class="meal off {{ moment }}"><span class="off-lbl">🚫 {{ day_labels[d-1].long }} {{ day_labels[d-1].date }} — Absent</span></div>
-        {% endif %}
-        {% endfor %}
-        {# Créneaux vides de la période (ni plat ni « absent ») : case « Ajouter ». #}
-        {% set ns = namespace(pris=[]) %}
-        {% for run in week_rows[moment] %}{% set ns.pris = ns.pris + run.jours %}{% endfor %}
-        {% for d in range(1, (nb_jours | default(7)) + 1) %}
-        {% if d not in ns.pris and (d ~ ':' ~ moment) not in off_meals %}
-        <div class="meal-empty {{ moment }}">
-            <span class="meal-tag">{{ day_labels[d-1].long }} {{ day_labels[d-1].date }}</span>
-            <button type="button" class="meal-add" data-jour="{{ d }}" data-moment="{{ moment }}"
-                    aria-label="Ajouter un repas {{ day_labels[d-1].long }} {{ day_labels[d-1].date }} {{ moment }}">＋ Ajouter un repas</button>
-        </div>
-        {% endif %}
-        {% endfor %}
+<!-- Liste par jour (mobile) -->
+{% set labels = {'midi': 'Midi', 'soir': 'Soir'} %}
+{# Liste par jour (mobile) : un bloc par jour, lignes Midi et Soir. Le jour
+   courant vient en premier (liseré d'accent) ; les jours passés sont repliés. #}
+{% macro jour_bloc(j) %}
+<section class="pl-day{% if j.aujourdhui %} pl-today{% endif %}" aria-label="{{ j.long }} {{ j.date }}">
+    <h3 class="pl-day-h">{{ j.long }} {{ j.date }}{% if j.aujourdhui %} <span class="badge badge-accent">Aujourd'hui</span>{% endif %}</h3>
+    {% for r in j.repas %}
+    {% set moment = r.moment %}
+    {% if r.run %}
+    {% set run = r.run %}
+    {% set meta = labels[moment] ~ ((' · ' ~ day_labels[run.start-1].court ~ '–' ~ day_labels[run.start + run.span - 2].court) if run.span > 1 else '') %}
+    <div class="meal {{ moment }}" data-jours="{{ run.jours | join(',') }}" data-moment="{{ moment }}" data-jour="{{ j.jour }}">
+        {{ meal_inner(run, moment, run.plat, meta, cuisiner=j.aujourdhui) }}
     </div>
+    {% elif r.off %}
+    <div class="meal off {{ moment }}"><span class="meal-tag">{{ labels[moment] }}</span> <span class="off-lbl">Absent</span></div>
+    {% else %}
+    <div class="meal-empty {{ moment }}">
+        <span class="meal-tag">{{ labels[moment] }}</span>
+        <button type="button" class="meal-add" data-jour="{{ j.jour }}" data-moment="{{ moment }}"
+                aria-label="Ajouter un repas {{ j.long }} {{ j.date }} {{ moment }}">＋ Ajouter un repas</button>
+    </div>
+    {% endif %}
     {% endfor %}
+</section>
+{% endmacro %}
+<div class="week-list">
+    {% for j in jours_vue.a_venir %}{{ jour_bloc(j) }}{% endfor %}
+    {% if jours_vue.passes %}
+    <details class="pl-passes">
+        <summary>Jours passés ({{ jours_vue.passes | length }})</summary>
+        {% for j in jours_vue.passes %}{{ jour_bloc(j) }}{% endfor %}
+    </details>
+    {% endif %}
 </div>

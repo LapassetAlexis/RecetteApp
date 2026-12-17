@@ -11,8 +11,6 @@
     }
 }
 
-/* Barre d'actions sous le titre (validation / modification) */
-.week-toolbar { gap: 6px; flex-wrap: wrap; }
 
 /* Créneau vide de la période (ni plat ni « absent ») : bouton « Ajouter ». */
 .meal-empty { display: flex; flex-direction: column; align-items: stretch; justify-content: center;
@@ -25,3 +23,86 @@
 .meal-add:hover, .meal-add:focus-visible { background: var(--bg); }
 .week-list .meal-empty { min-height: 0; margin-bottom: 8px; }
 .week-list .meal-empty .meal-tag { font-size: var(--fs-xs); }
+
+/* ══ Planning en trois vues (rapport UX, lot 3) ═══════════════════════════ */
+
+/* En-tête : « Semaine du 14 au 20 déc. », badge, menu « ⋯ ». */
+.pl-head { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) 0 var(--sp-3); }
+.pl-titre { flex: 1; min-width: 0; }
+.pl-titre h1 { font-size: var(--fs-xl); line-height: 1.3; }
+.pl-sous { color: var(--text-2); font-size: var(--fs-sm); }
+.pl-head > .badge { margin-top: 6px; }
+.pl-head .btn-icon { margin-top: -4px; }
+.validate-bar { align-items: center; }
+
+/* Vues : une section visible à la fois. */
+.pl-seg { margin-bottom: var(--sp-4); }
+.pl-vue { display: none; }
+.pl-vues[data-vue="repas"] #vue-repas,
+.pl-vues[data-vue="courses"] #vue-courses,
+.pl-vues[data-vue="nutrition"] #vue-nutrition { display: block; }
+/* Ordinateur large : Repas et Nutrition ensemble, Courses garde son onglet. */
+@media (min-width: 1024px) {
+    .pl-tab-nutrition { display: none !important; }
+    .pl-seg { max-width: 420px; }
+    .pl-vues[data-vue="repas"] #vue-nutrition,
+    .pl-vues[data-vue="nutrition"] #vue-repas { display: block; }
+    #vue-nutrition { margin-top: var(--sp-5); }
+    .pl-seg:has(.pl-tab-nutrition[aria-selected="true"]) .pl-tab-repas {
+        background: var(--surface); color: var(--accent-text); box-shadow: var(--sh-1); }
+}
+
+/* Menus « ⋯ » placés en position fixe (Common.menu). */
+.menu-fixed { position: fixed; }
+
+/* Case repas : méta + un seul « ⋯ ». La case de sélection n'apparaît qu'en
+   mode « Sélectionner ». */
+.meal-head { gap: 6px; }
+.meal-cb { display: none; }
+.pl-selecting .meal-cb { display: flex; }
+.meal-meta { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
+    font-size: var(--fs-xs); color: var(--text-2); }
+.meal-more { flex-shrink: 0; margin: -6px -6px 0 0; }
+.meal-side { display: block; }
+.meal-side .side-item { display: inline; width: auto; }
+.meal-warn.badge { align-self: flex-start; margin: 2px 0 4px; text-decoration: none; }
+
+/* Liste par jour (mobile). */
+.pl-day { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--sh-1);
+    padding: var(--sp-2) var(--sp-4) var(--sp-1); margin-bottom: var(--sp-3); }
+.pl-today { border-left: 4px solid var(--accent); }
+.pl-day-h { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-md); padding: var(--sp-1) 0; }
+.week-list .meal, .week-list .meal-empty {
+    background: transparent; box-shadow: none; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+    min-height: 0; margin: 0; padding: var(--sp-2) 0; overflow: visible; }
+.week-list .meal-tag { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .3px; text-transform: uppercase; }
+.week-list .meal.midi .meal-tag, .week-list .meal-empty.midi .meal-tag { color: var(--accent-text); }
+.week-list .meal.soir .meal-tag, .week-list .meal-empty.soir .meal-tag { color: var(--soir); }
+.week-list .meal-pers { font-size: var(--fs-sm); }
+.week-list .meal-name { display: block; -webkit-line-clamp: none; font-size: var(--fs-md); font-weight: 700; margin: 0 0 2px; }
+.week-list .meal-side { font-size: var(--fs-sm); margin: 0 0 4px; }
+.week-list .meal-chips { display: none; }
+.week-list .meal-cook { width: 100%; margin: var(--sp-2) 0 var(--sp-1); }
+.week-list .meal.off { display: flex; flex-direction: row; justify-content: flex-start; gap: var(--sp-2); }
+.week-list .meal.off .off-lbl { font-size: var(--fs-sm); text-transform: none; color: var(--text-2); }
+.week-list .meal-empty { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.week-list .meal-add { flex: 1; text-align: left; background: transparent; color: var(--accent-text); }
+.pl-passes { margin-top: var(--sp-4); }
+.pl-passes summary { min-height: 48px; display: flex; align-items: center; cursor: pointer;
+    font-weight: 600; color: var(--text-2); }
+.pl-passes summary::before { content: "▸"; margin-right: 6px; }
+.pl-passes[open] summary::before { content: "▾"; }
+
+/* Nutrition : tuiles puis une carte par jour (aucun tableau à défiler). */
+.nutri { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--sh-1); padding: var(--sp-4); }
+.nutri-prot .nv { color: var(--ok); }
+.nutri-note { margin-top: var(--sp-2); }
+.nutri-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+.nutri-day { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); }
+.nutri-day-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: var(--fs-md); }
+.nutri-day-t { font-weight: 700; color: var(--accent-text); font-size: var(--fs-sm); }
+.nutri-day-l { list-style: none; margin: var(--sp-2) 0 0; padding: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.nutri-day-l li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 2px 0; }
+.nutri-tag.badge.conf-excellente, .nutri-tag.badge.conf-bonne { background: var(--ok-soft); color: var(--ok); }
+.nutri-tag.badge.conf-moyenne { background: var(--warn-soft); color: var(--warn); }
+.nutri-tag.badge.conf-mauvaise { background: var(--danger-soft); color: var(--danger); }
