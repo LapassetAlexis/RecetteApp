@@ -1,14 +1,16 @@
-// Fiche recette : portions ajustables (quantités et format Cooklang) et
-// suppression confirmée par modale. « Ajouter au planning » : recette-planifier.js.
-// Données serveur (#page-data) : {recette_id, base_servings, drafts}.
+// Fiche recette : portions ajustables (quantités et format Cooklang), menu
+// « ⋯ » (Modifier, Source, Notion, Cooklang, Supprimer) et suppression
+// confirmée par modale. « Planifier » : recette-planifier.js.
+// Données serveur (#page-data) : {recette_id, base_servings, portions, drafts}
+// (`portions` : parts demandées par ?portions=, sinon la base de la recette).
 (function () {
     'use strict';
     if (!window.Common) return;
-    const {pageData, postJson, qtyFr} = window.Common;
+    const {pageData, postJson, qtyFr, menu} = window.Common;
     const data = pageData();
     const recetteId = String(data.recette_id || '');
     const BASE_SERVINGS = parseInt(data.base_servings, 10) > 0 ? parseInt(data.base_servings, 10) : 4;
-    let servings = BASE_SERVINGS;
+    let servings = parseInt(data.portions, 10) > 0 ? parseInt(data.portions, 10) : BASE_SERVINGS;
 
     // Parse une quantité : décimales (1,5) et fractions (1/2). null si non numérique.
     function parseQty(s) {
@@ -54,6 +56,15 @@
         servings = Math.min(50, servings + 1); render();
     });
     render();
+
+    menu(document.getElementById('fiche-more'), document.getElementById('fiche-menu'));
+    document.getElementById('btn-cooklang')?.addEventListener('click', () => {
+        const box = document.getElementById('cook-box');
+        if (!box) return;
+        box.open = true;
+        box.scrollIntoView({block: 'start'});
+        box.querySelector('summary')?.focus();
+    });
 
     // ── Suppression (archive Notion), confirmée par modale ──
     const delModal = document.getElementById('del-modal');

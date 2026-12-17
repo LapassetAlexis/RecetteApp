@@ -27,6 +27,7 @@ from app.services.recettes import (
     detail_base_servings,
     detail_nutrition,
     form_options,
+    portions_demandees,
     recipe_stats,
     recipe_usage,
     usage_label,
@@ -71,8 +72,9 @@ async def liste_recettes(request: Request):
 
 
 @router.get("/recette/{page_id}", response_class=HTMLResponse)
-async def detail_recette(request: Request, page_id: str):
-    """Fiche détail : ingrédients (Cooklang, portions ajustables) + instructions."""
+async def detail_recette(request: Request, page_id: str, portions: str | None = None):
+    """Fiche détail : ingrédients (Cooklang, portions ajustables) + instructions.
+    `?portions=` (lien depuis un repas du planning) ouvre la fiche à ces parts."""
     try:
         recette = await notion.get_recipe(page_id)  # 1 appel, pas toute la base
         if not recette:
@@ -102,6 +104,7 @@ async def detail_recette(request: Request, page_id: str):
                 "recette": recette,
                 "ingredients": ingredients,
                 "base_servings": base_servings,
+                "portions": portions_demandees(portions, base_servings),
                 "instructions": instructions,
                 "nutrition": detail_nutrition(cached, ingredients, base_servings),
                 "duree": duree or 0,

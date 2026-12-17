@@ -21,7 +21,6 @@ button.stat-chip:focus-visible { outline: 2px solid var(--pr); outline-offset: 2
 
 /* Usage d'une recette (« Cuisinée 3 fois · dernière fois le 12/10 »). */
 .recipe-usage { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--t2); }
-.detail-usage { margin: 6px 0 0; font-size: 0.85rem; color: var(--t2); text-align: center; }
 
 /* Tri de la liste. */
 .sort-row { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--t2); }

@@ -83,7 +83,9 @@
     const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
     function modal(el, opts) {
         const {onClose, initialFocus} = opts || {};
-        const opener = document.activeElement;
+        // Ouverte depuis une entrée de menu « ⋯ » : le focus revient au bouton du menu.
+        const opener = menuOuvert && menuOuvert.el.contains(document.activeElement)
+            ? menuOuvert.btn : document.activeElement;
         let open = true;
         const focusables = () => Array.from(el.querySelectorAll(FOCUSABLE))
             .filter(f => !f.disabled && f.offsetParent !== null);

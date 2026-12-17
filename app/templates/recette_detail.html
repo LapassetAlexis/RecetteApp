@@ -3,11 +3,16 @@
 {% block content %}
 <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
 <div class="detail">
+    <a class="detail-back" href="/recettes">← Recettes</a>
     {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="{{ recette.nom | clean_title }}">{% else %}<div class="detail-img detail-img-ph" aria-hidden="true">🍽️</div>{% endif %}
-    <div class="hero" style="padding-bottom:10px;">
-        <h1 style="font-size:1.5rem;">{{ recette.nom | clean_title }}</h1>
+    <header class="detail-head">
+        <h1>{{ recette.nom | clean_title }}</h1>
+        {% set faits = [] %}
+        {% if duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
+        {% if nutrition and nutrition.calories %}{% set _ = faits.append(nutrition.calories | round | int ~ ' kcal') %}{% endif %}
+        {% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines') %}{% endif %}
+        {% if faits %}<p class="detail-faits">{{ faits | join(' · ') }}{% if nutrition and (nutrition.calories or nutrition.proteines) %} par part{% endif %}</p>{% endif %}
         <div class="detail-chips">
-            {% if duree %}<span class="chip chip-duree">⏱ {{ duree }} min</span>{% endif %}
             {% for t in recette.repas %}<span class="chip chip-repas">{{ t }}</span>{% endfor %}
             {% for b in recette.base %}<span class="chip chip-base">{{ b }}</span>{% endfor %}
             {% if recette.etat %}<span class="chip chip-etat">{{ recette.etat }}</span>{% endif %}
@@ -15,31 +20,38 @@
             {% for t in recette.tags %}<span class="tag">{{ t }}</span>{% endfor %}
         </div>
         {% set note_len = (recette.note or '')|length %}
-        <div class="recipe-stars" role="group" aria-label="Note de la recette" data-id="{{ recette.id }}" data-note="{{ recette.note }}" style="margin-top:6px;justify-content:center;">
+        <div class="recipe-stars" role="group" aria-label="Note de la recette" data-id="{{ recette.id }}" data-note="{{ recette.note }}">
             {% for s in range(5) %}
             <button type="button" class="star {{ '' if s < note_len else 'empty' }}" data-val="{{ s+1 }}" aria-label="Noter {{ s+1 }} sur 5" aria-pressed="{{ 'true' if s + 1 == note_len else 'false' }}">★</button>
             {% endfor %}
             <button type="button" class="star-clear" title="Retirer la note" aria-label="Retirer la note"{{ '' if note_len else ' hidden' }}>✕</button>
         </div>
-        <p class="detail-usage">🍳 {{ usage_label or "Jamais planifiée dans une semaine validée" }}</p>
-        <div class="detail-links">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-planifier">📅 Ajouter au planning</button>
-            {% if instructions or ingredients %}<a href="/recette/{{ recette.id }}/cuisine?portions={{ base_servings }}" class="btn btn-ghost btn-sm" id="btn-cuisine">👨‍🍳 Mode cuisine</a>{% endif %}
-            {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">🔗 Source</a>{% endif %}
-            {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">📄 Notion</a>{% endif %}
-            <a href="/recette/{{ recette.id }}/enrichir" class="btn btn-ghost btn-sm">✏️ Modifier</a>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-delete">🗑 Supprimer</button>
+        <p class="detail-usage">{{ usage_label or "Jamais planifiée dans une semaine validée" }}</p>
+    </header>
+
+    {# Trois actions au plus : Cuisiner (principale), Planifier, ⋯. Barre collante en bas en mobile. #}
+    <div class="detail-actions" role="toolbar" aria-label="Actions sur la recette">
+        {% set cuisinable = instructions or ingredients %}
+        {% if cuisinable %}<a href="/recette/{{ recette.id }}/cuisine?portions={{ portions }}" class="btn btn-primary" id="btn-cuisine">🍳 Cuisiner</a>{% endif %}
+        <button type="button" class="btn {{ 'btn-secondary' if cuisinable else 'btn-primary' }}" id="btn-planifier">Planifier</button>
+        <button type="button" class="btn btn-icon btn-secondary" id="fiche-more" aria-haspopup="menu" aria-expanded="false" aria-controls="fiche-menu" aria-label="Autres actions sur la recette">⋯</button>
+        <div class="menu" id="fiche-menu" role="menu" hidden>
+            <a href="/recette/{{ recette.id }}/enrichir" class="menu-item" role="menuitem">✏️ Modifier</a>
+            {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">🔗 Source</a>{% endif %}
+            {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">📄 Notion</a>{% endif %}
+            {% if ingredients %}<button type="button" class="menu-item" role="menuitem" id="btn-cooklang">📝 Format Cooklang</button>{% endif %}
+            <button type="button" class="menu-item menu-item-danger" role="menuitem" id="btn-delete">🗑 Supprimer</button>
         </div>
     </div>
 
     {% if ingredients %}
-    <div class="card">
+    <section class="card" aria-labelledby="ing-t">
         <div class="ing-head">
-            <h2>🥦 Ingrédients</h2>
-            <div class="serv" role="group" aria-label="Nombre de personnes">
-                <button type="button" class="serv-btn" id="srv-minus" aria-label="Moins">−</button>
-                <span class="serv-n"><span id="srv-n">{{ base_servings }}</span> 👤</span>
-                <button type="button" class="serv-btn" id="srv-plus" aria-label="Plus">+</button>
+            <h2 id="ing-t">Ingrédients</h2>
+            <div class="stepper serv" role="group" aria-label="Nombre de personnes">
+                <button type="button" id="srv-minus" aria-label="Une personne de moins">−</button>
+                <span class="stepper-n"><span id="srv-n">{{ portions }}</span> 👤</span>
+                <button type="button" id="srv-plus" aria-label="Une personne de plus">+</button>
             </div>
         </div>
         <ul class="ing-list">
@@ -49,36 +61,32 @@
             </li>
             {% endfor %}
         </ul>
-        <details class="cook-raw-box">
-            <summary>📝 Format Cooklang</summary>
-            <pre id="cook-raw" class="cook-raw"></pre>
-        </details>
-    </div>
+    </section>
     {% else %}
     <div class="card empty">
         <p>Aucun ingrédient enregistré pour cette recette.</p>
-        <a href="/recette/{{ recette.id }}/enrichir" class="btn btn-primary">✨ Enrichir cette recette</a>
+        <a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>
     </div>
     {% endif %}
 
     {% if instructions %}
-    <div class="card">
-        <h2>👨‍🍳 Instructions</h2>
+    <section class="card" aria-labelledby="instr-t">
+        <h2 id="instr-t">Étapes</h2>
         <ol class="instr-list">
             {% for step in instructions %}<li>{{ step }}</li>{% endfor %}
         </ol>
-    </div>
+    </section>
     {% endif %}
 
     {% if nutrition %}
-    <div class="card nutri">
+    <section class="card nutri" aria-labelledby="nutri-t">
         <div class="nutri-head">
-            <h2>📊 Nutrition <small class="muted-sm">/ part</small></h2>
-            <span class="nutri-tag conf-{{ nutrition.confiance|lower }}">Confiance : {{ nutrition.confiance }}</span>
+            <h2 id="nutri-t">Nutrition <small class="muted-sm">/ part</small></h2>
+            <span class="nutri-tag badge conf-{{ nutrition.confiance|lower }}">Confiance : {{ nutrition.confiance }}</span>
         </div>
         <div class="nutri-grid">
+            <div class="nutri-item nutri-prot"><span class="nv">{{ nutrition.proteines }}<small>g</small></span><span class="nl">protéines</span></div>
             <div class="nutri-item"><span class="nv">{{ nutrition.calories }}</span><span class="nl">kcal</span></div>
-            <div class="nutri-item"><span class="nv">{{ nutrition.proteines }}<small>g</small></span><span class="nl">protéines</span></div>
             <div class="nutri-item"><span class="nv">{{ nutrition.glucides }}<small>g</small></span><span class="nl">glucides</span></div>
             <div class="nutri-item"><span class="nv">{{ nutrition.lipides }}<small>g</small></span><span class="nl">lipides</span></div>
         </div>
@@ -87,14 +95,19 @@
         {% else %}
         <small class="muted-sm">Estimation ({{ nutrition.matched }}/{{ nutrition.total }} ingrédients reconnus) — indicative, pas une valeur diététique exacte.</small>
         {% endif %}
-    </div>
+    </section>
     {% endif %}
 
-    <div class="act"><a href="/recettes" class="btn btn-ghost">← Retour aux recettes</a></div>
+    {% if ingredients %}
+    <details class="cook-raw-box card" id="cook-box">
+        <summary>📝 Format Cooklang</summary>
+        <pre id="cook-raw" class="cook-raw"></pre>
+    </details>
+    {% endif %}
 </div>
 
 <!-- Modale de confirmation de suppression -->
-<div id="del-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="del-title">
+<div id="del-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="del-title">
     <div class="modal-bg"></div>
     <div class="modal-box">
         <div class="modal-top">
@@ -112,7 +125,7 @@
 </div>
 
 <!-- Modale « Ajouter au planning » : brouillon existant ou nouveau, jour, moment -->
-<div id="plan-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="plan-title">
+<div id="plan-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="plan-title">
     <div class="modal-bg"></div>
     <form class="modal-box" id="plan-form">
         <div class="modal-top">
@@ -154,7 +167,7 @@
         </div>
     </form>
 </div>
-<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "drafts": drafts} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "portions": portions, "drafts": drafts} | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

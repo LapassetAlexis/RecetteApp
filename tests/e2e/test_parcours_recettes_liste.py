@@ -79,7 +79,8 @@ def test_ajout_manuel_puis_suppression_par_modale(page: Page, server):
     expect(page.locator("#srv-n")).to_have_text("5")
     expect(page.locator("#btn-cuisine")).to_have_attribute("href", re.compile(r"portions=5$"))
 
-    # Modale de suppression : focus piégé, Échap, puis confirmation.
+    # Modale de suppression (menu « ⋯ ») : focus piégé, Échap, puis confirmation.
+    page.click("#fiche-more")
     page.click("#btn-delete")
     expect(page.locator("#del-modal")).to_be_visible()
     expect(page.locator("#del-cancel")).to_be_focused()
@@ -88,7 +89,8 @@ def test_ajout_manuel_puis_suppression_par_modale(page: Page, server):
         assert page.evaluate("() => document.getElementById('del-modal').contains(document.activeElement)")
     page.keyboard.press("Escape")
     expect(page.locator("#del-modal")).to_be_hidden()
-    expect(page.locator("#btn-delete")).to_be_focused()
+    expect(page.locator("#fiche-more")).to_be_focused()     # retour au bouton du menu
+    page.click("#fiche-more")
     page.click("#btn-delete")
     page.click("#del-confirm")
     page.wait_for_url(server + "/recettes")

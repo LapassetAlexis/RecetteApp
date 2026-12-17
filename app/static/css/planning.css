@@ -53,7 +53,6 @@
 }
 
 /* Menus « ⋯ » placés en position fixe (Common.menu). */
-.menu-fixed { position: fixed; }
 
 /* Case repas : méta + un seul « ⋯ ». La case de sélection n'apparaît qu'en
    mode « Sélectionner ». */
@@ -95,7 +94,6 @@
 
 /* Nutrition : tuiles puis une carte par jour (aucun tableau à défiler). */
 .nutri { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--sh-1); padding: var(--sp-4); }
-.nutri-prot .nv { color: var(--ok); }
 .nutri-note { margin-top: var(--sp-2); }
 .nutri-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
 .nutri-day { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); }

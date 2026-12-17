@@ -118,6 +118,19 @@ def detail_base_servings(cached: dict | None, recette: dict) -> int:
     return base_servings
 
 
+MAX_PORTIONS = 50
+
+
+def portions_demandees(raw: str | None, base: int) -> int:
+    """Nombre de portions demandé (`?portions=`), borné à 1..MAX_PORTIONS ;
+    repli sur la base de la recette si absent ou illisible."""
+    try:
+        n = int(raw) if raw not in (None, "") else base
+    except (TypeError, ValueError):
+        n = base
+    return max(1, min(MAX_PORTIONS, n))
+
+
 def detail_nutrition(cached: dict | None, ingredients: list[dict], base_servings: int) -> dict | None:
     """Nutrition par part : valeurs exactes de la source (JSON-LD) si on les a
     stockées, sinon estimation calculée depuis les ingrédients."""
