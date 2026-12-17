@@ -223,7 +223,9 @@ créneau.
    (« Soupe (dimanche soir) », lignes sous « Repas … ») mis à part, jamais
    cherchés.
 3. **Trouver les produits** : article déjà connu → produit retenu la dernière
-   fois (« Repris »). Sinon : produits déjà achetés qui ressemblent, puis
+   fois (« Repris »). Sinon : produits déjà achetés qui ressemblent (le nom
+   principal de l'article doit être celui du produit : « Poivron rouge » ne
+   donne pas « Oignon rouge », « Tomates » pas « Purée de tomates »), puis
    recherche Courses U ; l'IA (DeepSeek) choisit seulement si elle est sûre,
    sinon la ligne reste « À choisir ». Un équivalent en promo (même rayon fin,
    format proche, au moins 15 % moins cher au kg / L une fois l'offre

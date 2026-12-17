@@ -120,6 +120,40 @@ def test_ressemblance_et_historique():
     assert res[0]["score"] == 1.0
 
 
+@pytest.mark.parametrize("article, libelle, proche", [
+    ("Poivron rouge", "Oignon rouge", False),
+    ("Poivron vert", "Haricots verts très fins PRIX MINI - 1 kg", False),
+    ("Poivron vert", "Boisson Gazeuse au Thé Glacé Citron Vert - LIPTONIC", False),
+    ("Poivron vert", "Trio de poivrons U 600g", False),
+    ("Tomates", "Purée de tomates PRIX MINI - brique 500g", False),
+    ("Concentré de tomates", "Jus à base de concentré ananas brique 1litre", False),
+    ("Pommes de terre", "Pomme Golden", False),
+    ("Poivron rouge", "Poivron rouge", True),
+    ("Poivrons rouges", "Poivron rouge", True),
+    ("Tomates", "Tomate ronde PRIX MINI - Filet 1kg", True),
+    ("Brocolis", "Chou brocoli", True),
+    ("Oeufs", "6 œufs frais", True),
+    ("Pommes de terre", "Pommes de terre de consommation 2,5kg", True),
+    ("Concentré de tomates", "Double concentré de tomates 28%", True),
+    ("Petits pois", "BONDUELLE Petits pois extra fins", True),
+    ("Crème fraîche", "Creme fraiche epaisse", True),
+])
+def test_le_nom_principal_doit_correspondre(article, libelle, proche):
+    assert (ressemblance(article, libelle) >= 0.5) is proche
+
+
+def test_historique_hors_sujet_laisse_la_place_a_la_recherche(site, monkeypatch):
+    connus = [{"pid": "7", "libelle": "Oignon rouge", "marque": None, "frequence": 3, "prix": 1.5},
+              {"pid": "8", "libelle": "Haricots verts très fins", "marque": None, "frequence": 4, "prix": 1.39}]
+    assert classer_historique("Poivron rouge", connus) == []
+    assert classer_historique("Poivron vert", connus) == []
+    site.recherche["Poivron rouge"] = [produit("31", "Poivron rouge", None, 4.99, per="kg", package=None)]
+    _ia(monkeypatch, None)
+    ligne = asyncio.run(coursesu.rapprocher_article("Poivron rouge", 1, connus))
+    assert [c["pid"] for c in ligne["candidats"]] == ["31"]
+    assert ligne["choix"] is None or ligne["choix"]["pid"] == "31"
+
+
 # ── Client MCP ───────────────────────────────────────────────────────
 
 def test_lecture_sse_et_resultat():

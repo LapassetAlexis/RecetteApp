@@ -26,7 +26,8 @@ _MOTS_VIDES = {
 
 def normaliser(texte: str) -> str:
     """Minuscules, sans accents ni ponctuation ; « 1/2 » devient « demi »."""
-    t = unicodedata.normalize("NFKD", texte or "")
+    t = (texte or "").replace("œ", "oe").replace("Œ", "Oe").replace("æ", "ae").replace("Æ", "Ae")
+    t = unicodedata.normalize("NFKD", t)
     t = "".join(c for c in t if not unicodedata.combining(c)).lower()
     t = re.sub(r"\b1\s*/\s*2\b", " demi ", t)
     t = re.sub(r"[^a-z0-9]+", " ", t)
@@ -44,19 +45,77 @@ def mots(texte: str) -> set[str]:
     return {_singulier(m) for m in normaliser(texte).split() if m not in _MOTS_VIDES and len(m) > 1}
 
 
+# Adjectifs ou mots qui précèdent souvent le nom principal : « gros sel »,
+# « double concentré », « petits pois » reste « pois ».
+_AVANT_NOM = {"gros", "gro", "petit", "grand", "demi", "double", "vieux", "jeune", "bio", "frais",
+              "fraiche", "extra", "mini", "beau", "bon", "bonne", "nouveau", "nouvelle", "fin", "fine"}
+
+
+def nom_principal(article: str) -> set[str]:
+    """Mots-clés principaux de l'article : son premier mot significatif hors
+    adjectif de tête, plus son complément introduit par « de »
+    (« Poivron rouge » → {poivron} ; « Pommes de terre » → {pomme, terre} ;
+    « Petits pois » → {poi}). Normalisés et au singulier, comme `mots`."""
+    brut = normaliser(article).split()
+    for i, m in enumerate(brut):
+        if m in _MOTS_VIDES or len(m) <= 1 or m.isdigit():
+            continue
+        tete = _singulier(m)
+        if tete in _AVANT_NOM:
+            continue
+        cles = {tete}
+        if i + 2 < len(brut) and brut[i + 1] in ("de", "d", "du", "des") and len(brut[i + 2]) > 1:
+            cles.add(_singulier(brut[i + 2]))
+        return cles
+    return set()
+
+
 def ressemblance(article: str, libelle: str) -> float:
-    """Part des mots de l'article présents dans le libellé (0 à 1)."""
+    """Part des mots de l'article présents dans le libellé (0 à 1). Nulle si
+    un mot-clé principal de l'article manque au libellé : « poivron rouge »
+    ne ressemble pas à « Oignon rouge », un adjectif commun ne suffit pas."""
     a = mots(article)
     if not a:
         return 0.0
-    return len(a & mots(libelle)) / len(a)
+    m = mots(libelle)
+    cles = nom_principal(article)
+    if not cles <= m:
+        return 0.0
+    tete = nom_principal(article.split(" de ")[0]) or cles
+    if not tete & tetes_libelle(libelle):
+        return 0.0
+    return len(a & m) / len(a)
+
+
+_LIENS = {"de", "d", "du", "des", "a", "au", "aux", "en", "sur", "avec", "pour", "base"}
+
+
+def tetes_libelle(libelle: str) -> set[str]:
+    """Mots qui peuvent être le nom principal d'un libellé : ses deux premiers
+    mots significatifs (après une marque ou « Chou » de « Chou brocoli »),
+    sauf un complément (« Purée de tomates » → {puree})."""
+    brut = normaliser(libelle).split()
+    tetes: set[str] = set()
+    for i, mot in enumerate(brut):
+        if len(tetes) >= 2:
+            break
+        if mot in _MOTS_VIDES or len(mot) <= 1 or mot.isdigit() or mot in _LIENS:
+            continue
+        sing = _singulier(mot)
+        if sing in _AVANT_NOM:
+            continue
+        if i > 0 and brut[i - 1] in _LIENS:
+            break
+        tetes.add(sing)
+    return tetes
 
 
 def classer_historique(article: str, produits: list[dict], seuil: float = 0.5,
                        limite: int = 5) -> list[dict]:
-    """Produits déjà achetés qui ressemblent à l'article, du plus proche au
-    moins proche (à égalité : le plus souvent acheté). Chaque produit reçoit
-    une clé `score`."""
+    """Produits déjà achetés qui ressemblent à l'article (nom principal
+    présent dans le libellé), du plus proche au moins proche (à égalité : le
+    plus souvent acheté). Chaque produit reçoit une clé `score`. Aucun produit
+    ne convient : liste vide, la recherche Courses U prend le relais."""
     notes = []
     for p in produits:
         s = ressemblance(article, f"{p.get('libelle') or ''} {p.get('marque') or ''}")
