@@ -38,7 +38,7 @@
 .b-menu-item[disabled] { cursor: default; opacity: .55; }
 .b-menu-item small { color: var(--t2, #777); }
 .b-menu-empty { padding: 8px 10px; font-size: .85rem; color: var(--t2, #777); }
-.b-pers-lbl { font-size: .8rem; color: var(--t2, #777); }
+.b-pers-lbl { font-size: var(--fs-xs); color: var(--t2, #777); }
 .b-main, .b-side {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
     padding: 6px 8px; border-radius: 8px; background: var(--bg3, #eee);
@@ -53,7 +53,7 @@
 .b-main.ro, .b-side.ro { opacity: .7; }
 .b-main-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .b-main-link:hover { color: var(--pri, #2980b9); }
-.b-follow-note { display: block; font-size: .78rem; color: var(--t2, #888); font-style: italic; margin-top: 2px; }
+.b-follow-note { display: block; font-size: var(--fs-xs); color: var(--t2, #888); font-style: italic; margin-top: 2px; }
 .b-group { cursor: pointer; border: none; border-radius: 8px; padding: 4px 8px;
     font-size: .9rem; font-weight: 700; color: #fff; }
 .group-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: .82rem; }
@@ -118,7 +118,7 @@
     .b-more, .b-group { min-width: 48px; height: 48px; }
     .b-cell::before {
         content: attr(data-moment-label);
-        font-size: .78rem; font-weight: 700; color: var(--t2, #777);
+        font-size: var(--fs-xs); font-weight: 700; color: var(--t2, #777);
     }
     /* Grille très haute en mobile : les boutons restent accessibles en bas d'écran. */
     .build-actions {

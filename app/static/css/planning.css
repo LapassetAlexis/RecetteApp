@@ -24,4 +24,4 @@
     background: var(--surface); color: var(--text); font: inherit; font-size: .85rem; font-weight: 600; }
 .meal-add:hover, .meal-add:focus-visible { background: var(--bg); }
 .week-list .meal-empty { min-height: 0; margin-bottom: 8px; }
-.week-list .meal-empty .meal-tag { font-size: .78rem; }
+.week-list .meal-empty .meal-tag { font-size: var(--fs-xs); }

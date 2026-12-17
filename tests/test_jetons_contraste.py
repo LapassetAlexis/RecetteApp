@@ -67,7 +67,35 @@ COUPLES = [
     ("--on-pr", "--pr"), ("--on-pr", "--prl"), ("--on-sc", "--sc"),
     # fonds encore sous texte blanc (css/*.css, en-têtes du soir)
     ("#fff", "--pri"), ("#fff", "--prd"), ("#fff", "--ac"),
+    # système de design (rapport UX, section 4)
+    ("--text-2", "--surface-2"), ("--text", "--surface-2"),
+    ("--text", "--accent"), ("--accent-text", "--accent-soft"),
+    ("--ok", "--surface"), ("--ok", "--ok-soft"),
+    ("--warn", "--surface"), ("--warn", "--warn-soft"),
+    ("--danger", "--surface"), ("--danger", "--danger-soft"), ("#fff", "--danger"),
+    ("--info", "--surface"), ("--info", "--info-soft"),
+    ("--soir", "--surface"), ("--soir", "--soir-soft"),
 ]
+
+# Éléments non textuels (bord des champs, étoiles) : 3:1 suffit (WCAG 1.4.11).
+COUPLES_NON_TEXTE = [
+    ("--line-strong", "--surface"), ("--line-strong", "--bg"),
+    ("--star", "--surface"), ("--star", "--bg"),
+]
+
+
+@pytest.mark.parametrize(("trait", "fond"), COUPLES_NON_TEXTE)
+def test_elements_non_textuels_au_moins_3(trait, fond):
+    jetons = _root()
+    t, f = _couleur(f"var({trait})", jetons), _couleur(f"var({fond})", jetons)
+    assert contraste(t, f) >= 3, f"{trait} sur {fond} : {contraste(t, f):.2f}:1"
+
+
+def test_vert_de_succes_lisible_sur_ses_fonds():
+    """Le vert vif reste un fond ; le texte vert passe par --ok (≥ 4,5:1 partout)."""
+    jetons = _root()
+    for fond in ("--surface", "--bg", "--ok-soft", "--surface-2"):
+        assert contraste(_couleur("var(--ok)", jetons), _couleur(f"var({fond})", jetons)) >= SEUIL, fond
 
 
 @pytest.mark.parametrize(("texte", "fond"), COUPLES)

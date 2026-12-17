@@ -72,7 +72,7 @@ def _precache() -> list[str]:
 
 
 def test_cache_incremente():
-    assert "const CACHE = 'menu-planner-v6'" in SW  # M04
+    assert int(re.search(r"const CACHE = 'menu-planner-v(\d+)'", SW).group(1)) >= 7
 
 
 def test_precache_assets_de_la_page_publique(client):

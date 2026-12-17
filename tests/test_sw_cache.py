@@ -16,7 +16,7 @@ def _bloc(debut: str, fin: str) -> str:
 
 
 def test_nom_de_cache_incremente():
-    assert "const CACHE = 'menu-planner-v6'" in SW
+    assert int(re.search(r"const CACHE = 'menu-planner-v(\d+)'", SW).group(1)) >= 7
 
 
 def test_borne_de_pages():

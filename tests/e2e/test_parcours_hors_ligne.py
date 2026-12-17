@@ -10,7 +10,9 @@ contexte sécurisé : le service worker s'enregistre sans HTTPS.
 - une page privée (/planning/<id>) n'est pas gardée : hors ligne, page de
   secours."""
 
+import re
 import time
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, expect
@@ -19,7 +21,9 @@ from tests.e2e.outils import semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
-CACHE = "menu-planner-v6"
+# Nom du cache lu dans sw.js : il change à chaque modification d'un fichier pré-caché.
+SW = Path(__file__).resolve().parents[2] / "app" / "static" / "sw.js"
+CACHE = re.search(r"const CACHE = '([^']+)'", SW.read_text(encoding="utf-8")).group(1)
 
 
 def _liste_partagee(page: Page, server: str, week_start: str) -> tuple[int, str]:

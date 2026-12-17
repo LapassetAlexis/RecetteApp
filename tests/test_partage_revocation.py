@@ -166,7 +166,7 @@ def test_style_inline_deplace_dans_courses_css():
 # ── Service worker : lien révoqué retiré du cache ──────────────────────
 
 def test_sw_oublie_un_lien_revoque():
-    assert "const CACHE = 'menu-planner-v6'" in SW
+    assert int(re.search(r"const CACHE = 'menu-planner-v(\d+)'", SW).group(1)) >= 7
     forget = SW[SW.index("function forgetPage"):SW.index("\n}\n", SW.index("function forgetPage"))]
     assert "c.delete(page + '/etat')" in forget and "c.delete(page)" in forget
     # 404 réseau sur la liste ou son état → oubli.

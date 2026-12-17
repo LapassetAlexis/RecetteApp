@@ -14,7 +14,7 @@
 .shop-acts { display:none; flex-basis:100%; flex-wrap:wrap; gap:6px; padding:4px 0 2px 26px; }
 .shop-i.acts-open .shop-acts { display:flex; }
 .shop-act { border:1px solid var(--bo); background:var(--surface); color:var(--text); border-radius:6px;
-    padding:6px 10px; font-size:0.8rem; cursor:pointer; min-height:36px; }
+    padding:6px 10px; font-size:var(--fs-xs); cursor:pointer; min-height:36px; }
 .shop-act:hover { border-color:var(--pr); }
 .shop-act:disabled { opacity:0.5; cursor:wait; }
 /* Barré « coché » : pas sur les boutons d'action. */
@@ -31,8 +31,8 @@
 .shop-masques ul { list-style:none; margin:0; padding:0; }
 .shop-m { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 0;
     border-bottom:1px solid var(--bo); font-size:0.85rem; color:var(--t2); }
-.shop-m small { font-size:0.75rem; background:var(--bg); padding:1px 6px; border-radius:8px; }
-.shop-m-why { font-size:0.75rem; }
+.shop-m small { font-size:var(--fs-xs); background:var(--bg); padding:1px 6px; border-radius:8px; }
+.shop-m-why { font-size:var(--fs-xs); }
 .shop-m .shop-act { margin-left:auto; }
 
 /* Rayon d'un article manuel, dans le menu « ⋯ ». */
