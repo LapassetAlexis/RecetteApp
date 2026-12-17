@@ -87,26 +87,28 @@ def ressemblance(article: str, libelle: str) -> float:
     return len(a & m) / len(a)
 
 
+_PREFIXES = {"chou"}
 _LIENS = {"de", "d", "du", "des", "a", "au", "aux", "en", "sur", "avec", "pour", "base"}
 
 
 def tetes_libelle(libelle: str) -> set[str]:
-    """Mots qui peuvent être le nom principal d'un libellé : ses deux premiers
-    mots significatifs (après une marque ou « Chou » de « Chou brocoli »),
-    sauf un complément (« Purée de tomates » → {puree})."""
-    brut = normaliser(libelle).split()
+    """Mots qui peuvent être le nom principal d'un libellé : son premier mot
+    significatif, et le suivant seulement après une marque en capitales
+    (« BONDUELLE Petits pois ») ou « Chou » (« Chou brocoli »). « Purée de
+    tomates » et « Sauce tomate » → {puree} / {sauce}."""
     tetes: set[str] = set()
-    for i, mot in enumerate(brut):
-        if len(tetes) >= 2:
-            break
-        if mot in _MOTS_VIDES or len(mot) <= 1 or mot.isdigit() or mot in _LIENS:
+    for brut_mot in re.findall(r"[^\W_]+", libelle or "", re.UNICODE):
+        mot = normaliser(brut_mot)
+        if not mot or mot in _MOTS_VIDES or len(mot) <= 1 or mot.isdigit() or mot in _LIENS:
+            if tetes and mot in _LIENS:
+                break
             continue
         sing = _singulier(mot)
         if sing in _AVANT_NOM:
             continue
-        if i > 0 and brut[i - 1] in _LIENS:
-            break
         tetes.add(sing)
+        if len(tetes) >= 2 or not (sing in _PREFIXES or (brut_mot.isupper() and len(brut_mot) > 2)):
+            break
     return tetes
 
 

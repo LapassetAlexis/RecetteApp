@@ -128,6 +128,8 @@ def test_ressemblance_et_historique():
     ("Tomates", "Purée de tomates PRIX MINI - brique 500g", False),
     ("Concentré de tomates", "Jus à base de concentré ananas brique 1litre", False),
     ("Pommes de terre", "Pomme Golden", False),
+    ("Tomates", "Sauce tomate cuisinée nature HEINZ, 520g", False),
+    ("Poivron rouge", "Mélange de légumes grillés poivrons rouges", False),
     ("Poivron rouge", "Poivron rouge", True),
     ("Poivrons rouges", "Poivron rouge", True),
     ("Tomates", "Tomate ronde PRIX MINI - Filet 1kg", True),
