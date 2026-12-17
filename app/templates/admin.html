@@ -84,6 +84,15 @@
         </form>
     </section>
 
+    <section class="card" aria-labelledby="enrich-title">
+        <h2 id="enrich-title" class="admin-h2">Enrichir toutes les recettes</h2>
+        <p class="admin-muted">Pour chaque recette sans ingrédients, lit la source et écrit ingrédients et étapes dans Notion (appels au LLM).</p>
+        <div class="admin-actions">
+            <button type="button" class="btn btn-secondary" id="btn-enrich">🔄 Enrichir toutes les recettes</button>
+            <span id="enrich-status" class="admin-muted" role="status"></span>
+        </div>
+    </section>
+
     <section class="card" aria-labelledby="rehydr-title">
         <h2 id="rehydr-title" class="admin-h2">Relire les ingrédients depuis Notion</h2>
         <p class="admin-muted">Pour les recettes sans ingrédients en cache, reconstruit la liste à partir de la colonne « Ingrédients » de Notion. Les ingrédients déjà présents ne sont jamais écrasés.</p>
@@ -92,4 +101,13 @@
         </form>
     </section>
 </div>
+
+{% with modal_id="enrich-modal", modal_titre="🔄 Enrichir toutes les recettes",
+        modal_message="Cela lance des appels au LLM et écrit dans Notion pour chaque recette sans ingrédients.",
+        modal_ok="Enrichir" %}{% include "partials/_modal_confirm.html" %}{% endwith %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/enrichir-tout.js?v={{ asset_version }}"></script>
 {% endblock %}

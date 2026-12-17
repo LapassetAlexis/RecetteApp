@@ -25,7 +25,7 @@ def largeur(request, page: Page) -> int:
 
 
 def test_enrichissement_de_masse_modale_puis_flux(page: Page, server, largeur):
-    page.goto(server + "/recettes")
+    page.goto(server + "/admin")     # « Enrichir toutes les recettes » est dans Données
     modale = page.locator("#enrich-modal")
     requetes = []
     page.on("request", lambda r: "/api/enrich-all/stream" in r.url and requetes.append(r.method))
@@ -57,7 +57,7 @@ def test_enrichissement_de_masse_erreur_generique(page: Page, server, largeur):
             'event: error\ndata: {"error": "Erreur interne, réessaie dans un instant."}\n\n')
     page.route("**/api/enrich-all/stream",
                lambda route: route.fulfill(status=200, content_type="text/event-stream", body=flux))
-    page.goto(server + "/recettes")
+    page.goto(server + "/admin")
     page.click("#btn-enrich")
     page.locator("#enrich-modal").get_by_role("button", name="Enrichir").click()
     expect(page.locator("#enrich-status")).to_have_text("❌ Erreur interne, réessaie dans un instant.")

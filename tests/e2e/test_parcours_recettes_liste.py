@@ -32,30 +32,39 @@ def test_liste_recherche_filtres_tri_et_notation(page: Page, server):
     page.fill("#recipe-search", "")
     expect(page.locator("#no-result")).to_be_hidden()
 
-    # Filtre « Toutes » : la brique Riz apparaît ; filtre de type Dessert.
+    # Feuille « Filtres » : « Toutes » fait apparaître la brique Riz ; type Dessert.
+    page.click("#btn-filtres")
+    expect(page.locator("#filtres")).to_be_visible()
     page.locator('.stat-chip[data-filter="nature"][data-value=""]').click()
-    expect(riz).to_be_visible()
+    expect(riz).not_to_have_class(re.compile(r"\bhidden\b"))
+    expect(page.locator("#btn-filtres")).to_have_text("Filtres (1)")
     dessert = page.locator('.stat-chip[data-filter="type"][data-value="Dessert"]')
     dessert.click()
     expect(dessert).to_have_attribute("aria-pressed", "true")
-    expect(riz).to_be_hidden()
+    expect(riz).to_have_class(re.compile(r"\bhidden\b"))
     assert "Tarte aux pommes" in _visibles(page) and "Poulet rôti" not in _visibles(page)
+    expect(page.locator("#filtres-voir")).to_have_text(f"Voir {len(_visibles(page))} recettes")
     page.locator('.stat-chip[data-filter="type"][data-value=""]').click()
 
-    # Tri par nom.
+    # Tri par nom (dans la feuille).
     page.select_option("#recipe-sort", "nom")
+    page.click("#filtres-voir")
+    expect(page.locator("#filtres")).to_be_hidden()
     noms = page.evaluate("""() => Array.from(document.querySelectorAll('.recipe-card:not(.hidden)'))
         .map(c => c.dataset.name)""")
     attendu = page.evaluate("n => [...n].sort((a, b) => a.localeCompare(b, 'fr'))", noms)
     assert noms == attendu and noms[0] == "bœuf bourguignon"
 
-    # Notation : clic sur la 4e étoile de « Quiche lorraine ».
+    # Notation : sur la fiche (4e étoile de « Quiche lorraine ») ; plus d'étoiles dans la liste.
+    page.goto(server + "/recette/q1")
     etoiles = page.locator('.recipe-stars[data-id="q1"]')
     with page.expect_response(lambda r: r.url.endswith("/api/rate/q1")) as rep:
         etoiles.locator('.star[data-val="4"]').click()
     assert rep.value.json()["success"]
     expect(etoiles.locator('.star[data-val="4"]')).to_have_attribute("aria-pressed", "true")
     expect(etoiles.locator(".star-clear")).to_be_visible()
+    page.goto(server + "/recettes")
+    expect(page.locator(".recipe-card .star")).to_have_count(0)
 
 
 def test_ajout_manuel_puis_suppression_par_modale(page: Page, server):

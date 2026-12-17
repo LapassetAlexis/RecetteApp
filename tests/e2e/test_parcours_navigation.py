@@ -102,7 +102,7 @@ def test_onglets_du_bas_en_mobile(mobile: Page, server, chemin):
 def test_fin_de_page_visible_au_dessus_des_onglets(mobile: Page, server):
     mobile.goto(server + "/admin")
     mobile.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-    dernier = mobile.locator("main.container > *").last
+    dernier = mobile.locator("main.container > *:visible").last
     boite, barre = dernier.bounding_box(), mobile.locator(".tabbar").bounding_box()
     assert boite["y"] + boite["height"] <= barre["y"] + 1, (boite, barre)
 

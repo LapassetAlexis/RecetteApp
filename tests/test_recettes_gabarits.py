@@ -49,30 +49,31 @@ def test_assets_partages_servis(client):
         assert marker in r.text, path
 
 
-def test_liste_cartes_en_liens_et_etoiles_boutons(client, monkeypatch):
+def test_liste_cartes_en_liens_et_note_en_lecture_seule(client, monkeypatch):
+    """Lot 6 : la note se lit dans la liste (« ★ 3 ») et se donne sur la fiche ;
+    plus d'étoiles cliquables qu'on toucherait en faisant défiler."""
     _mock_liste(monkeypatch)
     html = client.get("/recettes").text
-    assert RATING_SRC in html
+    assert RATING_SRC not in html
     assert "/static/css/recettes.css" in html
     # le titre de chaque carte est un lien vers la fiche, plus de data-href
     assert '<a class="recipe-card-link" href="/recette/t1">Tarte</a>' in html
     assert '<a class="recipe-card-link" href="/recette/c1">Curry</a>' in html
     assert "data-href" not in html
-    # étoiles : 5 boutons par carte, nommés et à l'état pressé cohérent
-    assert html.count('aria-label="Noter 3 sur 5"') == 2
-    assert '<span class="star' not in html
+    assert "Noter " not in html and 'class="star' not in html
     tarte = html[html.index('href="/recette/t1"'):html.index('href="/recette/c1"')]
-    assert tarte.count('aria-pressed="true"') == 1
-    assert 'aria-label="Noter 3 sur 5" aria-pressed="true"' in tarte
+    assert '<span class="recipe-note" aria-label="Note 3 sur 5">★ 3</span>' in tarte
     curry = html[html.index('href="/recette/c1"'):]
-    assert re.search(r'class="star-clear"[^>]*\bhidden\b', curry)    # pas de note → masqué
+    assert "recipe-note" not in curry                                 # pas de note → rien
+    assert "border-left" not in html and 'style="' not in html.split("<main", 1)[1]
 
 
 def test_liste_chips_de_filtre_en_boutons(client, monkeypatch):
     _mock_liste(monkeypatch)
     html = client.get("/recettes").text
     assert '<span class="stat-chip' not in html
-    chips = re.findall(r'<button type="button"[^>]*class="stat-chip[^"]*"[^>]*>', html)
+    chips = [c for c in re.findall(r'<button type="button"[^>]*class="stat-chip[^"]*"[^>]*>', html)
+             if 'id="btn-filtres"' not in c]                          # ouvre la feuille
     assert chips and all("aria-pressed=" in c for c in chips)
     assert re.search(r'aria-pressed="true" class="stat-chip active" data-filter="nature" data-value="Recette"', html)
     assert 'id="chip-rapide" aria-pressed="false"' in html
@@ -96,7 +97,7 @@ def test_aucun_bloc_de_notation_inline():
     for name in ("recettes.html", "recette_detail.html"):
         src = (TEMPLATES / name).read_text(encoding="utf-8")
         assert "/api/rate/" not in src, name
-        assert RATING_SRC in src, name
+    assert RATING_SRC in (TEMPLATES / "recette_detail.html").read_text(encoding="utf-8")
 
 
 def test_editeur_etapes_mutualise(client, monkeypatch):
@@ -125,3 +126,28 @@ def test_editeur_etapes_mutualise(client, monkeypatch):
     page = client.get("/recette/abc/enrichir")
     assert page.status_code == 200
     assert STEPS_SRC in page.text and "Cuire le riz." in page.text
+
+
+def test_enrichir_tout_deplace_dans_donnees(client, monkeypatch):
+    """Lot 6 : « Enrichir toutes les recettes » quitte le livre pour /admin."""
+    _mock_liste(monkeypatch)
+    liste = client.get("/recettes").text
+    assert 'id="btn-enrich"' not in liste and "enrich-modal" not in liste
+    admin = client.get("/admin").text
+    assert 'id="btn-enrich"' in admin and 'id="enrich-modal"' in admin
+    assert '<script src="/static/js/enrichir-tout.js' in admin
+    assert "/api/enrich-all/stream" in client.get("/static/js/enrichir-tout.js").text
+
+
+def test_liste_filtres_dans_une_feuille(client, monkeypatch):
+    _mock_liste(monkeypatch)
+    html = client.get("/recettes").text
+    feuille = html.split('id="filtres"', 1)[1].split('id="recettes-grid"', 1)[0]
+    assert 'role="dialog"' in feuille.split(">", 1)[0] and " hidden" in feuille.split(">", 1)[0]
+    for groupe in ("nature", "type", "tag"):
+        assert f'data-filter="{groupe}"' in feuille, groupe
+    assert 'id="recipe-sort"' in feuille and 'id="filtres-effacer"' in feuille and 'id="filtres-voir"' in feuille
+    raccourcis = html.split('class="rl-raccourcis"', 1)[1].split("</div>", 1)[0]
+    assert raccourcis.index('id="btn-filtres"') < raccourcis.index('id="chip-rapide"')   # toujours visible
+    assert re.findall(r'data-tri="(\w+)"', raccourcis) == ["oubliees", "notees"]
+    assert 'id="chip-rapide"' in raccourcis and 'id="btn-filtres"' in raccourcis

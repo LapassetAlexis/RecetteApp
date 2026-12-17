@@ -2,139 +2,125 @@
 {% block title %}Recettes{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
-<div class="hero">
-    <h1>📖 Livre de recettes</h1>
-    <p>{{ total }} recettes dans Notion</p>
-    <div style="margin-top:8px;">
-        <button type="button" class="btn btn-sm btn-secondary" id="btn-enrich">🔄 Enrichir toutes les recettes</button>
-        <span id="enrich-status" style="margin-left:8px;font-size:0.85rem;color:var(--t2);"></span>
+<div class="rl-head">
+    <h1>Recettes</h1>
+    <p class="rl-total">{{ total }} recettes dans Notion</p>
+</div>
+
+<!-- Recherche (collante) puis raccourcis ; le reste des filtres dans la feuille « Filtres ». -->
+<div class="rl-bar">
+    <input type="search" id="recipe-search" class="inp" aria-label="Rechercher une recette" placeholder="🔍 Nom ou ingrédient : « courgette thon »" autocomplete="off">
+    <div class="rl-raccourcis" role="group" aria-label="Raccourcis">
+        {# « Filtres » en tête : toujours visible, même quand la rangée défile. #}
+        <button type="button" class="stat-chip rl-filtres-btn" id="btn-filtres" aria-haspopup="dialog" aria-controls="filtres"><span>Filtres<span id="filtres-n"></span></span></button>
+        <button type="button" class="stat-chip chip-rapide" id="chip-rapide" aria-pressed="false" title="Recettes de 30 min ou moins">⏱ ≤ 30 min</button>
+        <button type="button" class="stat-chip" data-tri="oubliees" aria-pressed="false">Pas faite depuis longtemps</button>
+        <button type="button" class="stat-chip" data-tri="notees" aria-pressed="false">Mieux notées</button>
     </div>
 </div>
 
-<!-- Recherche -->
-<div class="search-bar">
-    <input type="search" id="recipe-search" class="inp" aria-label="Rechercher une recette" placeholder="🔍 Rechercher (nom ou ingrédient : « courgette thon »)...">
-    <label class="sort-row" for="recipe-sort">
-        <span>Trier</span>
-        <select id="recipe-sort" class="inp">
-            <option value="">Ordre Notion</option>
-            <option value="oubliees">Pas faite depuis longtemps</option>
-            <option value="notees">Mieux notées</option>
-            <option value="nom">Nom (A → Z)</option>
-        </select>
-    </label>
+<!-- Feuille « Filtres » : nature / type / base / état / tag + tri -->
+<div class="sheet rl-sheet" id="filtres" role="dialog" aria-modal="true" aria-labelledby="filtres-t" hidden>
+    <div class="sheet-bg" data-filtres-close></div>
+    <div class="sheet-box">
+        <div class="sheet-h">
+            <h2 id="filtres-t">Filtres</h2>
+            <button type="button" class="btn btn-icon btn-quiet" data-filtres-close aria-label="Fermer">✕</button>
+        </div>
+        <div class="filters">
+            <div class="filter-row">
+                <span class="filter-label">Nature</span>
+                <div class="filter-chips">
+                    <button type="button" aria-pressed="true" class="stat-chip active" data-filter="nature" data-value="Recette">Recettes ({{ par_nature.get('Recette', 0) }})</button>
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="nature" data-value="Ingrédient">Ingrédients ({{ par_nature.get('Ingrédient', 0) }})</button>
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="nature" data-value="">Toutes ({{ total }})</button>
+                </div>
+            </div>
+            <div class="filter-row">
+                <span class="filter-label">Type</span>
+                <div class="filter-chips">
+                    <button type="button" aria-pressed="true" class="stat-chip active" data-filter="type" data-value="">Tous ({{ total }})</button>
+                    {% for type, count in par_type %}
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="type" data-value="{{ type }}">{{ type }} ({{ count }})</button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% if par_base %}
+            <div class="filter-row">
+                <span class="filter-label">Base</span>
+                <div class="filter-chips">
+                    <button type="button" aria-pressed="true" class="stat-chip active" data-filter="base" data-value="">Toutes</button>
+                    {% for b, count in par_base %}
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="base" data-value="{{ b }}">{{ b }} ({{ count }})</button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% if par_etat %}
+            <div class="filter-row">
+                <span class="filter-label">État</span>
+                <div class="filter-chips">
+                    <button type="button" aria-pressed="true" class="stat-chip active" data-filter="etat" data-value="">Tous</button>
+                    {% for e, count in par_etat %}
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="etat" data-value="{{ e }}">{{ e }} ({{ count }})</button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% if par_tag %}
+            <div class="filter-row">
+                <span class="filter-label">Tag</span>
+                <div class="filter-chips">
+                    <button type="button" aria-pressed="true" class="stat-chip active" data-filter="tag" data-value="">Tous</button>
+                    {% for t, count in par_tag %}
+                    <button type="button" aria-pressed="false" class="stat-chip" data-filter="tag" data-value="{{ t }}">{{ t }} ({{ count }})</button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            <div class="filter-row">
+                <label class="filter-label" for="recipe-sort">Tri</label>
+                <select id="recipe-sort" class="inp">
+                    <option value="">Ordre Notion</option>
+                    <option value="oubliees">Pas faite depuis longtemps</option>
+                    <option value="notees">Mieux notées</option>
+                    <option value="nom">Nom (A → Z)</option>
+                </select>
+            </div>
+        </div>
+        <div class="rl-sheet-foot">
+            <button type="button" class="btn btn-quiet" id="filtres-effacer">Tout effacer</button>
+            <button type="button" class="btn btn-primary" id="filtres-voir" data-filtres-close><span>Voir <span id="filtres-compte">{{ total }}</span> recettes</span></button>
+        </div>
+    </div>
 </div>
 
-<!-- Filtres cliquables (nature / type / base / état / tag) -->
-<div class="filters">
-    <div class="filter-row">
-        <span class="filter-label">Nature</span>
-        <div class="filter-chips">
-            <button type="button" aria-pressed="true" class="stat-chip active" data-filter="nature" data-value="Recette">Recettes ({{ par_nature.get('Recette', 0) }})</button>
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="nature" data-value="Ingrédient">Ingrédients ({{ par_nature.get('Ingrédient', 0) }})</button>
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="nature" data-value="">Toutes ({{ total }})</button>
-        </div>
-    </div>
-    <div class="filter-row">
-        <span class="filter-label">Type</span>
-        <div class="filter-chips">
-            <button type="button" aria-pressed="true" class="stat-chip active" data-filter="type" data-value="">Tous ({{ total }})</button>
-            {% for type, count in par_type %}
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="type" data-value="{{ type }}">{{ type }} ({{ count }})</button>
-            {% endfor %}
-            <button type="button" class="stat-chip chip-rapide" id="chip-rapide" aria-pressed="false" title="Recettes de 30 min ou moins">⏱ ≤ 30 min</button>
-        </div>
-    </div>
-    {% if par_base %}
-    <div class="filter-row">
-        <span class="filter-label">Base</span>
-        <div class="filter-chips">
-            <button type="button" aria-pressed="true" class="stat-chip active" data-filter="base" data-value="">Toutes</button>
-            {% for b, count in par_base %}
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="base" data-value="{{ b }}">{{ b }} ({{ count }})</button>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-    {% if par_etat %}
-    <div class="filter-row">
-        <span class="filter-label">État</span>
-        <div class="filter-chips">
-            <button type="button" aria-pressed="true" class="stat-chip active" data-filter="etat" data-value="">Tous</button>
-            {% for e, count in par_etat %}
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="etat" data-value="{{ e }}">{{ e }} ({{ count }})</button>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-    {% if par_tag %}
-    <div class="filter-row">
-        <span class="filter-label">Tag</span>
-        <div class="filter-chips">
-            <button type="button" aria-pressed="true" class="stat-chip active" data-filter="tag" data-value="">Tous</button>
-            {% for t, count in par_tag %}
-            <button type="button" aria-pressed="false" class="stat-chip" data-filter="tag" data-value="{{ t }}">{{ t }} ({{ count }})</button>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-</div>
-
-{% set type_colors = {
-    'Plat': '#e67e22', 'Dessert': '#8e44ad', 'Entrée': '#27ae60', 'Apéro': '#c0392b',
-    'Goûter': '#e84393', 'Boisson': '#16a085', 'Petit dej': '#f39c12'
-} %}
 <div class="recettes-grid" id="recettes-grid">
     {% for recette in recettes %}
-    <div class="card recipe-card" data-name="{{ recette.nom|clean_title|lower }}" data-ings="{{ recette.ingredients_search }}" data-duree="{{ recette.duree }}" data-nature="{{ recette.nature or 'Recette' }}" data-type="{{ recette.repas|join('|') or 'Non classé' }}" data-base="{{ recette.base|join('|') }}" data-etat="{{ recette.etat }}" data-tags="{{ recette.tags|join('|')|lower }}" data-note="{{ recette.note|length }}" data-last="{{ recette.usage_last }}" data-count="{{ recette.usage_count or 0 }}" data-order="{{ loop.index0 }}" style="border-left:4px solid {{ type_colors.get((recette.repas or ['Non classé'])[0], '#d8d2cb') }};">
+    {% set note_len = recette.note|length %}
+    <article class="card recipe-card" data-name="{{ recette.nom|clean_title|lower }}" data-ings="{{ recette.ingredients_search }}" data-duree="{{ recette.duree }}" data-nature="{{ recette.nature or 'Recette' }}" data-type="{{ recette.repas|join('|') or 'Non classé' }}" data-base="{{ recette.base|join('|') }}" data-etat="{{ recette.etat }}" data-tags="{{ recette.tags|join('|')|lower }}" data-note="{{ note_len }}" data-last="{{ recette.usage_last }}" data-count="{{ recette.usage_count or 0 }}" data-order="{{ loop.index0 }}">
         {% if recette.image %}<img class="recipe-img" src="{{ recette.image }}" alt="" loading="lazy">{% else %}<div class="recipe-img recipe-img-ph" aria-hidden="true">🍽️</div>{% endif %}
-        <h3 class="recipe-title"><a class="recipe-card-link" href="/recette/{{ recette.id }}">{{ recette.nom | clean_title }}</a></h3>
-        <div class="recipe-meta">
-            {% if recette.duree %}
-            <span class="chip chip-duree">⏱ {{ recette.duree }} min</span>
-            {% endif %}
-            {% for t in recette.repas %}
-            <span class="chip chip-repas">{{ t }}</span>
-            {% endfor %}
-            {% for b in recette.base %}
-            <span class="chip chip-base">{{ b }}</span>
-            {% endfor %}
-            {% if recette.etat %}
-            <span class="chip chip-etat">{{ recette.etat }}</span>
-            {% endif %}
-            {% if recette.moment %}
-            <span class="chip chip-moment">{{ recette.moment }}</span>
+        <div class="recipe-body">
+            <h3 class="recipe-title"><a class="recipe-card-link" href="/recette/{{ recette.id }}">{{ recette.nom | clean_title }}</a></h3>
+            {% set faits = [] %}
+            {% if recette.duree %}{% set _ = faits.append('⏱ ' ~ recette.duree ~ ' min') %}{% endif %}
+            {% for t in recette.repas %}{% set _ = faits.append(t) %}{% endfor %}
+            {% for b in recette.base %}{% set _ = faits.append(b) %}{% endfor %}
+            <p class="recipe-line">{{ faits | join(' · ') }}{% if note_len %}{% if faits %} · {% endif %}<span class="recipe-note" aria-label="Note {{ note_len }} sur 5">★ {{ note_len }}</span>{% endif %}</p>
+            {% if recette.usage_label %}<p class="recipe-usage">{{ recette.usage_label }}</p>{% endif %}
+            {% if recette.tags %}
+            <div class="recipe-tags">
+                {% for tag in recette.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+            </div>
             {% endif %}
         </div>
-        {% if recette.usage_label %}
-        <p class="recipe-usage">🍳 {{ recette.usage_label }}</p>
-        {% endif %}
-        {% if recette.tags %}
-        <div class="recipe-tags">
-            {% for tag in recette.tags %}
-            <span class="tag">{{ tag }}</span>
-            {% endfor %}
-        </div>
-        {% endif %}
-        {% set note_len = recette.note|length %}
-        <div class="recipe-stars" role="group" aria-label="Note de {{ recette.nom | clean_title }}" data-id="{{ recette.id }}" data-note="{{ recette.note }}">
-            {% for s in range(5) %}
-            <button type="button" class="star {{ '' if s < note_len else 'empty' }}" data-val="{{ s+1 }}" aria-label="Noter {{ s+1 }} sur 5" aria-pressed="{{ 'true' if s + 1 == note_len else 'false' }}">★</button>
-            {% endfor %}
-            <button type="button" class="star-clear" title="Retirer la note" aria-label="Retirer la note"{{ '' if note_len else ' hidden' }}>✕</button>
-        </div>
-    </div>
+    </article>
     {% endfor %}
-    <p class="no-result" id="no-result" style="display:none;">Aucune recette ne correspond.</p>
+    <p class="no-result" id="no-result" hidden>Aucune recette ne correspond.</p>
 </div>
-
-{% with modal_id="enrich-modal", modal_titre="🔄 Enrichir toutes les recettes",
-        modal_message="Cela lance des appels au LLM et écrit dans Notion pour chaque recette sans ingrédients.",
-        modal_ok="Enrichir" %}{% include "partials/_modal_confirm.html" %}{% endwith %}
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
-<script src="/static/js/rating.js?v={{ asset_version }}"></script>
 <script src="/static/js/recettes-liste.js?v={{ asset_version }}"></script>
 {% endblock %}
