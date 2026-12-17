@@ -1,0 +1,69 @@
+{# Section « Classement » des formulaires recette (enrichir, ajouter), repliée,
+   avec un résumé tenu à jour par form-recette.js (« Plat · Végé · 0 tag »).
+   Entrée : `cl` = {nature, repas, moment, etat, base, tags, avec_etat, moment_vide}. #}
+<details class="card fsec">
+    <summary class="fsec-h"><span class="fsec-t">Classement</span><span class="fsec-resume" data-resume="classement"></span></summary>
+    <div class="form-g">
+        <span class="rf-l" id="cl-nature">Nature</span>
+        <div class="tag-group-chips" role="radiogroup" aria-labelledby="cl-nature">
+            {% for opt in nature_options %}
+            <label class="tgl"><input type="radio" name="nature" value="{{ opt }}" class="nature-cb" {% if opt == (cl.nature or 'Recette') %}checked{% endif %}><span>{{ opt }}</span></label>
+            {% endfor %}
+        </div>
+        <small class="muted-sm">Une « brique » (Ingrédient : steak, œuf, riz…) se classe surtout par sa Base ; le Type peut rester vide.</small>
+    </div>
+    <div class="form-g">
+        <span class="rf-l" id="cl-type">Type</span>
+        <div class="tag-group-chips" role="group" aria-labelledby="cl-type">
+            {% for opt in repas_options %}
+            <label class="tgl"><input type="checkbox" name="repas" value="{{ opt }}" class="repas-cb"{% if opt in (cl.repas or []) %} checked{% endif %}><span>{{ opt }}</span></label>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="form-r">
+        <div class="form-g">
+            <label for="moment">Moment</label>
+            <select id="moment" name="moment" class="inp">
+                {% if cl.moment_vide %}<option value=""{% if not cl.moment %} selected{% endif %}>Non précisé</option>{% endif %}
+                {% for val, label in moment_options %}
+                <option value="{{ val }}"{% if val == cl.moment %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if cl.avec_etat %}
+        <div class="form-g">
+            <label for="etat">État</label>
+            <select id="etat" name="etat" class="inp">
+                {% if cl.etat and cl.etat not in etat_options %}<option value="{{ cl.etat }}" selected>{{ cl.etat }}</option>{% endif %}
+                {% if not cl.etat %}<option value="" selected>Non précisé</option>{% endif %}
+                {% for opt in etat_options %}
+                <option value="{{ opt }}"{% if opt == cl.etat %} selected{% endif %}>{{ opt }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+    </div>
+    <div class="form-g">
+        <span class="rf-l" id="cl-base">Base <small class="muted-sm">(ingrédient principal)</small></span>
+        <div class="tag-group-chips" role="group" aria-labelledby="cl-base">
+            {% for opt in base_options %}
+            <label class="tgl"><input type="checkbox" name="base" value="{{ opt }}" class="base-cb"{% if opt in (cl.base or []) %} checked{% endif %}><span>{{ opt }}</span></label>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="form-g">
+        <span class="rf-l" id="cl-tags">Tags</span>
+        <div id="tags-container" class="tag-groups" role="group" aria-labelledby="cl-tags">
+            {% for grp in tag_groups %}
+            <div class="tag-group">
+                <span class="tag-group-h">{{ grp.label }}</span>
+                <div class="tag-group-chips">
+                    {% for tag in grp.tags %}
+                    <label class="tgl"><input type="checkbox" name="tags" value="{{ tag }}" class="tag-cb"{% if tag in (cl.tags or []) %} checked{% endif %}><span>{{ tag }}</span></label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</details>

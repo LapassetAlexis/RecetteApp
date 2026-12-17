@@ -68,6 +68,7 @@ def test_reextraire_confirme_par_modale(page: Page, server, largeur):
     page.route("**/recette/p1/enrichir?refetch=1**",
                lambda route: route.fulfill(status=200, content_type="text/html", body="<p>extrait</p>"))
     page.goto(server + "/recette/p1/enrichir")
+    page.locator("details.fsec", has_text="Source et image").locator(".fsec-h").click()   # section repliée
     page.fill("#source_url", "https://exemple.test/poulet")
     modale = page.locator("#extract-modal")
 

@@ -577,3 +577,34 @@ a.meal-warn:hover { background:#f9e0c4; }
 .empty-state { display:flex; flex-direction:column; align-items:center; gap:var(--sp-3); padding:var(--sp-6) var(--sp-4); text-align:center; color:var(--text-2); }
 .empty-state-icon { font-size:2.5rem; line-height:1; }
 .empty-state-t { font-size:var(--fs-md); font-weight:600; color:var(--text); }
+
+/* ── Formulaires recette (enrichir, ajouter) : sections repliables et barre
+   « Annuler · Enregistrer » collante en bas (au-dessus des onglets en mobile). ── */
+.rf { max-width:780px; margin:0 auto; }
+.rf-head { margin:var(--sp-2) 0 var(--sp-3); }
+.rf-head h1 { margin:0; font-size:var(--fs-xl); }
+.rf-sous { margin:var(--sp-1) 0 0; color:var(--text-2); }
+.rf-l { display:block; font-weight:600; margin-bottom:6px; }
+.rf-num { max-width:8em; }
+.rf-add-step { margin-top:6px; }
+.rf-apercu { display:block; width:100%; max-height:180px; object-fit:cover; border-radius:var(--r-sm); margin-top:6px; }
+.fsec { padding:0; margin-bottom:var(--sp-3); }
+.fsec > :not(summary) { margin-left:var(--sp-4); margin-right:var(--sp-4); }
+.fsec[open] { padding-bottom:var(--sp-2); }
+.fsec-h { display:flex; align-items:center; gap:var(--sp-2); min-height:56px; padding:var(--sp-2) var(--sp-4); cursor:pointer; list-style:none; }
+.fsec-h::-webkit-details-marker { display:none; }
+.fsec-h::after { content:"▾"; margin-left:auto; color:var(--text-2); transition:transform .15s; }
+.fsec[open] > .fsec-h::after { transform:rotate(180deg); }
+.fsec-t { font-weight:700; font-size:var(--fs-lg); }
+.fsec-resume { flex:1 1 auto; min-width:0; color:var(--text-2); font-size:var(--fs-sm); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; }
+.fsec[open] .fsec-resume { display:none; }
+.rf-actions { position:sticky; bottom:var(--tabbar-h, 0px); z-index:40; display:flex; justify-content:flex-end; gap:var(--sp-2);
+    padding:var(--sp-3) 0 calc(var(--sp-3) + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
+@media (max-width:767px) { .rf-actions .btn { flex:1 1 0; } }
+.rf-seg { margin-bottom:var(--sp-4); }
+.rf-pan { display:flex; flex-direction:column; gap:var(--sp-2); }
+.rf-pan[hidden] { display:none; }
+.rf-pan .btn { align-self:flex-start; }
+@media (max-width:767px) { .rf-pan .btn { align-self:stretch; } }
+.rf-status { margin-top:var(--sp-2); font-size:var(--fs-sm); color:var(--text-2); }
+.tgl span { min-height:40px; display:inline-flex; align-items:center; }

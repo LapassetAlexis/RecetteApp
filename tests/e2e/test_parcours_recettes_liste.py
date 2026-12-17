@@ -69,6 +69,7 @@ def test_liste_recherche_filtres_tri_et_notation(page: Page, server):
 
 def test_ajout_manuel_puis_suppression_par_modale(page: Page, server):
     page.goto(server + "/ajouter")
+    page.get_by_role("tab", name="À la main").click()
     page.click("#btn-manual")
     expect(page.locator("#step2")).to_be_visible()
     expect(page.locator("#nom")).to_be_focused()

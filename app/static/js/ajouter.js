@@ -19,22 +19,34 @@
         return t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/).map(s => s.trim()).filter(Boolean);
     }
 
-    // ── Aperçu image ────────────────────────────────────
+    // Aperçu de l'image : form-recette.js.
     const imgInput = $('image_url');
-    const imgPreview = $('recipe-preview-img');
-    function refreshImgPreview() {
-        if (!imgInput || !imgPreview) return;
-        const v = imgInput.value.trim();
-        if (v) { imgPreview.src = v; imgPreview.style.display = 'block'; }
-        else { imgPreview.removeAttribute('src'); imgPreview.style.display = 'none'; }
-    }
-    imgInput?.addEventListener('input', refreshImgPreview);
+    const refreshImgPreview = () => { window.FormRecette?.refreshImg?.(); window.FormRecette?.resumes(); };
     refreshImgPreview();  // saisie ré-affichée après une erreur
+
+    // ── Onglets « Lien · Texte · À la main » (un seul bouton principal visible) ─
+    const tabs = ['lien', 'texte', 'main'];
+    function onglet(nom, focus) {
+        tabs.forEach(t => {
+            const on = t === nom;
+            $('tab-' + t).setAttribute('aria-selected', String(on));
+            $('tab-' + t).tabIndex = on ? 0 : -1;
+            $('pan-' + t).hidden = !on;
+        });
+        if (focus) $('tab-' + nom).focus();
+    }
+    tabs.forEach((t, i) => {
+        $('tab-' + t)?.addEventListener('click', () => onglet(t));
+        $('tab-' + t)?.addEventListener('keydown', e => {
+            const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (d) { e.preventDefault(); onglet(tabs[(i + d + tabs.length) % tabs.length], true); }
+        });
+    });
 
     // ── Bascule vers le formulaire (rempli ou vide) ─────
     function showForm() {
-        step1.style.display = 'none';
-        step2.style.display = 'block';
+        step1.hidden = true;
+        step2.hidden = false;
     }
     function fillForm(d, url) {
         $('url-hidden').value = url || '';
@@ -112,8 +124,8 @@
     });
 
     $('btn-back')?.addEventListener('click', () => {
-        step2.style.display = 'none';
-        step1.style.display = 'block';
+        step2.hidden = true;
+        step1.hidden = false;
         const ba = $('btn-analyze');
         if (ba) { ba.disabled = false; ba.textContent = '🔍 Analyser'; }
         const bs = $('btn-structure');

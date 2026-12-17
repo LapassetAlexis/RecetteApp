@@ -2,6 +2,7 @@
 d'erreur, Moment / État modifiables, retrait des tags, usage des recettes."""
 
 import json
+import re
 
 import pytest
 
@@ -81,7 +82,7 @@ def test_modifier_ne_rappelle_pas_la_source(client, monkeypatch):
     assert "&#34;calories&#34;: 500" in r.text or '"calories": 500' in r.text
     assert 'value="2"' in r.text                       # portions du cache
     assert "Ré-extraire depuis la source" in r.text
-    assert "remplace les champs ci-dessous" in r.text
+    assert "Ré-extraire remplace les champs" in r.text
 
 
 def test_refetch_extrait_depuis_la_source(client, monkeypatch):
@@ -219,8 +220,8 @@ def test_ajout_erreur_notion_conserve_la_saisie(client, monkeypatch):
     assert 'value="Plat" class="repas-cb" checked' in t
     assert '<option value="Soir" selected>' in t
     assert 'value="6"' in t and 'value="http://img"' in t
-    assert 'id="step1" style="display:none;"' in t       # directement à l'étape 2
-    assert 'id="step2" style="display:none;"' not in t
+    assert 'id="step1" hidden' in t       # directement à l'étape 2
+    assert 'id="step2" hidden' not in t
 
 
 def test_ajout_sans_nom_conserve_la_saisie(client, monkeypatch):
@@ -239,7 +240,7 @@ def test_ajout_echec_partiel_ne_repropose_pas_le_formulaire(client, monkeypatch)
                                               "steps": ["Cuire."]})
     assert "créée dans Notion, mais impossible d" in r.text and "enregistrer : les ingrédients" in r.text
     assert 'href="/recette/newid/enrichir"' in r.text
-    assert 'id="step2" style="display:none;"' in r.text   # pas de doublon possible
+    assert 'id="step2" hidden' in r.text   # pas de doublon possible
 
 
 def test_ajout_depuis_url_extrait_le_nom(client, monkeypatch):
@@ -260,7 +261,7 @@ def test_ajout_depuis_url_extrait_le_nom(client, monkeypatch):
 
 def test_page_ajouter_vide(client):
     r = client.get("/ajouter")
-    assert r.status_code == 200 and 'id="step2" style="display:none;"' in r.text
+    assert r.status_code == 200 and 'id="step2" hidden' in r.text
 
 
 # ── Usage : fiche et liste ───────────────────────────────────────────────
@@ -314,3 +315,36 @@ def test_usage_illisible_ne_casse_pas_la_liste(client, monkeypatch):
     monkeypatch.setattr(main.notion, "get_all_recipes", _all)
     monkeypatch.setattr(main.db, "get_recipe_usage", _ko)
     assert client.get("/recettes").status_code == 200
+
+
+# ── Lot 8 : formulaires en sections, barre collante, onglets ─────────────
+
+
+def _noms_de_champs(html: str) -> set[str]:
+    return set(re.findall(r'\bname="([a-z_]+)"', html.split("<main", 1)[1]))
+
+
+def test_formulaires_en_trois_sections_et_noms_inchanges(client, monkeypatch):
+    _mock_recette(monkeypatch)
+    enr = client.get("/recette/abc/enrichir").text
+    assert re.findall(r'<span class="fsec-t">([^<]+)</span>', enr) == ["Essentiel", "Classement", "Source et image"]
+    assert re.search(r'<details class="card fsec" open>\s*<summary class="fsec-h"><span class="fsec-t">Essentiel', enr)
+    assert enr.count('<details class="card fsec">') == 2                     # Classement et Source repliées
+    assert 'data-resume="classement"' in enr and 'data-resume="source"' in enr
+    barre = enr.split('class="rf-actions"', 1)[1].split("</div>", 1)[0]
+    assert "Annuler" in barre and 'id="enrich-submit"' in barre
+    assert _noms_de_champs(enr) == {"nutrition_json", "duree_minutes", "nom", "base_servings", "ingredients_text",
+                                    "steps", "nature", "repas", "moment", "etat", "base", "tags", "source_url",
+                                    "image_url"} - ({"steps"} if 'name="steps"' not in enr else set())
+    aj = client.get("/ajouter").text
+    assert re.findall(r'role="tab"[^>]*>([^<]+)</button>', aj) == ["Lien", "Texte", "À la main"]
+    # Un seul bouton principal visible par onglet (les deux autres panneaux sont masqués).
+    panneaux = re.findall(r'<div role="tabpanel"[^>]*?( hidden)?>(.*?)</div>', aj, re.S)
+    assert [bool(h) for h, _ in panneaux] == [False, True, True]
+    assert all(corps.count("btn-primary") == 1 for _, corps in panneaux)
+    assert {"url", "nom", "base_servings", "ingredients_manual", "nature", "repas", "moment", "base", "tags",
+            "image_url"} <= _noms_de_champs(aj)
+    gabarits = main.templates.env.loader.searchpath[0]
+    for nom in ("enrichir.html", "ajouter.html", "partials/_form_classement.html"):
+        with open(f"{gabarits}/{nom}", encoding="utf-8") as fh:
+            assert "style=" not in fh.read(), nom

@@ -100,6 +100,7 @@ def test_formulaires_qui_naviguent_gardent_leur_spinner(page: Page, server):
 
     # Ajout de recette (saisie manuelle).
     page.goto(f"{server}/ajouter")
+    page.get_by_role("tab", name="À la main").click()
     page.click("#btn-manual")
     page.fill("#nom", "Recette de test e2e")
     _spinner_conserve(page, "#btn-add")
