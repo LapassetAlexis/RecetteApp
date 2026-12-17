@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app import deps
+from app.http import erreur_html, recette_introuvable
 from app.services import sous_recettes
 from app.services.recettes import cached_ingredients, detail_base_servings, portions_demandees
 from app.services.shopping_list import fmt_quantite
@@ -25,7 +26,7 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
     try:
         recette = await deps.notion.get_recipe(page_id)
         if not recette:
-            return HTMLResponse("Recette non trouvée", status_code=404)
+            return recette_introuvable(request)
         cached = await deps.db.get_enriched(page_id)
         base = detail_base_servings(cached, recette)
         n = portions_demandees(portions, base)
@@ -65,7 +66,7 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
         )
     except Exception:
         logger.exception("Erreur mode cuisine")
-        return HTMLResponse("Erreur interne lors du chargement de la recette.", status_code=500)
+        return erreur_html(request, 500)
 
 
 def _fmt(ings: list[dict]) -> list[dict]:

@@ -136,7 +136,7 @@ def test_semaine_transmet_la_vue(client, planning_id):
 
 
 def _root_vars():
-    css = STYLE.read_text(encoding="utf-8")
+    css = (STYLE.parent / "css" / "jetons.css").read_text(encoding="utf-8")
     root = re.search(r":root\s*\{(.*?)\}", css, re.DOTALL).group(1)
     return set(re.findall(r"(--[\w-]+)\s*:", root))
 

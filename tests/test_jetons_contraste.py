@@ -10,11 +10,12 @@ from pathlib import Path
 import pytest
 
 STYLE = Path(__file__).resolve().parents[1] / "app" / "static" / "style.css"
+JETONS = STYLE.parent / "css" / "jetons.css"   # bloc :root, importé par style.css et cuisine.css
 SEUIL = 4.5
 
 
 def _root() -> dict[str, str]:
-    css = STYLE.read_text(encoding="utf-8")
+    css = JETONS.read_text(encoding="utf-8")
     bloc = re.search(r":root\s*\{(.*?)\}", css, re.DOTALL).group(1)
     bloc = re.sub(r"/\*.*?\*/", "", bloc, flags=re.DOTALL)
     return {k: v.strip() for k, v in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", bloc)}

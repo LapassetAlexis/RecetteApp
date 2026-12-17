@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ titre }}{% endblock %}
+{% block content %}
+<section class="card erreur-page" aria-labelledby="erreur-t">
+    <p class="erreur-code" aria-hidden="true">{{ '🔎' if statut == 404 else '⚠️' }}</p>
+    <h1 id="erreur-t">{{ titre }}</h1>
+    <p class="erreur-msg">{{ message }}</p>
+    <div class="erreur-actions">
+        <a href="/semaine" class="btn btn-primary" id="erreur-retour">Retour à la semaine</a>
+        {% if statut == 404 %}<a href="/recettes" class="btn btn-secondary">Voir les recettes</a>{% else %}<a href="{{ request.url.path }}" class="btn btn-secondary">Réessayer</a>{% endif %}
+    </div>
+</section>
+{% endblock %}

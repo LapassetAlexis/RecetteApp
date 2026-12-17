@@ -25,16 +25,24 @@ def test_historique_brouillon_apercu_suppression_et_refaire(page: Page, server):
     carte_b = page.locator(f'.hist-item[data-card="{brouillon}"]')
     expect(carte_b.locator(".meta")).to_have_text(re.compile(r"^Créé le \d{2}/\d{2}/\d{4}$"))
     expect(carte_b.get_by_role("link", name=re.compile("Reprendre"))).to_have_attribute("href", f"/?draft={brouillon}")
-    expect(carte_b.get_by_role("link", name=re.compile("Voir"))).to_have_attribute("href", f"/planning/{brouillon}")
+    # Une action principale par carte ; « Voir » et « Supprimer » dans « ⋯ ».
+    expect(carte_b.locator(".hist-actions > .btn-primary")).to_have_count(1)
+    plus = carte_b.locator(".hist-more")
+    plus.click()
+    expect(carte_b.get_by_role("menuitem", name=re.compile("Voir"))).to_have_attribute("href", f"/planning/{brouillon}")
+    page.keyboard.press("Escape")
 
-    # Aperçu déplié dans la carte (bouton 👁).
+    # Aperçu déplié dans la carte (bouton 👁), sous les actions, sur toute la largeur.
     carte_b.locator(".hist-pv-btn").click()
     expect(carte_b.locator(".hist-pv")).to_contain_text("Poulet rôti")
     expect(carte_b.locator(".hist-pv-btn")).to_have_attribute("aria-expanded", "true")
+    pv, actions = carte_b.locator(".hist-pv").bounding_box(), carte_b.locator(".hist-actions").bounding_box()
+    assert pv["y"] >= actions["y"] + actions["height"] and abs(pv["width"] - actions["width"]) <= 1, (pv, actions)
 
     # Modale de suppression : focus initial sur Annuler, Tab piégé, Échap
     # ferme et rend le focus au bouton.
     supprimer = carte_b.locator(".hist-del")
+    plus.click()
     supprimer.click()
     modale = page.locator("#del-modal")
     expect(modale).to_be_visible()
@@ -45,9 +53,10 @@ def test_historique_brouillon_apercu_suppression_et_refaire(page: Page, server):
         assert _focus_dans(page, "#del-modal")
     page.keyboard.press("Escape")
     expect(modale).to_be_hidden()
-    expect(supprimer).to_be_focused()
+    expect(plus).to_be_focused()
 
     # Confirmation : la carte disparaît.
+    plus.click()
     supprimer.click()
     with page.expect_response(lambda r: r.url.endswith(f"/planning/{brouillon}/supprimer")):
         page.click("#del-ok")
@@ -77,6 +86,7 @@ def test_historique_en_390_sans_debordement(browser: Browser, server):
         carte.locator(".hist-pv-btn").click()
         expect(carte.locator(".hist-pv")).to_contain_text("Gratin dauphinois")
         pas_de_defilement_horizontal(page)
+        carte.locator(".hist-more").click()
         carte.locator(".hist-del").click()
         expect(page.locator("#del-modal")).to_be_visible()
         pas_de_defilement_horizontal(page)

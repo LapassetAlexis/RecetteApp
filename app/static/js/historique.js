@@ -1,10 +1,13 @@
 // Historique des plannings : aperçu d'une semaine (survol et bouton 👁),
 // « Refaire » une semaine validée, suppression confirmée par modale.
-// Dépend de common.js (Common.esc, requestJson, postJson, modal).
+// Une action principale par carte, le reste dans « ⋯ » (Common.menu).
+// Dépend de common.js (Common.esc, requestJson, postJson, modal, menu).
 (function () {
     'use strict';
     if (!window.Common) return;
-    const {esc, requestJson, postJson} = window.Common;
+    const {esc, requestJson, postJson, menu} = window.Common;
+    // « ⋯ » de chaque carte : Voir / Modifier, Supprimer.
+    document.querySelectorAll('.hist-more').forEach(b => menu(b, document.getElementById(b.getAttribute('aria-controls'))));
     const toastMsg = (m, t) => { if (window.toast) window.toast(m, t); };
 
     // ── Aperçu de la semaine ────────────────────────────────────────────
@@ -119,7 +122,7 @@
         try {
             const d = await postJson(`/planning/${encodeURIComponent(btn.dataset.id)}/supprimer`);
             if (d.success) {
-                const card = btn.closest('.hist-item');
+                const card = document.querySelector(`.hist-item[data-card="${CSS.escape(btn.dataset.id)}"]`);
                 const grid = card && card.parentElement;
                 closeDel();
                 if (card) card.remove();

@@ -1,15 +1,17 @@
 /* Mode cuisine : page plein écran, fond clair, gros caractères (≥ 1,25 rem),
-   cibles tactiles larges. Mobile d'abord ; côte à côte dès 900 px. */
+   cibles tactiles larges. Mobile d'abord ; côte à côte dès 900 px.
+   Couleurs : jetons communs (css/jetons.css, sans le reste de style.css). */
+@import url("jetons.css");
 :root {
     color-scheme: light;
-    --ck-bg: #ffffff;
-    --ck-text: #1f2328;
-    --ck-muted: #5b6470;
-    --ck-line: #e6e8eb;
-    --ck-soft: #f6f7f9;
-    --ck-accent: #c45f0a;          /* orange de l'app, assombri pour le contraste */
-    --ck-accent-soft: #fff2e5;
-    --ck-alert: #b42318;
+    --ck-bg: var(--surface);       /* fond blanc conservé */
+    --ck-text: var(--text);
+    --ck-muted: var(--text-2);
+    --ck-line: var(--line);
+    --ck-soft: var(--surface-2);
+    --ck-accent: var(--accent-text);
+    --ck-accent-soft: var(--accent-soft);
+    --ck-alert: var(--danger);
     --ck-nav-h: 64px;
 }
 * { box-sizing: border-box; }
@@ -56,10 +58,10 @@ a { color: var(--ck-accent); }
 .ck-timer-c { font-weight: 700; font-size: 1.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ck-timer-x {
     flex: 0 0 auto; min-width: 48px; height: 48px; border-radius: 999px; border: 0;
-    background: #fff; cursor: pointer; font-weight: 700; padding: 0 12px;
+    background: var(--surface); cursor: pointer; font-weight: 700; padding: 0 12px;
 }
-.ck-timer.done { background: var(--ck-alert); border-color: var(--ck-alert); color: #fff; animation: ck-pulse 1s ease-in-out infinite; }
-.ck-timer.done .ck-timer-l { color: #fff; }
+.ck-timer.done { background: var(--ck-alert); border-color: var(--ck-alert); color: var(--surface); animation: ck-pulse 1s ease-in-out infinite; }
+.ck-timer.done .ck-timer-l { color: var(--surface); }
 .ck-timer.done .ck-timer-x { color: var(--ck-alert); }
 @keyframes ck-pulse { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .ck-timer.done { animation: none; } }
@@ -130,7 +132,7 @@ body:not(.js) .ck-nav { display: none; }
     border: 2px solid var(--ck-line); background: var(--ck-soft);
 }
 .ck-btn:disabled { opacity: .45; cursor: default; }
-.ck-next { background: var(--ck-accent); border-color: var(--ck-accent); color: #fff; }
+.ck-next { background: var(--ck-accent); border-color: var(--ck-accent); color: var(--surface); }
 
 :focus-visible { outline: 3px solid var(--ck-accent); outline-offset: 2px; }
 

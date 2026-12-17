@@ -1,0 +1,37 @@
+/* Jetons du système de design (rapport UX, section 4), communs à toutes
+   les pages : style.css les importe, le mode cuisine (sans style.css) aussi.
+   Contrastes vérifiés par tests/test_jetons_contraste.py. */
+:root {
+    /* Système de design (rapport UX, section 4). Contrastes vérifiés par
+       tests/test_jetons_contraste.py. */
+    --bg: #faf7f3; --surface: #ffffff; --surface-2: #f3eee8;
+    --text: #26221d; --text-2: #5c574f;
+    --line: #e0dbd5; --line-strong: #8c8378;
+    /* Orange vif : fond du bouton principal (texte --text dessus) ; le texte
+       orange passe par --accent-text. */
+    --accent: #e67e22; --accent-text: #a84300; --accent-soft: #fff2e5;
+    --ok: #1a7a40; --ok-soft: #e8f6ec;
+    --warn: #8a4b10; --warn-soft: #fdf0dc;
+    --danger: #b42318; --danger-soft: #fdecea;
+    --info: #1d4f9a; --info-soft: #e8f0fd;
+    --soir: #6b3fa0; --soir-soft: #f3eefa;
+    --star: #b7791f;
+    /* Typographie : rien sous --fs-xs (13 px). */
+    --fs-xs: 0.8125rem; --fs-sm: 0.9375rem; --fs-md: 1.0625rem; --fs-lg: 1.25rem; --fs-xl: 1.5rem;
+    /* Espacements, rayons, ombres, cible tactile. */
+    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+    --sh-1: 0 1px 3px rgba(0,0,0,.08); --sh-2: 0 8px 24px rgba(0,0,0,.18);
+    --tap: 48px;
+    /* Hauteur de la barre d'onglets du bas (0 hors mobile, posée par la nav). */
+    --tabbar-h: 0px;
+    /* Alias historiques : les gabarits et css/*.css les utilisent encore. */
+    --t2: var(--text-2); --pr: var(--accent); --bo: var(--line);
+    --pr-text: var(--accent-text); --sc-text: var(--ok);
+    --sc: #27ae60; --ac: var(--soir);
+    --sh: var(--sh-1); --r: var(--r-md);
+    --prl: #f39c4a; --on-pr: var(--text); --on-sc: var(--text);
+    --bd: var(--bo); --bg2: var(--bg); --bg3: var(--bo);
+    --t1: var(--text); --card: var(--surface);
+    --prd: var(--pr-text); --pri: var(--pr-text);
+}

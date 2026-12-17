@@ -16,7 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.deps import BASE_DIR, VERSION, db, llm, notion, templates
-from app.http import ERREUR_INTERNE, CorpsInvalide, erreur
+from app.http import ERREUR_INTERNE, CorpsInvalide, erreur, erreur_html, veut_html
 from app.routers import admin, auth, catalogue, courses, coursesu, cuisine, pages, planning, pont, recettes
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
@@ -76,7 +76,8 @@ app.add_middleware(
 
 
 
-# ── Erreurs : toujours un statut HTTP et un corps {"error": …} (D4) ──────
+# ── Erreurs : toujours un statut HTTP et un corps {"error": …} (D4) ;
+# une navigation (GET qui accepte du HTML, hors /api/) reçoit une page. ──
 
 @app.exception_handler(CorpsInvalide)
 async def _corps_invalide(request: Request, exc: CorpsInvalide):
@@ -97,6 +98,8 @@ async def _validation(request: Request, exc: RequestValidationError):
 async def _http(request: Request, exc: StarletteHTTPException):
     """404 de route inconnue, 405 de méthode refusée… : même forme que les
     autres erreurs (`detail` gardé pour les anciens lecteurs)."""
+    if exc.status_code == 404 and veut_html(request):
+        return erreur_html(request, 404)
     message = exc.detail if isinstance(exc.detail, str) else "Erreur"
     return JSONResponse({"error": message, "detail": exc.detail},
                         status_code=exc.status_code, headers=exc.headers)
@@ -106,6 +109,8 @@ async def _http(request: Request, exc: StarletteHTTPException):
 async def _interne(request: Request, exc: Exception):
     """Exception non prévue : message générique, détail dans les logs."""
     logger.error("Erreur non gérée sur %s %s", request.method, request.url.path, exc_info=exc)
+    if veut_html(request):
+        return erreur_html(request, 500)
     return erreur(ERREUR_INTERNE, 500)
 
 

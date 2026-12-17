@@ -6,10 +6,18 @@
     <h1>📚 Historique des plannings</h1>
 </div>
 
-{# Bouton 👁 : aperçu déplié DANS la carte (utilisable au toucher et au clavier). #}
+{# Bouton 👁 : aperçu déplié DANS la carte, sous la rangée d'actions, sur toute la largeur. #}
 {% macro preview_toggle(p) %}
 <button type="button" class="btn btn-ghost btn-sm hist-pv-btn" data-id="{{ p.id }}" aria-expanded="false" aria-controls="pv-{{ p.id }}" title="Aperçu de la semaine">👁 Aperçu</button>
-<div class="hist-pv" id="pv-{{ p.id }}" hidden></div>
+{% endmacro %}
+
+{# « ⋯ » : actions secondaires de la carte (menu au clavier, Common.menu). #}
+{% macro plus(p, kind) %}
+<button type="button" class="btn btn-icon btn-secondary btn-sm hist-more" aria-haspopup="menu" aria-expanded="false" aria-controls="hm-{{ p.id }}" aria-label="Autres actions sur « {{ p.label }} »">⋯</button>
+<div class="menu" id="hm-{{ p.id }}" role="menu" hidden>
+    {{ caller() }}
+    <button type="button" class="menu-item menu-item-danger hist-del" data-id="{{ p.id }}" data-kind="{{ kind }}" data-label="{{ p.label }}" role="menuitem">🗑 Supprimer</button>
+</div>
 {% endmacro %}
 
 {# Date de création lisible : « 2026-11-26 10:00:00 » → « 26/11/2026 ». #}
@@ -22,14 +30,14 @@
     <div class="hist-item" data-card="{{ p.id }}" data-preview="{{ p.id }}">
         <a href="/?draft={{ p.id }}" class="hist-link">
             <div class="date">📅 {{ p.label }}</div>
-            <div class="meta">{{ cree_le(p) }}</div>
+            <div class="meta meta-cree">{{ cree_le(p) }}</div>
         </a>
         <div class="hist-actions">
-            <a href="/?draft={{ p.id }}" class="btn btn-ghost btn-sm" title="Reprendre ce brouillon dans le constructeur">✏️ Reprendre</a>
-            <a href="/planning/{{ p.id }}" class="btn btn-ghost btn-sm" title="Voir la page planning du brouillon (liste de courses)">👀 Voir</a>
+            <a href="/?draft={{ p.id }}" class="btn btn-primary btn-sm" title="Reprendre ce brouillon dans le constructeur">✏️ Reprendre</a>
             {{ preview_toggle(p) }}
-            <button type="button" class="btn btn-ghost btn-sm hist-del" data-id="{{ p.id }}" data-kind="brouillon" data-label="{{ p.label }}" title="Supprimer ce brouillon">🗑️ Supprimer</button>
+            {% call plus(p, 'brouillon') %}<a href="/planning/{{ p.id }}" class="menu-item" role="menuitem">👀 Voir la page du brouillon</a>{% endcall %}
         </div>
+        <div class="hist-pv" id="pv-{{ p.id }}" hidden></div>
     </div>
     {% endfor %}
 </div>
@@ -43,14 +51,14 @@
         <a href="/planning/{{ p.id }}" class="hist-link">
             <div class="date">📅 {{ p.label }}</div>
             {% if p.nb_personnes %}<div class="meta">{{ p.nb_personnes }} pers.</div>{% endif %}
-            <div class="meta">{{ cree_le(p) }}</div>
+            <div class="meta meta-cree">{{ cree_le(p) }}</div>
         </a>
         <div class="hist-actions">
-            <button type="button" class="btn btn-ghost btn-sm hist-dup" data-id="{{ p.id }}" title="Refaire cette semaine en brouillon">🔁 Refaire</button>
-            <a href="/?planning={{ p.id }}" class="btn btn-ghost btn-sm" title="Modifier cette semaine dans le constructeur">✏️ Modifier</a>
+            <button type="button" class="btn btn-primary btn-sm hist-dup" data-id="{{ p.id }}" title="Refaire cette semaine en brouillon">🔁 Refaire</button>
             {{ preview_toggle(p) }}
-            <button type="button" class="btn btn-ghost btn-sm hist-del" data-id="{{ p.id }}" data-kind="semaine" data-label="{{ p.label }}" title="Supprimer cette semaine">🗑️ Supprimer</button>
+            {% call plus(p, 'semaine') %}<a href="/?planning={{ p.id }}" class="menu-item" role="menuitem">✏️ Modifier</a>{% endcall %}
         </div>
+        <div class="hist-pv" id="pv-{{ p.id }}" hidden></div>
     </div>
     {% endfor %}
 </div>

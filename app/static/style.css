@@ -1,38 +1,7 @@
-/* ── Reset & vars ─────────────────────────────── */
-:root {
-    /* Système de design (rapport UX, section 4). Contrastes vérifiés par
-       tests/test_jetons_contraste.py. */
-    --bg: #faf7f3; --surface: #ffffff; --surface-2: #f3eee8;
-    --text: #26221d; --text-2: #5c574f;
-    --line: #e0dbd5; --line-strong: #8c8378;
-    /* Orange vif : fond du bouton principal (texte --text dessus) ; le texte
-       orange passe par --accent-text. */
-    --accent: #e67e22; --accent-text: #a84300; --accent-soft: #fff2e5;
-    --ok: #1a7a40; --ok-soft: #e8f6ec;
-    --warn: #8a4b10; --warn-soft: #fdf0dc;
-    --danger: #b42318; --danger-soft: #fdecea;
-    --info: #1d4f9a; --info-soft: #e8f0fd;
-    --soir: #6b3fa0; --soir-soft: #f3eefa;
-    --star: #b7791f;
-    /* Typographie : rien sous --fs-xs (13 px). */
-    --fs-xs: 0.8125rem; --fs-sm: 0.9375rem; --fs-md: 1.0625rem; --fs-lg: 1.25rem; --fs-xl: 1.5rem;
-    /* Espacements, rayons, ombres, cible tactile. */
-    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
-    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
-    --sh-1: 0 1px 3px rgba(0,0,0,.08); --sh-2: 0 8px 24px rgba(0,0,0,.18);
-    --tap: 48px;
-    /* Hauteur de la barre d'onglets du bas (0 hors mobile, posée par la nav). */
-    --tabbar-h: 0px;
-    /* Alias historiques : les gabarits et css/*.css les utilisent encore. */
-    --t2: var(--text-2); --pr: var(--accent); --bo: var(--line);
-    --pr-text: var(--accent-text); --sc-text: var(--ok);
-    --sc: #27ae60; --ac: var(--soir);
-    --sh: var(--sh-1); --r: var(--r-md);
-    --prl: #f39c4a; --on-pr: var(--text); --on-sc: var(--text);
-    --bd: var(--bo); --bg2: var(--bg); --bg3: var(--bo);
-    --t1: var(--text); --card: var(--surface);
-    --prd: var(--pr-text); --pri: var(--pr-text);
-}
+/* Jetons (couleurs, tailles, espacements) : css/jetons.css, partagé avec le mode cuisine. */
+@import url("css/jetons.css");
+
+/* ── Reset ────────────────────────────────────── */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background: var(--bg); color: var(--text); line-height:1.5; }
 
@@ -298,8 +267,14 @@ a.meal-warn:hover { background:#f9e0c4; }
 .hist-dup { margin-top:8px; width:100%; }
 .section-title { margin:22px 0 10px; font-size:1.1rem; }
 /* Actions en ligne, retour à la ligne si la carte est étroite. */
-.hist-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.hist-actions .btn, .hist-actions form { flex:1 1 auto; min-width:0; text-align:center; }
+.hist-item { position:relative; }
+.hist-item .meta-cree { font-size:13px; }
+/* Une action principale (Reprendre / Refaire), l'aperçu, puis « ⋯ ». */
+.hist-actions { display:flex; flex-wrap:nowrap; align-items:stretch; gap:6px; margin-top:8px; }
+.hist-actions > .btn:first-child { flex:1 1 0; }
+.hist-actions .hist-pv-btn { flex:0 0 auto; }
+.hist-actions .btn, .hist-actions form { min-width:0; text-align:center; white-space:nowrap; }
+.hist-actions .hist-more { flex:0 0 auto; }
 .hist-actions form .btn { width:100%; }
 .nowrap { white-space:nowrap; }
 
@@ -633,3 +608,10 @@ a.meal-warn:hover { background:#f9e0c4; }
 @media (max-width:767px) { .rf-pan .btn { align-self:stretch; } }
 .rf-status { margin-top:var(--sp-2); font-size:var(--fs-sm); color:var(--text-2); }
 .tgl span { min-height:40px; display:inline-flex; align-items:center; }
+
+/* ── Page d'erreur (404, 500) ───────────────── */
+.erreur-page { max-width:520px; margin:var(--sp-6, 32px) auto; text-align:center; padding:var(--sp-6, 32px) var(--sp-4); }
+.erreur-page h1 { font-size:var(--fs-xl); margin:0 0 var(--sp-2); }
+.erreur-code { font-size:2.5rem; margin:0 0 var(--sp-2); }
+.erreur-msg { color:var(--text-2); margin:0 0 var(--sp-4); }
+.erreur-actions { display:flex; flex-wrap:wrap; gap:var(--sp-2); justify-content:center; }

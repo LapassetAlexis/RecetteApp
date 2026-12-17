@@ -16,7 +16,9 @@ from app.http import (
     depuis_service,
     erreur,
     erreur_exception,
+    erreur_html,
     lire_json,
+    recette_introuvable,
 )
 from app.services import sous_recettes
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
@@ -86,7 +88,7 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
     try:
         recette = await notion.get_recipe(page_id)  # 1 appel, pas toute la base
         if not recette:
-            return HTMLResponse("Recette non trouvée", status_code=404)
+            return recette_introuvable(request)
 
         # Ingrédients structurés depuis le cache local
         cached = await db.get_enriched(page_id)
@@ -131,7 +133,7 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
         )
     except Exception:
         logger.exception("Erreur détail recette")
-        return HTMLResponse("Erreur interne lors du chargement de la recette.", status_code=500)
+        return erreur_html(request, 500)
 
 
 @router.get("/recette/{page_id}/enrichir", response_class=HTMLResponse)
@@ -142,7 +144,7 @@ async def enrichir_page(request: Request, page_id: str, url: str = "", refetch: 
     cache mais avec une URL est extraite automatiquement."""
     recette = await notion.get_recipe(page_id)
     if not recette:
-        return HTMLResponse("Recette non trouvée", status_code=404)
+        return recette_introuvable(request)
     ctx = await enrichir_context(recette, page_id, url=url, refetch=bool(refetch))
     return templates.TemplateResponse(request, "enrichir.html", ctx)
 

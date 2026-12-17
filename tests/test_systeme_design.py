@@ -37,7 +37,7 @@ def _px(val: str, jetons: dict[str, str]) -> float | None:
 
 @pytest.mark.parametrize("fichier", FICHIERS, ids=lambda f: f.name)
 def test_aucune_police_sous_13_px(fichier):
-    jetons = _root((STATIC / "style.css").read_text(encoding="utf-8"))
+    jetons = _root((STATIC / "css" / "jetons.css").read_text(encoding="utf-8"))
     css = _sans_print(fichier.read_text(encoding="utf-8"))
     petites = [v for v in re.findall(r"font-size\s*:\s*([^;}]+)", css)
                if (px := _px(v, jetons)) is not None and px < 13]
@@ -48,7 +48,7 @@ def test_aucune_police_sous_13_px(fichier):
 
 
 def test_jetons_du_systeme_presents():
-    jetons = _root((STATIC / "style.css").read_text(encoding="utf-8"))
+    jetons = _root((STATIC / "css" / "jetons.css").read_text(encoding="utf-8"))
     attendus = """--bg --surface --surface-2 --text --text-2 --line --line-strong --accent --accent-text
         --accent-soft --ok --ok-soft --warn --warn-soft --danger --danger-soft --info --info-soft --soir
         --soir-soft --star --fs-xs --fs-sm --fs-md --fs-lg --fs-xl --sp-1 --sp-2 --sp-3 --sp-4 --sp-5

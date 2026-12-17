@@ -25,6 +25,38 @@ ERREUR_NOTION = "Notion est injoignable, réessaie plus tard."
 ERREUR_LLM = "L'analyse automatique a échoué, réessaie plus tard."
 
 
+def veut_html(request: Request) -> bool:
+    """Navigation dans le navigateur (GET d'une page qui accepte du HTML) :
+    les erreurs y sont rendues en page. Les routes `/api/...`, `/static/...`
+    et les appels JS gardent le JSON."""
+    chemin = request.url.path
+    if request.method not in ("GET", "HEAD") or chemin.startswith(("/api/", "/static/")):
+        return False
+    return "text/html" in (request.headers.get("accept") or "")
+
+
+PAGES_ERREUR = {
+    404: ("Page introuvable", "Cette page n'existe pas ou plus. Le lien est peut-être ancien."),
+    500: ("Oups, une erreur", "Quelque chose s'est mal passé de notre côté. Réessaie dans un instant."),
+}
+
+
+def erreur_html(request: Request, statut: int = 404, titre: str = "", message: str = "") -> HTMLResponse:
+    """Page d'erreur HTML (gabarit `erreur.html`, dans la mise en page de
+    l'application) : 404 « Page introuvable », 500 sinon."""
+    from app.deps import templates
+    defaut = PAGES_ERREUR.get(statut, PAGES_ERREUR[500])
+    return templates.TemplateResponse(
+        request, "erreur.html",
+        {"statut": statut, "titre": titre or defaut[0], "message": message or defaut[1]},
+        status_code=statut,
+    )
+
+
+def recette_introuvable(request: Request) -> HTMLResponse:
+    return erreur_html(request, 404, "Recette introuvable", "Cette recette n'existe pas ou a été supprimée.")
+
+
 def erreur(message: str, status: int = 400, code: str | None = None) -> JSONResponse:
     """Réponse d'erreur JSON : `{"error": message, "code"?: code}`."""
     body: dict[str, Any] = {"error": message}

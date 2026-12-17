@@ -92,10 +92,10 @@
 .pub-copy { margin-left:auto; cursor:pointer; border:1px solid var(--bo); border-radius:8px;
     background:var(--surface); color:var(--text); font-size:0.9rem; padding:8px 14px; min-height:44px; }
 .pub-copy:active { transform:scale(.97); }
-.pub-status { background:#fdecea; color:#a93226; border-radius:8px; padding:8px 12px; margin-bottom:12px;
+.pub-status { background:var(--danger-soft); color:var(--danger); border-radius:8px; padding:8px 12px; margin-bottom:12px;
     font-size:0.9rem; }
 /* Bandeau hors-ligne : informatif (orange), pas une erreur. */
-.pub-offline { background:#fff3e0; color:#8a4b08; }
+.pub-offline { background:var(--warn-soft); color:var(--warn); }
 .pub-revoque p:nth-child(2) { font-size:1.1rem; font-weight:600; color:var(--text); }
 .pub-revoque-s { font-size:0.9rem; margin-top:6px; }
 /* Une colonne : liste lue en magasin, lignes sans retour à la ligne parasite. */
