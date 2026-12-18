@@ -116,6 +116,11 @@ def test_update_recipe_meta_vide_les_tags():
     assert _meta(tags=[]) == {"Tag": {"multi_select": []}}
 
 
+def test_update_recipe_meta_vide_le_type():
+    # Modifier sans aucun type coché : le type Notion est vidé (n'est plus ignoré).
+    assert _meta(repas=[]) == {"Repas": {"multi_select": []}}
+
+
 def test_update_recipe_meta_moment_et_etat():
     props = _meta(repas=["Plat"], moment="Soir", etat="Testée", nature="Recette", base=["Viande"])
     assert props["Moment"] == {"select": {"name": "Soir"}}

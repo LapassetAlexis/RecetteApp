@@ -276,9 +276,9 @@ class NotionClient:
         if base_servings is not None:
             properties["Portions"] = {"number": base_servings}
 
-        repas_names = [repas] if isinstance(repas, str) else list(repas)
-        repas_names = [n for n in repas_names if n]
-        if repas_names:
+        if repas is not None:
+            repas_names = [repas] if isinstance(repas, str) else list(repas)
+            repas_names = [n for n in repas_names if n]
             properties["Repas"] = {"multi_select": [{"name": n} for n in repas_names]}
         base_names = [base] if isinstance(base, str) else list(base)
         base_names = [n for n in base_names if n]
@@ -557,18 +557,19 @@ class NotionClient:
         return resp.json()
 
     async def update_recipe_meta(
-        self, page_id: str, repas: list[str] | str = "", tags: list[str] | None = None,
+        self, page_id: str, repas: list[str] | str | None = None, tags: list[str] | None = None,
         nature: str = "", base: list[str] | str | None = None,
         moment: str | None = None, etat: str | None = None,
     ) -> dict[str, Any]:
         """Met à jour le type (Repas), les tags, la Nature, la Base, le Moment et
         l'État d'une recette existante. Seuls les champs fournis sont écrits :
-        `tags=[]` vide les tags, `moment=""` efface le Moment ; un État vide est
-        ignoré (une propriété status ne peut pas être vidée)."""
+        `repas=[]` vide le type, `tags=[]` vide les tags, `moment=""` efface
+        le Moment ; un État vide est ignoré (une propriété status ne peut pas
+        être vidée)."""
         properties: dict[str, Any] = {}
-        repas_names = [repas] if isinstance(repas, str) else list(repas)
-        repas_names = [n for n in repas_names if n]
-        if repas_names:
+        if repas is not None:
+            repas_names = [repas] if isinstance(repas, str) else list(repas)
+            repas_names = [n for n in repas_names if n]
             properties["Repas"] = {"multi_select": [{"name": n} for n in repas_names]}
         if tags is not None:
             properties["Tag"] = {"multi_select": [{"name": t} for t in tags if t]}
