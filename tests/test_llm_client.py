@@ -1,4 +1,4 @@
-"""Tests de robustesse du client LLM : retry/backoff, fallback, validation.
+"""Tests de robustesse du client LLM : retry/backoff, validation (DeepSeek seul).
 
 NB : on référence tout via le module `app.llm_client` (et non des imports figés)
 car d'autres tests (test_auth) rechargent le module ; sans ça l'identité de
@@ -26,21 +26,25 @@ def _no_sleep(monkeypatch):
     monkeypatch.setattr(L.asyncio, "sleep", _fast)
 
 
-def _client(provider="ollama"):
-    c = L.LLMClient()
-    c.provider = provider
-    return c
+@pytest.fixture(autouse=True)
+def _cle(monkeypatch):
+    """Clé factice : `_chat` refuse de partir sans clé DeepSeek."""
+    monkeypatch.setattr(L.settings, "deepseek_api_key", "sk-test")
+
+
+def _client():
+    return L.LLMClient()
 
 
 def test_chat_retries_then_succeeds(monkeypatch):
     c = _client()
     calls = {"n": 0}
-    async def fake(provider, *a, **k):
+    async def fake(*a, **k):
         calls["n"] += 1
         if calls["n"] < 3:
             raise httpx.TimeoutException("timeout")
         return "ok"
-    monkeypatch.setattr(c, "_chat_call", fake)
+    monkeypatch.setattr(c, "_chat_deepseek", fake)
     assert asyncio.run(c._chat("s", "u")) == "ok"
     assert calls["n"] == 3  # 2 échecs transitoires + 1 succès
 
@@ -48,10 +52,10 @@ def test_chat_retries_then_succeeds(monkeypatch):
 def test_chat_fatal_no_retry(monkeypatch):
     c = _client()
     calls = {"n": 0}
-    async def fake(provider, *a, **k):
+    async def fake(*a, **k):
         calls["n"] += 1
         raise _http_error(400)
-    monkeypatch.setattr(c, "_chat_call", fake)
+    monkeypatch.setattr(c, "_chat_deepseek", fake)
     with pytest.raises(L.LLMError):
         asyncio.run(c._chat("s", "u"))
     assert calls["n"] == 1  # fail-fast : aucune nouvelle tentative
@@ -60,23 +64,38 @@ def test_chat_fatal_no_retry(monkeypatch):
 def test_chat_exhausts_then_llmerror(monkeypatch):
     c = _client()
     calls = {"n": 0}
-    async def fake(provider, *a, **k):
+    async def fake(*a, **k):
         calls["n"] += 1
         raise _http_error(503)
-    monkeypatch.setattr(c, "_chat_call", fake)
+    monkeypatch.setattr(c, "_chat_deepseek", fake)
     with pytest.raises(L.LLMError):
         asyncio.run(c._chat("s", "u"))
     assert calls["n"] == 3  # _MAX_RETRIES
 
 
-def test_chat_fallback_ollama(monkeypatch):
-    c = _client("gemini")
-    async def fake(provider, *a, **k):
-        if provider == "gemini":
-            raise _http_error(503)
-        return "depuis-ollama"
-    monkeypatch.setattr(c, "_chat_call", fake)
-    assert asyncio.run(c._chat("s", "u")) == "depuis-ollama"
+def test_chat_sans_cle_echoue_sans_appel(monkeypatch):
+    monkeypatch.setattr(L.settings, "deepseek_api_key", "")
+    c = _client()
+    calls = {"n": 0}
+    async def fake(*a, **k):
+        calls["n"] += 1
+        return "jamais"
+    monkeypatch.setattr(c, "_chat_deepseek", fake)
+    with pytest.raises(L.LLMError, match="DEEPSEEK_API_KEY"):
+        asyncio.run(c._chat("s", "u"))
+    assert calls["n"] == 0
+
+
+def test_chat_pas_de_repli_sur_un_autre_fournisseur(monkeypatch):
+    c = _client()
+    vus = []
+    async def fake(*a, **k):
+        vus.append("deepseek")
+        raise _http_error(503)
+    monkeypatch.setattr(c, "_chat_deepseek", fake)
+    with pytest.raises(L.LLMError):
+        asyncio.run(c._chat("s", "u"))
+    assert vus == ["deepseek"] * L._MAX_RETRIES
 
 
 def test_complete_repairs_invalid_json(monkeypatch):

@@ -238,15 +238,27 @@ async def ajouter(f: dict) -> dict:
     bs = positive(f.get("base_servings"), BASE_SERVINGS)
     nature = f.get("nature") or "Recette"
     moment = f.get("moment") or ""
+    # État, durée et nutrition : envoyés par une copie (« Dupliquer ») ; vides
+    # pour un ajout classique (État = « À essayer » par défaut dans Notion).
+    etat = (f.get("etat") or "").strip()
+    duree_minutes = positive(f.get("duree_minutes"), 0)
+    nutrition_json = f.get("nutrition_json") or ""
+    try:
+        nutrition = nutrition_json if json.loads(nutrition_json) else ""
+    except (json.JSONDecodeError, TypeError):
+        nutrition = ""
     form = {
         "url": url, "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
-        "moment": moment or "Les deux", "base_servings": bs, "ingredients_manual": ingredients,
-        "steps": steps, "image_url": image_url,
+        "moment": moment if f.get("copie_de") else (moment or "Les deux"), "etat": etat,
+        "base_servings": bs, "ingredients_manual": ingredients,
+        "steps": steps, "image_url": image_url, "duree_minutes": duree_minutes, "nutrition_json": nutrition,
     }
     cache = await lire_cache()
     liees, _ = sous_recettes.lire_formulaire(f.get("sous_recettes"), "", nom, cache)
     ctx: dict = {**form_options(), **sous_recettes.formulaire_ctx("", liees, cache),
-                 "success": None, "error": None, "form": None, "page_id": ""}
+                 "success": None, "error": None, "form": None, "page_id": "",
+                 "copie_de": ({"id": f["copie_de"], "nom": f.get("copie_nom") or ""}
+                              if f.get("copie_de") else None)}
     try:
         if url and not nom:
             extracted = await llm.extract_recipe_from_url(url)
@@ -258,7 +270,7 @@ async def ajouter(f: dict) -> dict:
             return {**ctx, "error": "Il faut au moins un nom ou une URL.", "form": form}
         result = await notion.create_recipe(
             nom=nom, url=url, repas=repas, tags=tags, moment=moment,
-            nature=nature, base=base, base_servings=bs,
+            nature=nature, base=base, base_servings=bs, **({"etat": etat} if etat else {}),
         )
     except Exception:
         # Détail (exception Notion ou LLM) dans les logs, pas dans la page.
@@ -285,10 +297,11 @@ async def ajouter(f: dict) -> dict:
         await _etape("les instructions", notion.append_instructions(page_id, "\n".join(steps)))
     if page_id and image_url:
         await _etape("l'image", notion.update_image(page_id, image_url))
-    if page_id and ingredients:
+    if page_id and (ingredients or duree_minutes or nutrition):
         ings_list = liees + parse_lines((f.get("ingredients_manual") or "").split("\n"))
         await _etape("le cache local des ingrédients", db.save_enriched(
-            notion_id=page_id, recipe_name=nom, ingredients=json.dumps(ings_list), base_servings=bs,
+            notion_id=page_id, recipe_name=nom, ingredients=json.dumps(ings_list) if ings_list else None,
+            cuisson_minutes=duree_minutes or None, nutrition=nutrition or None, base_servings=bs,
         ))
     if echecs:
         return {**ctx, "page_id": page_id,

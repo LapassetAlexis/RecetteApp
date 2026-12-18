@@ -168,8 +168,8 @@ def _figer_aujourdhui() -> None:
 
 def serve(db_path: str, port: int) -> None:
     os.environ["DATABASE_PATH"] = db_path
-    for var in ("AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN", "GEMINI_API_KEY", "GROQ_API_KEY",
-                "DEEPSEEK_API_KEY", "COURSESU_MCP_URL", "COURSESU_MCP_TOKEN"):
+    for var in ("AUTH_USER", "AUTH_PASSWORD", "NOTION_TOKEN", "DEEPSEEK_API_KEY",
+                "COURSESU_MCP_URL", "COURSESU_MCP_TOKEN"):
         os.environ.pop(var, None)
 
     import uvicorn

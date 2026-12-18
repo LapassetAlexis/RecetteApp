@@ -38,6 +38,7 @@
         <button type="button" class="btn btn-icon btn-secondary" id="fiche-more" aria-haspopup="menu" aria-expanded="false" aria-controls="fiche-menu" aria-label="Autres actions sur la recette">⋯</button>
         <div class="menu" id="fiche-menu" role="menu" hidden>
             <a href="/recette/{{ recette.id }}/enrichir" class="menu-item" role="menuitem">✏️ Modifier</a>
+            <a href="/ajouter?dupliquer={{ recette.id }}" class="menu-item" role="menuitem" id="btn-dupliquer">📑 Dupliquer</a>
             {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">🔗 Source</a>{% endif %}
             {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">📄 Notion</a>{% endif %}
             {% if ingredients %}<button type="button" class="menu-item" role="menuitem" id="btn-cooklang">📝 Format Cooklang</button>{% endif %}

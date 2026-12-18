@@ -15,25 +15,6 @@ class Settings:
         )
     )
 
-    # Provider LLM (ollama, gemini ou groq)
-    llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "ollama"))
-
-    # Ollama
-    ollama_url: str = field(
-        default_factory=lambda: os.getenv("OLLAMA_URL", "http://ollama:11434")
-    )
-    ollama_model: str = field(
-        default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-    )
-
-    # Gemini
-    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
-    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.0-flash-001"))
-
-    # Groq
-    groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
-    groq_model: str = field(default_factory=lambda: os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"))
-
     # Auth par session optionnelle (formulaire /login, cookie signé 30 jours).
     # Si AUTH_USER et AUTH_PASSWORD sont tous deux renseignés, toutes les routes
     # exigent une session, sauf les chemins publics (/health, /static, /sw.js,
@@ -60,8 +41,9 @@ class Settings:
     coursesu_mcp_url: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_URL", "").strip())
     coursesu_mcp_token: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_TOKEN", "").strip())
 
-    # DeepSeek : choix du produit quand un article n'est pas encore connu.
-    # Vide = pas d'IA, l'article reste « À choisir ».
+    # DeepSeek : seule IA de l'app (import/enrichissement des recettes, choix
+    # du produit Courses U). Vide = pas d'IA : import par JSON-LD seulement,
+    # l'article Courses U reste « À choisir ».
     deepseek_api_key: str = field(default_factory=lambda: os.getenv("DEEPSEEK_API_KEY", "").strip())
     deepseek_base_url: str = field(
         default_factory=lambda: os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")

@@ -22,6 +22,7 @@ from app.http import (
 )
 from app.services import sous_recettes
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
+from app.services.recette_copie import dupliquer_form
 from app.services.recette_edition import (
     ajouter,
     analysis_response,
@@ -218,8 +219,15 @@ async def supprimer_recette(page_id: str):
 
 
 @router.get("/ajouter", response_class=HTMLResponse)
-async def ajouter_page(request: Request):
-    """Page pour ajouter une recette depuis une URL."""
+async def ajouter_page(request: Request, dupliquer: str = ""):
+    """Page pour ajouter une recette (lien, texte ou à la main).
+    `?dupliquer=<id>` (« Dupliquer » de la fiche) ouvre « À la main » avec
+    tous les champs de cette recette ; rien n'est créé avant « Enregistrer »."""
+    if dupliquer:
+        recette = await notion.get_recipe(dupliquer)
+        if not recette:
+            return recette_introuvable(request)
+        return templates.TemplateResponse(request, "ajouter.html", await dupliquer_form(recette, dupliquer))
     return templates.TemplateResponse(
         request,
         "ajouter.html",
@@ -243,14 +251,20 @@ async def ajouter_recette(
     sous_recettes: str = Form(""),
     steps: list[str] = Form([]),
     image_url: str = Form(""),
+    etat: str = Form(""),
+    duree_minutes: int = Form(0),
+    nutrition_json: str = Form(""),
+    copie_de: str = Form(""),
+    copie_nom: str = Form(""),
 ):
-    """Ajoute une recette depuis une URL ou manuellement. En cas d'erreur, le
+    """Ajoute une recette depuis une URL ou manuellement (ou une copie). En cas d'erreur, le
     formulaire est ré-affiché à l'étape 2 avec toutes les valeurs saisies."""
     ctx = await ajouter({
         "url": url, "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "base_servings": base_servings, "ingredients_manual": ingredients_manual,
         "sous_recettes": sous_recettes,
-        "steps": steps, "image_url": image_url,
+        "steps": steps, "image_url": image_url, "etat": etat, "duree_minutes": duree_minutes,
+        "nutrition_json": nutrition_json, "copie_de": copie_de, "copie_nom": copie_nom,
     })
     return templates.TemplateResponse(request, "ajouter.html", ctx)
 
@@ -301,7 +315,7 @@ async def api_analyze_url(request: Request):
 
 @router.post("/api/analyze-text")
 async def api_analyze_text(request: Request):
-    """Structure une recette collée en texte libre (Gemini, note perso...)."""
+    """Structure une recette collée en texte libre (note perso, réponse d'un assistant...)."""
     data = await lire_json(request)
     text = data.get("text", "")
     if not isinstance(text, str) or not text.strip():

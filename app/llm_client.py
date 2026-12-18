@@ -1,4 +1,4 @@
-"""Client LLM — supporte Ollama (local) et Gemini (cloud)."""
+"""Client LLM (DeepSeek) : import et enrichissement des recettes."""
 
 import asyncio
 import html
@@ -29,8 +29,7 @@ logger = logging.getLogger(__name__)
 
 # ── Robustesse des appels LLM ────────────────────────────────────────
 # Un seul point d'étranglement (`_chat` + `_complete`) : retry/backoff sur
-# erreurs transitoires, fallback ollama seulement si pertinent, validation
-# pydantic de la sortie, sinon `LLMError`. Constantes en dur (app perso).
+# erreurs transitoires, validation pydantic de la sortie, sinon `LLMError`. Constantes en dur (app perso).
 _MAX_RETRIES = 3
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 _FATAL_STATUS = {400, 401, 403, 404}   # erreurs client : inutile de réessayer
@@ -649,28 +648,9 @@ def _site_handler(url: str) -> Callable[[str], dict[str, Any] | None] | None:
 
 
 class LLMClient:
-    """Client LLM multi-provider (Ollama ou Gemini)."""
+    """Client LLM : DeepSeek (API compatible OpenAI), comme le reste de l'app."""
 
-    def __init__(self) -> None:
-        self.provider = settings.llm_provider
-        self._setup_provider()
-
-    def _setup_provider(self) -> None:
-        if self.provider == "gemini":
-            self._api_key = settings.gemini_api_key
-            self._model = settings.gemini_model
-            self._url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{self._model}:generateContent"
-            )
-        elif self.provider == "groq":
-            self._api_key = settings.groq_api_key
-            self._model = settings.groq_model
-            self._url = "https://api.groq.com/openai/v1/chat/completions"
-        else:
-            # Ollama (default)
-            self._url = f"{settings.ollama_url}/api/chat"
-            self._model = settings.ollama_model
+    provider = "deepseek"
 
     @staticmethod
     def _log_usage(provider: str, label: str, in_tok: int, out_tok: int) -> None:
@@ -679,17 +659,6 @@ class LLMClient:
             logger.info(
                 f"🔢 {provider}/{label}: {in_tok} in + {out_tok} out = {in_tok + out_tok} tokens"
             )
-
-    async def _chat_call(
-        self, provider: str, system: str, user: str, temperature: float,
-        max_tokens: int, label: str, json_mode: bool,
-    ) -> str:
-        """Dispatch bas niveau vers un provider donné (sans retry ni fallback)."""
-        if provider == "gemini":
-            return await self._chat_gemini(system, user, temperature, max_tokens, label, json_mode)
-        if provider == "groq":
-            return await self._chat_groq(system, user, temperature, max_tokens, label, json_mode)
-        return await self._chat_ollama(system, user, temperature, max_tokens, json_mode)
 
     @staticmethod
     def _is_fatal(exc: Exception) -> bool:
@@ -704,7 +673,7 @@ class LLMClient:
             return True
         if isinstance(exc, httpx.HTTPStatusError):
             return exc.response.status_code in _RETRYABLE_STATUS
-        return isinstance(exc, ValueError)  # ex. Gemini « aucune réponse »
+        return isinstance(exc, ValueError)  # ex. « réponse vide »
 
     @staticmethod
     def _retry_after(exc: Exception) -> float | None:
@@ -722,14 +691,15 @@ class LLMClient:
         self, system: str, user: str, temperature: float = 0.3,
         max_tokens: int = 2048, label: str = "chat", json_mode: bool = False,
     ) -> str:
-        """Appel LLM durci : retry/backoff sur transitoire, fallback ollama si
-        pertinent, sinon `LLMError`. Point d'étranglement unique de tous les appels."""
+        """Appel LLM durci : retry/backoff sur transitoire, sinon `LLMError`.
+        Point d'étranglement unique de tous les appels."""
+        if not settings.deepseek_api_key:
+            raise LLMError(f"{self.provider}/{label}: DEEPSEEK_API_KEY non configurée")
         last: Exception | None = None
         for attempt in range(1, _MAX_RETRIES + 1):
             t0 = time.monotonic()
             try:
-                raw = await self._chat_call(
-                    self.provider, system, user, temperature, max_tokens, label, json_mode)
+                raw = await self._chat_deepseek(system, user, temperature, max_tokens, label, json_mode)
                 self._log_call(self.provider, label, attempt, t0, "ok")
                 return raw
             except Exception as e:
@@ -746,17 +716,6 @@ class LLMClient:
                 logger.warning(f"⚠️ {self.provider}/{label} tentative {attempt} KO ({e}); "
                                f"retry dans {delay:.1f}s")
                 await asyncio.sleep(delay)
-
-        # Provider principal épuisé → fallback ollama seulement si pertinent.
-        if self.provider in ("gemini", "groq") and settings.ollama_url:
-            logger.warning(f"⚠️ {self.provider}/{label} indisponible, fallback ollama…")
-            t0 = time.monotonic()
-            try:
-                raw = await self._chat_call("ollama", system, user, temperature, max_tokens, label, json_mode)
-                self._log_call("ollama", label, 1, t0, "fallback")
-                return raw
-            except Exception as e:
-                raise LLMError(f"{self.provider}/{label}: fallback ollama échoué ({e})") from e
         raise LLMError(f"{self.provider}/{label} indisponible après {_MAX_RETRIES} tentatives ({last})") from last
 
     @staticmethod
@@ -797,81 +756,38 @@ class LLMClient:
             return model
         raise LLMError(f"{label}: sortie LLM invalide après réparation ({last_err})") from last_err
 
-    async def _chat_ollama(
-        self, system: str, user: str, temperature: float = 0.3,
-        max_tokens: int = 2048, json_mode: bool = False,
-    ) -> str:
-        url = f"{settings.ollama_url}/api/chat"
-        payload = {
-            "model": settings.ollama_model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "stream": False,
-            "options": {"temperature": temperature, "num_predict": max_tokens},
-        }
-        if json_mode:
-            payload["format"] = "json"
-        async with httpx.AsyncClient(timeout=600) as client:
-            resp = await client.post(url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            self._log_usage("ollama", "chat", data.get("prompt_eval_count", 0), data.get("eval_count", 0))
-            return data["message"]["content"]
-
-    async def _chat_groq(
+    async def _chat_deepseek(
         self, system: str, user: str, temperature: float = 0.3,
         max_tokens: int = 2048, label: str = "chat", json_mode: bool = False,
     ) -> str:
-        """Groq (API compatible OpenAI). Avec gestion rate limit."""
-        payload = {
-            "model": self._model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+        """Un appel DeepSeek /chat/completions (sans retry : géré par `_chat`).
+        Le mode JSON exige le mot « json » dans le prompt : tous nos prompts l'ont."""
+        messages = [{"role": "user", "content": user}]
+        if system:
+            messages.insert(0, {"role": "system", "content": system})
+        payload: dict[str, Any] = {
+            "model": settings.deepseek_model,
+            "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
+            "stream": False,
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type": "application/json",
-        }
-        # Le retry/backoff (dont 429) est géré centralement par `_chat`.
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(self._url, json=payload, headers=headers)
+        # Clé en en-tête : elle ne doit jamais apparaître dans une URL (logs, traces d'erreur).
+        headers = {"Authorization": f"Bearer {settings.deepseek_api_key}"}
+        async with httpx.AsyncClient(timeout=90) as client:
+            resp = await client.post(f"{settings.deepseek_base_url}/chat/completions",
+                                     json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
-            usage = data.get("usage", {})
-            self._log_usage("groq", label, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
-            return data["choices"][0]["message"]["content"]
-
-    async def _chat_gemini(
-        self, system: str, user: str, temperature: float = 0.3,
-        max_tokens: int = 2048, label: str = "chat", json_mode: bool = False,
-    ) -> str:
-        gen_config = {"temperature": temperature, "maxOutputTokens": max_tokens}
-        if json_mode:
-            gen_config["responseMimeType"] = "application/json"
-        payload = {
-            "contents": [{"parts": [{"text": f"{system}\n\n{user}"}]}],
-            "generationConfig": gen_config,
-        }
-        async with httpx.AsyncClient(timeout=60) as client:
-            # Clé en en-tête : elle ne doit jamais apparaître dans une URL (logs, traces d'erreur).
-            resp = await client.post(self._url, json=payload, headers={"x-goog-api-key": self._api_key})
-            resp.raise_for_status()
-            data = resp.json()
-            usage = data.get("usageMetadata", {})
-            self._log_usage("gemini", label, usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0))
-            candidates = data.get("candidates", [])
-            if not candidates:
-                raise ValueError("Gemini: aucune réponse")
-            parts = candidates[0].get("content", {}).get("parts", [])
-            return "".join(p.get("text", "") for p in parts)
+        usage = data.get("usage") or {}
+        self._log_usage(self.provider, label, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        choices = data.get("choices") or []
+        content = (choices[0].get("message") or {}).get("content") if choices else None
+        if not content:
+            raise ValueError("DeepSeek : réponse vide")
+        return content
 
     # ── Extraction ingrédients ───────────────────────────────────
 
@@ -908,7 +824,7 @@ Nombre de personnes : {nb_personnes}
 
 Donne les ingrédients pour {nb_personnes} personnes, en quantités adaptées."""
 
-        # Appel durci + validation pydantic (transport/retry/fallback via _chat).
+        # Appel durci + validation pydantic (transport/retry via _chat).
         resp: IngredientsResponse = await self._complete(
             SYSTEM_PROMPT_INGREDIENTS, user_prompt, response_model=IngredientsResponse,
             label="ingredients", temperature=0.1, max_tokens=512, core_field="ingredients",

@@ -31,7 +31,7 @@ il ne choisit pas les repas.
 
 - Docker et Docker Compose
 - Une intégration Notion ayant accès à la base de recettes
-- Pour l'import de recettes : une clé Groq ou Gemini (gratuites), ou le conteneur Ollama fourni
+- Pour l'import de recettes (et Courses U) : une clé API DeepSeek
 
 ### Installation
 
@@ -186,6 +186,10 @@ efface un planning.
   avec la progression en direct.
 - Fiche détail : ingrédients avec portions ajustables, instructions,
   nutrition, bloc d'export au format Cooklang, suppression (archive la page Notion).
+- **📑 Dupliquer** (menu ⋯ de la fiche) : ouvre « Ajouter » sur « À la main »
+  avec tous les champs de la recette (nom suffixé « (copie) », portions,
+  ingrédients et sous-recettes, étapes, durée, classement, état, source, image,
+  nutrition). Rien n'est créé avant **💾 Enregistrer** ; l'originale ne change pas.
 - **Enrichir** une recette (`/recette/{id}/enrichir`) : relit la source,
   pré-remplit un formulaire éditable, puis enregistre dans Notion après validation.
 
@@ -301,18 +305,14 @@ normalement mais sans mode hors ligne.
 
 ## ⚙️ Configuration
 
-### Providers LLM
+### IA (DeepSeek)
 
-Utilisés pour l'import et l'enrichissement des recettes uniquement.
-
-| Provider | Clé | Gratuit ? | Configuration |
-|---|---|---|---|
-| **Groq** | `gsk_...` | ✅ avec quota | `LLM_PROVIDER=groq` + `GROQ_API_KEY` |
-| **Gemini** | `AIza...` | ✅ avec quota | `LLM_PROVIDER=gemini` + `GEMINI_API_KEY` |
-| **Ollama** (local) | aucune | ✅ | `LLM_PROVIDER=ollama` (défaut) |
-
-Chaque appel est retenté sur les erreurs transitoires. Si le provider cloud
-reste indisponible, l'app se rabat sur Ollama.
+Utilisée pour l'import et l'enrichissement des recettes (repli quand la page
+n'a pas de données structurées, texte collé, classement) et pour choisir un
+produit Courses U. Un seul fournisseur : DeepSeek (API compatible OpenAI),
+`DEEPSEEK_API_KEY` + `DEEPSEEK_MODEL`. Chaque appel est retenté sur les
+erreurs transitoires (timeout, 429, 5xx). Sans clé, l'import marche encore
+pour les sites à données structurées (JSON-LD) ; le reste se saisit à la main.
 
 ### Variables d'environnement
 
@@ -320,13 +320,6 @@ reste indisponible, l'app se rabat sur Ollama.
 |---|---|---|
 | `NOTION_TOKEN` | — | Token d'intégration Notion |
 | `NOTION_DATABASE_ID` | _base du projet_ | ID de la base de recettes Notion |
-| `LLM_PROVIDER` | `ollama` | `ollama`, `gemini` ou `groq` |
-| `OLLAMA_URL` | `http://ollama:11434` | URL du serveur Ollama |
-| `OLLAMA_MODEL` | `qwen2.5:3b` | Modèle Ollama |
-| `GEMINI_API_KEY` | — | Clé API Gemini |
-| `GEMINI_MODEL` | `gemini-2.0-flash-001` | Modèle Gemini |
-| `GROQ_API_KEY` | — | Clé API Groq |
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | Modèle Groq |
 | `APP_TITLE` | `Menu Planner` | Titre affiché |
 | `SECRET_KEY` | _aléatoire_ | Clé de signature des sessions. Si vide, une clé est générée à chaque démarrage et les sessions sont perdues au redémarrage |
 | `AUTH_USER` | — | Identifiant de connexion (optionnel) |
@@ -336,7 +329,7 @@ reste indisponible, l'app se rabat sur Ollama.
 | `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens renvoyés par l'API pont |
 | `COURSESU_MCP_URL` | — | Adresse locale du serveur MCP Courses U (`http://<ip>:<port>/mcp`). Vide = page `/coursesu` inactive |
 | `COURSESU_MCP_TOKEN` | — | Jeton du serveur MCP Courses U (son `MCP_TOKEN`) |
-| `DEEPSEEK_API_KEY` | — | Clé DeepSeek pour choisir un produit quand l'article est nouveau. Vide = pas d'IA |
+| `DEEPSEEK_API_KEY` | — | Clé DeepSeek : import/enrichissement des recettes et choix d'un produit Courses U. Vide = pas d'IA |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | Modèle DeepSeek |
 
 > 🔒 **Connexion optionnelle** : renseigner `AUTH_USER` **et** `AUTH_PASSWORD`
@@ -347,7 +340,7 @@ reste indisponible, l'app se rabat sur Ollama.
 
 ### Sécurité des appels sortants
 
-- La clé Gemini passe dans l'en-tête `x-goog-api-key`, jamais dans l'URL.
+- La clé DeepSeek passe dans l'en-tête `Authorization`, jamais dans l'URL.
 - Les pages de recettes ne sont téléchargées que depuis des adresses publiques
   (http/https, IP non privées), avec une taille et une durée limitées. Les
   redirections (3 au plus) sont revalidées à chaque saut.
@@ -471,7 +464,7 @@ RecetteApp/
 │   │   └── backup.py            # Export, import, réhydratation
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)
-│   ├── llm_client.py        # Client LLM (Groq/Gemini/Ollama) + extraction de pages
+│   ├── llm_client.py        # Client LLM (DeepSeek) + extraction de pages
 │   ├── database.py          # SQLite : plannings, cache des recettes, préférences
 │   ├── categories.py        # Rayon de magasin d'un ingrédient
 │   ├── text_utils.py        # Parsing et fusion des ingrédients, nettoyage des titres
@@ -500,7 +493,7 @@ RecetteApp/
 ├── scripts/                 # Sauvegarde (backup.py) et scripts ponctuels (migration Notion, briques, portions)
 ├── tests/                   # pytest (Notion et LLM simulés)
 │   └── e2e/                 # Parcours Playwright (faux Notion, pytest -m e2e)
-├── docker-compose.yml       # App + Ollama
+├── docker-compose.yml       # App
 ├── Dockerfile
 ├── pyproject.toml           # Config pytest et ruff
 ├── requirements.txt

@@ -1,4 +1,4 @@
-"""Durcissement du client LLM (L04) : clé Gemini hors des URL, fetch de pages
+"""Durcissement du client LLM (L04) : clé DeepSeek hors des URL, fetch de pages
 protégé contre le SSRF par redirection. Réseau simulé par `httpx.MockTransport`,
 DNS simulé ; pas de pytest-asyncio, on passe par asyncio.run().
 
@@ -55,32 +55,71 @@ def _redirect(location: str, status: int = 302) -> httpx.Response:
     return httpx.Response(status, headers={"location": location})
 
 
-# ── Clé Gemini ───────────────────────────────────────────────
+# ── DeepSeek (faux client HTTP) ─────────────────────────────
 
-def test_gemini_key_in_header_not_url(monkeypatch, transport):
-    monkeypatch.setattr(L.settings, "llm_provider", "gemini")
-    monkeypatch.setattr(L.settings, "gemini_api_key", "AIza-SECRET")
-    client = L.LLMClient()
-    assert "AIza-SECRET" not in client._url
-    assert "key=" not in client._url
+DEEPSEEK_URL = "https://api.deepseek.test/chat/completions"
 
-    transport["routes"][client._url] = httpx.Response(200, json={
-        "candidates": [{"content": {"parts": [{"text": "bonjour"}]}}],
+
+@pytest.fixture
+def deepseek(monkeypatch, transport):
+    monkeypatch.setattr(L.settings, "deepseek_api_key", "sk-SECRET")
+    monkeypatch.setattr(L.settings, "deepseek_base_url", "https://api.deepseek.test")
+    monkeypatch.setattr(L.settings, "deepseek_model", "deepseek-test")
+    return transport
+
+
+def _reponse_deepseek(contenu: str) -> httpx.Response:
+    return httpx.Response(200, json={
+        "choices": [{"message": {"role": "assistant", "content": contenu}}],
+        "usage": {"prompt_tokens": 12, "completion_tokens": 3},
     })
-    assert asyncio.run(client._chat_gemini("sys", "user")) == "bonjour"
-
-    req = transport["seen"][-1]
-    assert "AIza-SECRET" not in str(req.url)
-    assert req.headers["x-goog-api-key"] == "AIza-SECRET"
 
 
-@pytest.mark.parametrize("provider", ["gemini", "groq", "ollama"])
-def test_no_provider_url_contains_key(monkeypatch, provider):
-    monkeypatch.setattr(L.settings, "llm_provider", provider)
-    monkeypatch.setattr(L.settings, "gemini_api_key", "AIza-SECRET")
-    monkeypatch.setattr(L.settings, "groq_api_key", "gsk-SECRET")
-    url = L.LLMClient()._url
-    assert "SECRET" not in url
+def test_deepseek_cle_en_entete_pas_dans_url(deepseek):
+    deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek("bonjour")
+    assert asyncio.run(L.LLMClient()._chat("sys", "user")) == "bonjour"
+    req = deepseek["seen"][-1]
+    assert "SECRET" not in str(req.url)
+    assert req.headers["authorization"] == "Bearer sk-SECRET"
+
+
+def test_deepseek_format_requete(deepseek):
+    import json
+    deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek('{"ok": 1}')
+    asyncio.run(L.LLMClient()._chat("système", "question json", temperature=0.0,
+                                    max_tokens=99, json_mode=True))
+    corps = json.loads(deepseek["seen"][-1].content)
+    assert corps["model"] == "deepseek-test"
+    assert corps["messages"] == [{"role": "system", "content": "système"},
+                                 {"role": "user", "content": "question json"}]
+    assert corps["response_format"] == {"type": "json_object"}
+    assert corps["max_tokens"] == 99 and corps["temperature"] == 0.0
+
+
+def test_deepseek_sans_systeme_un_seul_message(deepseek):
+    import json
+    deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek("x")
+    asyncio.run(L.LLMClient()._chat("", "u"))
+    assert json.loads(deepseek["seen"][-1].content)["messages"] == [{"role": "user", "content": "u"}]
+
+
+def test_deepseek_cle_refusee_sans_retry(deepseek):
+    deepseek["routes"][DEEPSEEK_URL] = httpx.Response(401, json={"error": "bad key"})
+    with pytest.raises(L.LLMError):
+        asyncio.run(L.LLMClient()._chat("s", "u"))
+    assert len(deepseek["seen"]) == 1
+
+
+def test_import_texte_via_deepseek_garde_le_format(deepseek):
+    """Import d'une recette collée : même sortie qu'avant, réponse DeepSeek simulée."""
+    import json
+    sortie = {"nom": "Tarte aux pommes", "type_repas": "Dessert", "base": [], "tags": [],
+              "ingredients": ["3 pommes", "1 pâte brisée"], "instructions": "Cuire 30 min."}
+    deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek(json.dumps(sortie))
+    info = asyncio.run(L.LLMClient().extract_recipe_from_text("Tarte aux pommes : 3 pommes, 1 pâte..."))
+    assert info["nom"] == "Tarte aux pommes"
+    assert info["ingredients"] == ["3 pommes", "1 pâte brisée"]
+    assert "Cuire" in info["instructions"]
 
 
 # ── _safe_fetch_html : redirections ─────────────────────────

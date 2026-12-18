@@ -3,8 +3,11 @@
 {% block content %}
 <div class="rf">
 <div class="rf-head">
-    <h1>Ajouter une recette</h1>
+    <h1>{% if copie_de %}Dupliquer une recette{% else %}Ajouter une recette{% endif %}</h1>
 </div>
+{% if copie_de and not success %}
+<div class="alert alert-warn" id="copie-info">📑 Copie{% if copie_de.nom %} de « {{ copie_de.nom | clean_title }} »{% endif %} : rien n'est enregistré avant « Enregistrer », la recette d'origine ne change pas.</div>
+{% endif %}
 
 {% if success %}
 <div class="alert alert-success">{{ success }}</div>
@@ -16,15 +19,16 @@
 <p><a href="/recette/{{ page_id }}" class="btn btn-secondary btn-sm">Voir la recette</a></p>
 {% endif %}
 {% set f = form or {} %}
+{% set ong = 'main' if copie_de else 'lien' %}
 
 <div class="card" id="step1"{% if form %} hidden{% endif %}>
     <div class="seg rf-seg" role="tablist" aria-label="Source de la recette">
-        <button type="button" role="tab" class="seg-item" id="tab-lien" aria-controls="pan-lien" aria-selected="true">Lien</button>
-        <button type="button" role="tab" class="seg-item" id="tab-texte" aria-controls="pan-texte" aria-selected="false" tabindex="-1">Texte</button>
-        <button type="button" role="tab" class="seg-item" id="tab-main" aria-controls="pan-main" aria-selected="false" tabindex="-1">À la main</button>
+        {% for key, label in [('lien', 'Lien'), ('texte', 'Texte'), ('main', 'À la main')] %}
+        <button type="button" role="tab" class="seg-item" id="tab-{{ key }}" aria-controls="pan-{{ key }}" aria-selected="{{ 'true' if key == ong else 'false' }}"{% if key != ong %} tabindex="-1"{% endif %}>{{ label }}</button>
+        {% endfor %}
     </div>
 
-    <div role="tabpanel" id="pan-lien" aria-labelledby="tab-lien" class="rf-pan">
+    <div role="tabpanel" id="pan-lien" aria-labelledby="tab-lien" class="rf-pan"{% if ong != 'lien' %} hidden{% endif %}>
         <label for="url-input">Lien d'une recette (site, vidéo)</label>
         <input type="url" id="url-input" placeholder="https://..." class="inp">
         <small class="muted-sm">Colle le lien → l'IA extrait les infos → tu vérifies.</small>
@@ -38,7 +42,7 @@
         <button type="button" id="btn-structure" class="btn btn-primary">✨ Structurer</button>
     </div>
 
-    <div role="tabpanel" id="pan-main" aria-labelledby="tab-main" class="rf-pan" hidden>
+    <div role="tabpanel" id="pan-main" aria-labelledby="tab-main" class="rf-pan"{% if ong != 'main' %} hidden{% endif %}>
         <p class="muted-sm">Un formulaire vide : nom, portions, ingrédients et étapes.</p>
         <button type="button" id="btn-manual" class="btn btn-primary">✍️ Saisir la recette</button>
     </div>
@@ -47,7 +51,12 @@
 </div>
 
 <form method="POST" action="/ajouter-recette" id="step2"{% if not form %} hidden{% endif %}>
-    <input type="hidden" name="url" id="url-hidden" value="{{ f.url or '' }}">
+    <input type="hidden" name="duree_minutes" value="{{ f.duree_minutes or 0 }}">
+    <input type="hidden" name="nutrition_json" value="{{ f.nutrition_json or '' }}">
+    {% if copie_de %}
+    <input type="hidden" name="copie_de" value="{{ copie_de.id }}">
+    <input type="hidden" name="copie_nom" value="{{ copie_de.nom }}">
+    {% endif %}
 
     <details class="card fsec" open>
         <summary class="fsec-h"><span class="fsec-t">Essentiel</span></summary>
@@ -79,12 +88,21 @@
         </div>
     </details>
 
+    {% if copie_de %}
+    {% set cl = {"nature": f.nature, "repas": f.repas, "moment": f.moment, "etat": f.etat, "base": f.base,
+                 "tags": f.tags, "avec_etat": true, "moment_vide": true} %}
+    {% else %}
     {% set cl = {"nature": f.nature, "repas": f.repas, "moment": f.moment or 'Les deux', "base": f.base,
                  "tags": f.tags, "avec_etat": false, "moment_vide": false} %}
+    {% endif %}
     {% include "partials/_form_classement.html" %}
 
     <details class="card fsec">
         <summary class="fsec-h"><span class="fsec-t">Source et image</span><span class="fsec-resume" data-resume="source"></span></summary>
+        <div class="form-g">
+            <label for="url-hidden">URL source <small class="muted-sm">(optionnel)</small></label>
+            <input type="url" name="url" id="url-hidden" class="inp" placeholder="https://..." value="{{ f.url or '' }}">
+        </div>
         <div class="form-g">
             <label for="image_url">Image <small class="muted-sm">(URL, optionnel)</small></label>
             <input type="url" id="image_url" name="image_url" class="inp" placeholder="https://... (lien vers une image)" value="{{ f.image_url or '' }}">
@@ -94,7 +112,7 @@
 
     <div class="rf-actions">
         <button type="button" class="btn btn-quiet" id="btn-back">Recommencer</button>
-        <button type="submit" class="btn btn-primary" id="btn-add">💾 Ajouter</button>
+        <button type="submit" class="btn btn-primary" id="btn-add">💾 {% if copie_de %}Enregistrer{% else %}Ajouter{% endif %}</button>
     </div>
 </form>
 </div>

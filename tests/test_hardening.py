@@ -9,7 +9,7 @@ import pytest
 from app import llm_client
 from app.llm_client import LLMClient, _is_public_http_url, _safe_fetch_html
 
-client = LLMClient()  # provider ollama par défaut : aucun appel réseau au init
+client = LLMClient()  # aucun appel réseau au init
 
 
 # ── Anti-SSRF ────────────────────────────────────────────────

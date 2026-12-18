@@ -7,17 +7,6 @@ services:
     environment:
       # Notion
       NOTION_TOKEN: "${NOTION_TOKEN}"
-      # Provider LLM : "ollama" (défaut), "gemini" ou "groq"
-      LLM_PROVIDER: "${LLM_PROVIDER:-ollama}"
-      # Ollama (utilisé si LLM_PROVIDER=ollama)
-      OLLAMA_URL: "http://ollama:11434"
-      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
-      # Gemini (utilisé si LLM_PROVIDER=gemini)
-      GEMINI_API_KEY: "${GEMINI_API_KEY}"
-      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.0-flash-001}"
-      # Groq (utilisé si LLM_PROVIDER=groq)
-      GROQ_API_KEY: "${GROQ_API_KEY}"
-      GROQ_MODEL: "${GROQ_MODEL:-llama-3.1-8b-instant}"
       # App
       APP_TITLE: "Menu Planner Tristabeau"
       SECRET_KEY: "${SECRET_KEY:-}"
@@ -30,32 +19,17 @@ services:
       # Courses U : serveur MCP du réseau local (vide = page /coursesu inactive)
       COURSESU_MCP_URL: "${COURSESU_MCP_URL:-}"
       COURSESU_MCP_TOKEN: "${COURSESU_MCP_TOKEN:-}"
-      # IA de rapprochement des articles (vide = pas d'IA)
+      # IA (import de recettes, choix des articles Courses U) : vide = pas d'IA
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       DEEPSEEK_MODEL: "${DEEPSEEK_MODEL:-deepseek-flash}"
     volumes:
       - menu-planner-data:/data
-    depends_on:
-      ollama:
-        condition: service_started
-    restart: unless-stopped
-    networks:
-      - menu-planner-net
-
-  ollama:
-    image: ollama/ollama:latest
-    container_name: menu-planner-ollama
-    ports:
-      - "${OLLAMA_PORT:-11434}:11434"
-    volumes:
-      - ollama-models:/root/.ollama
     restart: unless-stopped
     networks:
       - menu-planner-net
 
 volumes:
   menu-planner-data:
-  ollama-models:
 
 networks:
   menu-planner-net:
