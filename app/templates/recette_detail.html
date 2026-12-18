@@ -124,6 +124,12 @@
         <small class="muted-sm">Valeurs publiées par le site.</small>
         {% else %}
         <small class="muted-sm">Estimation ({{ nutrition.matched }}/{{ nutrition.total }} ingrédients reconnus) — indicative, pas une valeur diététique exacte.</small>
+        {% if nutrition.non_chiffres %}
+        <small class="muted-sm nutri-non-chiffres">Non comptés (à préciser dans la fiche) : {{ nutrition.non_chiffres|join(' · ') }}.</small>
+        {% endif %}
+        {% if nutrition.hypotheses %}
+        <small class="muted-sm nutri-hypotheses">Poids supposés : {{ nutrition.hypotheses|join(' · ') }}.</small>
+        {% endif %}
         {% endif %}
     </section>
     {% endif %}

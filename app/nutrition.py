@@ -13,6 +13,13 @@ divise par le nombre de parts.
 - Les cuillères pèsent selon l'aliment (huile 13 g, farine 10 g, miel 21 g
   la cuillère à soupe…), 15 g / 5 g sinon.
 - Sel, épices, herbes, eau… sont reconnus et comptent pour zéro.
+- Un sachet ou un paquet pèse le poids de son conditionnement courant
+  (fromage râpé à pizza 150 g, lardons 200 g…) ; l'hypothèse est renvoyée
+  pour être affichée.
+- Un aliment calorique sans quantité, ou à l'unité inconnue (« pt »), n'est
+  pas compté : il est listé comme non chiffré et fait baisser la confiance.
+- Fautes courantes des libellés corrigées avant la lecture (« sarasin »,
+  « Éuf », « mozarella »…).
 
 Volontairement approximatif (~10-20 %) : à afficher comme une ESTIMATION.
 """
@@ -81,7 +88,8 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"chevre", (290, 18, 1, 24), 0),
     (r"\bbleu\b|roquefort|gorgonzola", (350, 20, 1, 30), 0),
     (r"reblochon", (320, 20, 0, 27), 450),
-    (r"raclette|camembert|brie|munster", (330, 21, 0.5, 27), 0),
+    (r"raclette", (330, 21, 0.5, 27), 25),
+    (r"camembert|brie|munster", (330, 21, 0.5, 27), 0),
     (r"toastinette|cheddar|fromages a pizza", (330, 22, 2, 26), 20),
     (r"gruyere|emmental|comte|^fromage", (390, 27, 0.5, 31), 0),
     (r"pilons", (170, 18, 0, 11), 70),
@@ -150,6 +158,7 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"^pains?\b", (265, 9, 52, 2), 40),
     (r"petits wraps", (310, 8.5, 52, 7), 40),
     (r"fajitas", (310, 8.5, 52, 7), 45),
+    (r"galettes? de (sarrasin|ble noir)|galettes? bretonnes?", (163, 5.3, 30.5, 2.1), 95),
     (r"tortilla|galettes? de ble|wraps?", (310, 8.5, 52, 7), 60),
     (r"crepes salees", (190, 6, 25, 7), 50),
     (r"\btuc\b", (480, 8, 62, 22), 0),
@@ -278,10 +287,21 @@ _UNITES_PIECE = {
     "tranche", "tranches", "tranche(s)", "sachet", "sachets", "sachet(s)", "boite", "boites",
     "boite(s)", "pot", "pots", "pot(s)", "barquette", "barquettes", "paquet", "paquets",
     "rouleau", "rouleaux", "biscuits", "oeufs", "jaune(s)", "pave", "paves", "steak", "steaks",
+    "morceau", "morceaux",
 }
+# Sachets et paquets : poids du conditionnement courant de l'aliment, plutôt
+# que le poids d'une pièce (une pincée de fromage râpé n'est pas un sachet).
+_CONDITIONNES = {"sachet", "sachets", "sachet(s)", "paquet", "paquets"}
+_CONDITIONNEMENT: list[tuple[re.Pattern, float]] = [(re.compile(p), g) for p, g in (
+    (r"fromages? a pizza|fromages? rape|(emmental|gruyere|mozzarella|comte|cheddar) rape", 150),
+    (r"lardons?|allumettes", 200),
+    (r"pates|spaghetti|tagliatelle|penne|macaroni|coquillettes|fusilli|gnocchi", 500),
+    (r"salade|mache|roquette|mesclun|pousses", 125),
+)]
 # Poids par défaut d'une unité-pièce quand l'aliment n'a pas de poids de pièce.
 _PIECE_DEFAUT = {"tranche": 20, "tranches": 20, "tranche(s)": 20, "boite": 400, "boites": 400,
-                 "boite(s)": 400, "pot": 125, "pots": 125, "pot(s)": 125}
+                 "boite(s)": 400, "pot": 125, "pots": 125, "pot(s)": 125,
+                 "morceau": 30, "morceaux": 30}
 
 _GRAMMES = {"g": 1, "kg": 1000, "mg": 0.001}
 _VOLUMES = {"ml": 1, "cl": 10, "dl": 100, "l": 1000}
@@ -291,9 +311,22 @@ _VOLUMES = {"ml": 1, "cl": 10, "dl": 100, "l": 1000}
 _UNITE_EN_TETE = re.compile(
     r"^(cuill?e?r[eé]e?s? a (?:soupe|cafe)|cuil\. a (?:soupe|cafe)|c\.? ?a\.? ?(?:soupe|cafe|s|c)\.?|cs|cc|kg|g|gr|mg"
     r"|ml|cl|dl|l|litres?|unites?|pieces?|pincees?|gousses?|tranches?|sachets?|boites?|pots?|verres?|tasses?"
-    r"|poignees?|noix|noisette|brins?|feuilles?|bouquets?)(?=\s|$)\s*(?:de |d')?")
+    r"|poignees?|noix|noisette|brins?|feuilles?|bouquets?|morceaux?|paquets?)(?=\s|$)\s*(?:de |d')?")
 
 _MAX_GRAMS = 5000  # garde-fou : au-delà, c'est une erreur de saisie → on ignore
+
+# Fautes courantes des libellés (après minuscules et accents retirés).
+_FAUTES = [(re.compile(a), b) for a, b in (
+    (r"\bsarasin\b", "sarrasin"),
+    (r"(?<![a-z])eufs?\b", "oeufs"),       # « Éuf » : le « Œ » perdu à l'import
+    (r"\bmozarell?a", "mozzarella"),
+    (r"\bmozzarela\b", "mozzarella"),
+    (r"\bemmenthal", "emmental"),
+    (r"\bparmesant\b", "parmesan"),
+    (r"\bgruy[ie]re?\b", "gruyere"),
+    (r"\bcourgete", "courgette"),
+    (r"\bchampigon", "champignon"),
+)]
 
 
 def _norm(s: str | None) -> str:
@@ -302,6 +335,8 @@ def _norm(s: str | None) -> str:
     s = unicodedata.normalize("NFD", s)
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     s = re.sub(r"\b(sans|non) sucre.*", "", s)
+    for rx, bon in _FAUTES:
+        s = rx.sub(bon, s)
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -370,16 +405,29 @@ def _lire(quantite, unite: str, label: str) -> tuple[float | None, str, str]:
 
 def _to_grams(quantite, label: str, unite: str = "") -> float | None:
     """Convertit (quantité, libellé, unité) en grammes. None si indéterminable."""
+    return _convertir(quantite, label, unite)[0]
+
+
+def _conditionnement(nom: str) -> float | None:
+    for rx, g in _CONDITIONNEMENT:
+        if rx.search(nom):
+            return g
+    return None
+
+
+def _convertir(quantite, label: str, unite: str = "") -> tuple[float | None, str, str]:
+    """(grammes ou None, hypothèse de poids à afficher, raison si non chiffré)."""
     qty, u, nom = _lire(quantite, unite, label)
     n = _norm(label)
     a = _aliment(nom)
     piece = a[1] if a else 0
     q = qty if qty is not None else 1
     grams: float | None = None
+    hypothese = ""
 
     if u in _GRAMMES or u in _VOLUMES:
         if qty is None:
-            return None  # « g de farine » sans nombre : poids inconnu
+            return None, "", "sans quantité"  # « g de farine » sans nombre
         grams = qty * _GRAMMES[u] if u in _GRAMMES else qty * _VOLUMES[u] * (0.92 if "huile" in nom else 1)
     elif u in ("cs", "cc"):
         poids = 15 if u == "cs" else 5
@@ -410,7 +458,11 @@ def _to_grams(quantite, label: str, unite: str = "") -> float | None:
     elif re.search(r"(\d+)\s*g\b", u):  # « environ 300 g sans les extrémités »
         grams = float(re.search(r"(\d+)\s*g\b", u).group(1))
     elif qty is None:
-        return None
+        return None, "", "sans quantité"
+    elif u in _CONDITIONNES and _conditionnement(nom):
+        poids = _conditionnement(nom)
+        grams = qty * poids
+        hypothese = f"{qty:g} {u.rstrip('s')} = {grams:g} g (conditionnement courant de {poids:g} g)"
     elif not u or u in _UNITES_PIECE:
         if re.match(r"dl de", n):
             grams = qty * 100
@@ -420,23 +472,41 @@ def _to_grams(quantite, label: str, unite: str = "") -> float | None:
             grams = qty * piece
         elif u in _PIECE_DEFAUT:
             grams = qty * _PIECE_DEFAUT[u]
-    if grams is None or grams > _MAX_GRAMS:
-        return None
-    return grams
+        else:
+            return None, "", "poids inconnu"
+    else:
+        return None, "", f"unité « {unite or u} » inconnue"
+    if grams is None:
+        return None, "", "sans quantité"
+    if grams > _MAX_GRAMS:
+        return None, "", "quantité aberrante"
+    if qty is None and grams and not hypothese:
+        hypothese = f"sans quantité, 1 {unite.strip() or u} supposé = {grams:g} g"
+    return grams, hypothese, ""
+
+
+_NIVEAUX = ("Bonne", "Moyenne", "Mauvaise")
 
 
 def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | None:
     """Estime les valeurs nutritionnelles PAR PART à partir des ingrédients.
 
-    Renvoie {calories, proteines, glucides, lipides, matched, total, source}
-    ou None si rien d'exploitable. `matched/total` = qualité du calcul ; un
-    ingrédient sans apport (sel, épices, eau) compte comme reconnu.
+    Renvoie {calories, proteines, glucides, lipides, matched, total, source,
+    confiance, non_chiffres, hypotheses} ou None si rien d'exploitable.
+    `matched/total` = qualité du calcul ; un ingrédient sans apport (sel,
+    épices, eau) compte comme reconnu. `non_chiffres` liste les aliments
+    caloriques reconnus mais sans poids (« Huile d'olive : sans quantité »,
+    « œufs : unité « pt » inconnue ») : chacun fait perdre un niveau de
+    confiance (deux au plus). `hypotheses` liste les poids supposés
+    (sachet, paquet) à montrer avec l'estimation.
     """
     if not ingredients or servings <= 0:
         return None
     tot = {"calories": 0.0, "proteines": 0.0, "glucides": 0.0, "lipides": 0.0}
     matched = 0
     utiles = 0
+    non_chiffres: list[str] = []
+    hypotheses: list[str] = []
     for ing in ingredients:
         label = ing.get("nom", "")
         _, _, nom = _lire(ing.get("quantite", ""), ing.get("unite", "") or "", label)
@@ -447,9 +517,12 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
         if macros == _ZERO:
             matched += 1
             continue
-        grams = _to_grams(ing.get("quantite", ""), label, ing.get("unite", "") or "")
+        grams, hypothese, raison = _convertir(ing.get("quantite", ""), label, ing.get("unite", "") or "")
         if grams is None:
+            non_chiffres.append(f"{str(label).strip()} : {raison}")
             continue
+        if hypothese:
+            hypotheses.append(f"{str(label).strip()} : {hypothese}")
         matched += 1
         utiles += 1
         f = grams / 100.0
@@ -460,12 +533,8 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
     if utiles == 0:
         return None
     ratio = matched / len(ingredients)
-    if ratio >= 0.7:
-        confiance = "Bonne"
-    elif ratio >= 0.4:
-        confiance = "Moyenne"
-    else:
-        confiance = "Mauvaise"
+    niveau = 0 if ratio >= 0.7 else (1 if ratio >= 0.4 else 2)
+    niveau = min(2, niveau + min(2, len(non_chiffres)))
     return {
         "calories": round(tot["calories"] / servings),
         "proteines": round(tot["proteines"] / servings, 1),
@@ -474,5 +543,7 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
         "matched": matched,
         "total": len(ingredients),
         "source": "estimation",
-        "confiance": confiance,
+        "confiance": _NIVEAUX[niveau],
+        "non_chiffres": non_chiffres,
+        "hypotheses": hypotheses,
     }

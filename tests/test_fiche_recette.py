@@ -109,3 +109,14 @@ def test_compteur_et_ingredients_sans_cadre():
 
 def test_aucun_style_en_ligne():
     assert "style=" not in GABARIT.read_text(encoding="utf-8")
+
+
+def test_nutrition_liste_les_non_chiffres_et_les_poids_supposes(client, monkeypatch):
+    ings = json.dumps([{"nom": "farine", "quantite": "1", "unite": "pt"},
+                       {"nom": "fromages à pizza", "quantite": "1", "unite": "sachet"},
+                       {"nom": "poulet", "quantite": "300", "unite": "g"}])
+    _mock(monkeypatch, cached={"ingredients": ings, "base_servings": 2})
+    html = client.get("/recette/abc").text
+    assert "Confiance : Mauvaise" in html   # 2/3 reconnus (Moyenne) et un non chiffré
+    assert "Non comptés (à préciser dans la fiche) : farine : unité « pt » inconnue." in html
+    assert "Poids supposés : fromages à pizza : 1 sachet = 150 g (conditionnement courant de 150 g)." in html

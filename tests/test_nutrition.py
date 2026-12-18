@@ -164,3 +164,71 @@ def test_tartiflette_parasite_pepper_line_is_harmless():
     ]), 6)
     assert n["proteines"] > 20                  # reblochon reconnu
     assert n["matched"] == n["total"]
+
+
+# ── 2e revue du coach : unités inconnues, confiance, conditionnements, fautes ──
+
+
+def test_unite_inconnue_non_chiffree_et_confiance_baisse():
+    """Muffins WW : « 1 pt » d'œufs et de farine n'est plus compté 0 en
+    silence ; les deux lignes sont listées et la confiance tombe."""
+    muffins = _ings([("œufs", "1", "pt"), ("farine", "1", "pt"), ("lait écrémé", "120", "ml"),
+                     ("huile d'olive", "0.5", "cuillère à café"), ("levure chimique", "0.25", "sachet"),
+                     ("jambon blanc dégraissé", "50", "g"), ("gruyère allégé", "40", "g"),
+                     ("sel", "", ""), ("poivre", "", "")])
+    r = estimate_nutrition(muffins, 4)
+    assert r["non_chiffres"] == ["œufs : unité « pt » inconnue", "farine : unité « pt » inconnue"]
+    assert r["confiance"] == "Mauvaise"
+    corrige = estimate_nutrition(_ings([("œufs", "55", "g"), ("farine", "60", "g")]) + muffins[2:], 4)
+    assert corrige["non_chiffres"] == [] and corrige["confiance"] == "Bonne"
+    assert abs(corrige["calories"] - 129) <= 129 * 0.15
+
+
+def test_ingredient_calorique_sans_quantite_baisse_la_confiance():
+    """Chakchouka : courgettes et huile sans quantité → plus « Bonne »."""
+    base = [("Coulis de tomate bio Mutti", "400", "g"), ("Oignon nouveau", "1", ""), ("Ail", "1", "gousse"),
+            ("Paprika", "1", "c. à c."), ("Sucre roux en poudre", "1", "c. à c."),
+            ("Tiges de basilic effeuillées", "", ""), ("Tiges de persil", "", ""), ("Oeufs", "4", ""),
+            ("Sel", "", ""), ("Poivre", "", "")]
+    avant = estimate_nutrition(_ings(base + [("Courgettes", "", ""), ("Huile d'olive", "", "")]), 4)
+    assert avant["confiance"] == "Mauvaise"
+    assert avant["non_chiffres"] == ["Courgettes : sans quantité", "Huile d'olive : sans quantité"]
+    # « c. à s. » sans nombre : une cuillère supposée, et dit
+    une = estimate_nutrition(_ings(base + [("Courgettes", "", ""), ("Huile d'olive", "", "c. à s.")]), 4)
+    assert une["confiance"] == "Moyenne" and une["non_chiffres"] == ["Courgettes : sans quantité"]
+    assert une["hypotheses"] == ["Huile d'olive : sans quantité, 1 c. à s. supposé = 13 g"]
+    apres = estimate_nutrition(_ings(base + [("Courgettes", "400", "g"), ("Huile d'olive", "20", "g")]), 4)
+    assert apres["confiance"] == "Bonne" and apres["non_chiffres"] == []
+    assert abs(apres["calories"] - 180) <= 180 * 0.15
+
+
+def test_sachet_de_fromage_pese_son_conditionnement():
+    assert _to_grams("1", "fromages à pizza", "sachet") == 150
+    assert _to_grams("1", "fromages à pizza", "paquet") == 150
+    assert _to_grams("1", "paquet de fromage râpé", "") == 150
+    assert _to_grams("1", "lardons", "paquet") == 200
+    assert _to_grams("0.5", "spaghetti", "paquet") == 250
+    assert _to_grams("1", "sucre vanillé", "sachet") == 7.5      # pièce connue, inchangé
+    assert _to_grams("1", "bidule", "sachet") is None
+    r = estimate_nutrition(_ings([("fromages à pizza", "1", "sachet"), ("farine", "250", "g")]), 2)
+    assert r["hypotheses"] == ["fromages à pizza : 1 sachet = 150 g (conditionnement courant de 150 g)"]
+
+
+def test_fautes_courantes_des_libelles():
+    assert _match_food("galette de sarasin") == _match_food("galette de sarrasin") is not None
+    assert _to_grams("1", "galette de sarasin", "") == 95
+    assert _to_grams("2", "morceau de fromage a Raclette", "") == 50
+    assert _to_grams("2", "fromage à raclette", "tranches") == 50
+    assert _to_grams("3", "Éufs", "") == 165
+    assert _match_food("mozarella") == _match_food("mozzarella")
+    assert _match_food("emmenthal râpé") == _match_food("emmental")
+    assert _match_food("neufchâtel") != _match_food("œufs")   # « euf » au milieu d'un mot : intact
+
+
+def test_galette_raclette_proche_du_coach():
+    galette = _ings([("galette de sarrasin", "95", "g"), ("fromage à raclette", "50", "g"),
+                     ("Champignons de Paris", "50", "g"), ("Oignon", "30", "g"), ("jambon", "40", "g"),
+                     ("Salade (mâche)", "30", "g")])
+    r = estimate_nutrition(galette, 1)
+    assert abs(r["calories"] - 399) <= 399 * 0.15
+    assert abs(r["proteines"] - 26.9) <= 26.9 * 0.15

@@ -193,6 +193,10 @@ efface un planning.
   avec la progression en direct.
 - Fiche détail : ingrédients avec portions ajustables, instructions,
   nutrition, bloc d'export au format Cooklang, suppression (archive la page Notion).
+  L'estimation nutritionnelle liste les ingrédients caloriques non comptés (sans
+  quantité, unité inconnue comme « pt ») : chacun fait perdre un niveau de
+  confiance. Un sachet ou un paquet pèse son conditionnement courant (fromage
+  râpé à pizza 150 g, lardons 200 g, pâtes 500 g), affiché comme poids supposé.
 - **📑 Dupliquer** (menu ⋯ de la fiche) : ouvre « Ajouter » sur « À la main »
   avec tous les champs de la recette (nom suffixé « (copie) », portions,
   ingrédients et sous-recettes, étapes, durée, classement, état, source, image,

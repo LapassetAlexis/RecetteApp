@@ -465,6 +465,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 .nutri-item .nv small { font-size:var(--fs-xs); font-weight:700; margin-left:1px; }
 .nutri-item .nl { display:block; font-size:var(--fs-xs); color:var(--t2); text-transform:uppercase; letter-spacing:0.3px; margin-top:5px; }
 @media (max-width:480px) { .nutri-grid { grid-template-columns:repeat(2,1fr); } }
+.nutri-non-chiffres, .nutri-hypotheses { display:block; margin-top:4px; }
 .nutri-empty { text-align:center; padding:14px 8px; }
 .nutri-prot .nv { color:var(--ok); }
 .nutri-empty p { font-size:0.95rem; margin-bottom:6px; }
