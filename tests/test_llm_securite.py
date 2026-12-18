@@ -94,6 +94,7 @@ def test_deepseek_format_requete(deepseek):
                                  {"role": "user", "content": "question json"}]
     assert corps["response_format"] == {"type": "json_object"}
     assert corps["max_tokens"] == 99 and corps["temperature"] == 0.0
+    assert corps["thinking"] == {"type": "disabled"}
 
 
 def test_deepseek_sans_systeme_un_seul_message(deepseek):
@@ -101,6 +102,16 @@ def test_deepseek_sans_systeme_un_seul_message(deepseek):
     deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek("x")
     asyncio.run(L.LLMClient()._chat("", "u"))
     assert json.loads(deepseek["seen"][-1].content)["messages"] == [{"role": "user", "content": "u"}]
+
+
+def test_deepseek_contenu_vide_retente_puis_echoue(deepseek, monkeypatch):
+    async def _vite(*_a, **_k):
+        return None
+    monkeypatch.setattr(L.asyncio, "sleep", _vite)
+    deepseek["routes"][DEEPSEEK_URL] = _reponse_deepseek("")
+    with pytest.raises(L.LLMError, match="vide"):
+        asyncio.run(L.LLMClient()._chat("s", "u"))
+    assert len(deepseek["seen"]) == L._MAX_RETRIES
 
 
 def test_deepseek_cle_refusee_sans_retry(deepseek):
