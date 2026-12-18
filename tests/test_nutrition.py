@@ -205,7 +205,7 @@ def test_ingredient_calorique_sans_quantite_baisse_la_confiance():
 def test_sachet_de_fromage_pese_son_conditionnement():
     assert _to_grams("1", "fromages à pizza", "sachet") == 150
     assert _to_grams("1", "fromages à pizza", "paquet") == 150
-    assert _to_grams("1", "paquet de fromage râpé", "") == 150
+    assert _to_grams("1", "paquets de lasagnes", "") == 300     # libellé « paquets de » : pièce connue
     assert _to_grams("1", "lardons", "paquet") == 200
     assert _to_grams("0.5", "spaghetti", "paquet") == 250
     assert _to_grams("1", "sucre vanillé", "sachet") == 7.5      # pièce connue, inchangé
