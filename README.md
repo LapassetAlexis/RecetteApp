@@ -399,6 +399,11 @@ liste aussi `"sous_recettes"` : `[{"id", "titre", "url", "portions"}]`
 sous-recette, la réponse est inchangée, avec `"sous_recettes": []`. Une
 sous-recette supprimée, vide ou en boucle reste une ligne simple.
 
+**Fiches fusionnées** : quand deux fiches en double ont été fusionnées,
+l'id de la fiche supprimée reste valable. `GET /api/pont/recettes/{id}` et
+`/ingredients` renvoient la fiche gardée, avec `"fusion_de": "<id demandé>"`,
+et `/recette/<ancien id>` redirige vers la fiche gardée.
+
 **Ingrédients de plusieurs recettes** : un seul appel pour une semaine ; ids
 en double fusionnés, ordre de la demande gardé ; les ids inconnus (ou
 illisibles, journalisés) sont listés dans `inconnus`. Plus de 30 ids, liste

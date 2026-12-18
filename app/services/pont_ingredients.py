@@ -7,7 +7,7 @@ import logging
 
 from app.categories import categorize
 from app.deps import notion
-from app.services import sous_recettes
+from app.services import fusions, sous_recettes
 from app.services.pont import cache_recettes, chaine, fiche, lien_public
 from app.services.recettes import detail_base_servings
 from app.text_utils import _parse_qty, normalize_cached_ingredient, parse_ingredient_lines
@@ -95,21 +95,27 @@ async def details(ids: list[str]) -> tuple[list[dict], list[str]]:
     Un id absent de la liste en cache fait relire Notion une fois (recette
     créée ailleurs depuis). Une recette aux données illisibles est journalisée
     et comptée comme inconnue."""
+    # Un id de fiche fusionnée mène à la fiche gardée (« fusion_de » = id demandé).
+    table_fusions = await fusions.table()
+    voulus = [(i, fusions.suivre(table_fusions, i) or i) for i in ids]
     recettes = await notion.get_all_recipes()
     par_id = {cle_id(r.get("id")): r for r in recettes if isinstance(r, dict) and cle_id(r.get("id"))}
-    if any(cle_id(i) not in par_id for i in ids):
+    if any(cle_id(v) not in par_id for _, v in voulus):
         recettes = await notion.get_all_recipes(force=True)
         par_id = {cle_id(r.get("id")): r for r in recettes if isinstance(r, dict) and cle_id(r.get("id"))}
     cache_brut = await cache_recettes()
     cache = {cle_id(k): v for k, v in cache_brut.items()}
     trouves, inconnus = [], []
-    for i in ids:
-        r = par_id.get(cle_id(i))
+    for i, v in voulus:
+        r = par_id.get(cle_id(v))
         if r is None:
             inconnus.append(i)
             continue
         try:
-            trouves.append(detail(r, cache.get(cle_id(i)), cache_brut))
+            d = detail(r, cache.get(cle_id(v)), cache_brut)
+            if v != i:
+                d["fusion_de"] = i
+            trouves.append(d)
         except Exception as e:
             logger.warning("Pont : recette %s sautée (données inattendues) : %s: %s", i, type(e).__name__, e)
             inconnus.append(i)

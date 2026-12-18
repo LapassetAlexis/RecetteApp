@@ -3,6 +3,7 @@ notation, analyse d'URL ou de texte et enrichissement par lot."""
 
 import json
 import logging
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
@@ -20,7 +21,7 @@ from app.http import (
     lire_json,
     recette_introuvable,
 )
-from app.services import sous_recettes
+from app.services import fusions, sous_recettes
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
 from app.services.recette_copie import dupliquer_form
 from app.services.recette_edition import (
@@ -87,6 +88,10 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
     """Fiche détail : ingrédients (Cooklang, portions ajustables) + instructions.
     `?portions=` (lien depuis un repas du planning) ouvre la fiche à ces parts."""
     try:
+        garde = await fusions.cible(page_id)
+        if garde:  # fiche fusionnée dans une autre : on y mène
+            suite = "?" + urlencode({"portions": portions}) if portions else ""
+            return RedirectResponse(url=f"/recette/{quote(garde)}{suite}", status_code=302)
         recette = await notion.get_recipe(page_id)  # 1 appel, pas toute la base
         if not recette:
             return recette_introuvable(request)
