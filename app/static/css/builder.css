@@ -39,6 +39,11 @@
     font-size: .92rem;
 }
 .b-side { background: transparent; border: 1px dashed var(--bd, #ccc); }
+/* Plusieurs plats : nom, parts (− n +), retrait. */
+.b-plat { flex-wrap: wrap; }
+.b-plat > :first-child { flex: 1; min-width: 0; }
+.b-parts { flex-shrink: 0; }
+.b-parts-ro { color: var(--text-2); font-weight: 400; }
 .b-x { cursor: pointer; border: none; background: transparent; color: var(--t2, #999); font-size: 1rem; padding: 0 2px; }
 .b-x:hover { color: #c0392b; }
 .b-add { cursor: pointer; border: 1px dashed var(--bd, #bbb); border-radius: 8px;

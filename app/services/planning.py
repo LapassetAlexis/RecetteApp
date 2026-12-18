@@ -11,6 +11,7 @@ import json
 from datetime import date, timedelta
 
 from app.config import recipe_base, recipe_nature, recipe_types
+from app.services.repas import convives_du_repas, entier, repas_par_creneau
 from app.text_utils import clean_recipe_title
 
 
@@ -45,38 +46,35 @@ def _apply_recipe_info(plat: dict, r: dict) -> None:
 
 
 def group_week(plats: list[dict]) -> dict[str, list[dict]]:
-    """Regroupe les jours consécutifs partageant le même repas (plat + même
-    accompagnement) en « runs » pour fusionner les cases du planning.
+    """Regroupe les jours consécutifs partageant le même repas (mêmes plats +
+    mêmes accompagnements) en « runs » pour fusionner les cases du planning.
     Retourne {"midi": [run, ...], "soir": [...]} avec run = {start, span, jours,
-    plat, parts} — `parts` = total des convives des jours fusionnés, c'est-à-dire
-    le nombre de portions que ce repas pèse dans la liste de courses."""
-    def _pers(plat: dict) -> int:
-        try:
-            return max(0, int(plat.get("persons") or 0))
-        except (TypeError, ValueError):
-            return 0
-
+    plat, plats, parts} — `plat` = plat principal, `plats` = tous les plats du
+    repas (premier jour), `parts` = total des parts des jours fusionnés,
+    c'est-à-dire le nombre de portions que ce repas pèse dans la liste de
+    courses."""
     rows: dict[str, list[dict]] = {"midi": [], "soir": []}
+    repas = repas_par_creneau(plats)
     for moment in ("midi", "soir"):
-        by_day = {p["jour"]: p for p in plats if p["moment"] == moment}
         run: dict | None = None
         for jour in range(1, 8):
-            plat = by_day.get(jour)
-            if not plat:
+            meal = repas.get((jour, moment))
+            if not meal:
                 run = None
                 continue
-            accs = plat_accompagnements(plat)
             key = (
-                plat.get("nom_recette", ""),
-                tuple(a.get("nom_recette", "") for a in accs),
+                tuple(p.get("nom_recette", "") for p in meal),
+                tuple(a.get("nom_recette", "") for a in plat_accompagnements(meal[0])),
             )
+            parts = sum(entier(p.get("persons")) for p in meal)
             if run and run["key"] == key and run["start"] + run["span"] == jour:
                 run["span"] += 1
                 run["jours"].append(jour)
-                run["parts"] += _pers(plat)
+                run["parts"] += parts
             else:
                 run = {"key": key, "start": jour, "span": 1, "jours": [jour],
-                       "plat": plat, "parts": _pers(plat)}
+                       "plat": meal[0], "plats": meal, "parts": parts,
+                       "convives": convives_du_repas(meal)}
                 rows[moment].append(run)
     return rows
 
@@ -319,10 +317,11 @@ def parse_week_start(raw) -> str | None:
 # ── Aperçu d'un planning ─────────────────────────────────────────────────
 
 
-def _meal_label(plat: dict) -> str:
-    """Nom court d'un repas : plat + accompagnements (« Poulet + Riz »)."""
-    nom = clean_recipe_title(plat.get("nom_recette", ""))
-    accs = plat_accompagnements(plat)
+def _meal_label(repas: list[dict]) -> str:
+    """Nom court d'un repas : plats puis accompagnements (« Poulet + Riz »,
+    « Pizza 4 fromages & Pizza reine »)."""
+    nom = " & ".join(clean_recipe_title(p.get("nom_recette", "")) for p in repas)
+    accs = plat_accompagnements(repas[0])
     if accs:
         nom += " + " + " + ".join(clean_recipe_title(a.get("nom_recette", "")) for a in accs)
     return nom
@@ -332,7 +331,7 @@ def apercu_jours(plats: list[dict], week_start: str) -> list[dict]:
     """Aperçu compact d'une semaine : par jour portant un repas, son libellé
     court (dérivé de la date du jour 1) et le nom des repas midi et soir."""
     labels = day_labels(week_start)
-    by = {(p.get("jour"), p.get("moment")): p for p in plats}
+    by = repas_par_creneau(plats)
     jours = []
     for d in range(1, 8):
         midi, soir = by.get((d, "midi")), by.get((d, "soir"))

@@ -53,13 +53,15 @@ async def collect_shopping(
             return per_day[j - 1]
         return nb_personnes
 
-    # Plats + accompagnements (chaque accompagnement hérite du jour ET du nb de
-    # personnes de son plat).
+    # Plats + accompagnements. Chaque plat compte ses parts (plusieurs plats
+    # sur un repas : deux pizzas → la pâte des deux s'additionne) ; un
+    # accompagnement hérite du jour et sert TOUS les convives du repas.
     sources: list[dict] = []
     for p in plats:
         sources.append(p)
         for acc in plat_accompagnements(p):
-            sources.append({**acc, "jour": p.get("jour"), "persons": p.get("persons")})
+            sources.append({**acc, "jour": p.get("jour"),
+                            "persons": p.get("convives") or p.get("persons")})
 
     collected: list[dict] = []
     non_enrichis: list[str] = []

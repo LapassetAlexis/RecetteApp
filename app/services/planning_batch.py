@@ -12,9 +12,13 @@ from app.services.planning import (
     plat_accompagnements,
     set_main,
 )
+from app.services.repas import convives_du_repas, repartir, repas_par_creneau
 from app.text_utils import parse_ingredient_line
 
-MEAL_ACTIONS = ("set_main", "add_side", "remove_side")
+MEAL_ACTIONS = ("set_main", "add_side", "remove_side", "add_plat", "remove_plat", "set_parts")
+# Actions qui ne portent pas de nom de recette (plat visé par `index`).
+SANS_NOM = ("remove_plat", "set_parts")
+PARTS_MAX = 99
 
 
 def parse_slots(raw) -> list[dict] | None:
@@ -42,6 +46,23 @@ def parse_slots(raw) -> list[dict] | None:
             persons = 0
         out.append({"jour": jour, "moment": moment, "persons": max(0, persons)})
     return out
+
+
+def parse_meal_body(body: dict) -> dict | None:
+    """Corps de POST /api/planning/{id}/meals validé : arguments nommés de
+    `apply_meals_batch` (slots, action, nom, remplace, index, parts), ou None.
+    `parts` (set_parts) : une valeur 1..99 par plat du repas, ou [] pour
+    revenir aux parts par défaut."""
+    slots = parse_slots(body.get("slots"))
+    action = body.get("action")
+    nom = str(body.get("nom") or "").strip()
+    index, parts = body.get("index", 0), body.get("parts", [])
+    if (slots is None or action not in MEAL_ACTIONS or not (nom or action in SANS_NOM)
+            or type(index) is not int or index < 0 or not isinstance(parts, list)
+            or not all(type(v) is int and 1 <= v <= PARTS_MAX for v in parts)):
+        return None
+    return {"slots": slots, "action": action, "nom": nom, "index": index, "parts": parts,
+            "remplace": str(body.get("remplace") or "").strip()}
 
 
 def _new_plat(planning: dict, data: dict, slot: dict, nom: str,
@@ -73,15 +94,21 @@ async def resolve_meal_action(action: str, nom: str) -> dict | None:
     """Ce que l'action place, lu dans Notion AVANT d'écrire (hors verrou) :
     la recette du catalogue pour set_main (None : repas libre), l'accompagnement
     résolu pour add_side, rien pour remove_side."""
-    if action == "set_main":
+    if action in ("set_main", "add_plat"):
         return index_by_name(await notion.get_all_recipes()).get(nom.lower().strip())
     if action == "add_side":
         return await resolve_side(nom)
     return None
 
 
+def _position(plats: list[dict], plat: dict) -> int:
+    """Rang de CE plat (identité, pas égalité : deux fois la même recette)."""
+    return next(i for i, p in enumerate(plats) if p is plat)
+
+
 def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str,
-                      nom: str, remplace: str = "", resolved: dict | None = None) -> str | None:
+                      nom: str, remplace: str = "", resolved: dict | None = None,
+                      index: int = 0, parts: list[int] | None = None) -> str | None:
     """Applique UNE action à plusieurs créneaux, EN MÉMOIRE (`data["plats"]`).
 
     `resolved` : résultat de `resolve_meal_action` (recette ou accompagnement).
@@ -90,30 +117,55 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
     ou None si toutes les mutations ont réussi ; l'appelant régénère alors la
     liste de courses et écrit une seule fois.
 
-    - set_main : remplace le plat principal (accompagnements remis à zéro) ;
-      un créneau VIDE (ou « absent ») reçoit un nouveau plat ;
+    - set_main : remplace le plat n° `index` du repas (0 = plat principal :
+      accompagnements remis à zéro) ; un créneau VIDE (ou « absent ») reçoit
+      un nouveau plat ;
+    - add_plat : ajoute le plat `nom` à la fin du repas (même recette deux
+      fois possible) ; les convives se répartissent sur les plats ;
+    - remove_plat : retire le plat n° `index` (un repas garde au moins un
+      plat ; le suivant hérite des accompagnements du principal) ;
+    - set_parts : parts de chaque plat du repas (`parts`, une par plat), ou
+      parts par défaut si `parts` est vide ;
     - add_side : ajoute l'accompagnement `nom` (doublon ignoré) ; si `remplace`
       est fourni, retire d'abord cet accompagnement (« ↻ Changer ») ;
     - remove_side : retire l'accompagnement `nom`.
-    Les actions d'accompagnement exigent un plat existant dans chaque créneau."""
+    Toutes les actions sauf set_main exigent un repas existant dans chaque
+    créneau."""
     plats = data.setdefault("plats", [])
-    by_slot = {(p.get("jour"), p.get("moment")): p for p in plats}
-    if action != "set_main" and any((s["jour"], s["moment"]) not in by_slot for s in slots):
+    repas = repas_par_creneau(plats)
+    if action != "set_main" and any((s["jour"], s["moment"]) not in repas for s in slots):
         return "Repas non trouvé dans le planning"
+    if action == "set_parts" and parts and any(
+            len(repas.get((s["jour"], s["moment"]), [])) != len(parts) for s in slots):
+        return "Une valeur de parts par plat du repas est attendue"
+    if action == "remove_plat" or (action == "set_main" and index):
+        if any(index >= len(repas.get((s["jour"], s["moment"]), [])) for s in slots):
+            return "Plat non trouvé dans ce repas"
+    if action == "remove_plat" and any(len(repas[(s["jour"], s["moment"])]) < 2 for s in slots):
+        return "Un repas garde au moins un plat : change-le plutôt."
 
-    if action == "set_main":
+    if action in ("set_main", "add_plat"):
         recette = resolved
         off = set(data.get("off_meals") or [])
         for s in slots:
-            target = by_slot.get((s["jour"], s["moment"]))
-            if target is None:
+            meal = repas.get((s["jour"], s["moment"]))
+            if meal is None:
                 plats.append(_new_plat(planning, data, s, nom, recette))
                 off.discard(f"{s['jour']}:{s['moment']}")
                 continue
-            set_main(target, nom, recette)
-            target["libre"] = not bool(recette)
-            if s["persons"]:
-                target["persons"] = s["persons"]
+            convives = s["persons"] or convives_du_repas(meal)
+            if action == "add_plat":
+                plat = _new_plat(planning, data, s, nom, recette)
+                plats.insert(_position(plats, meal[-1]) + 1, plat)
+                meal.append(plat)
+            else:
+                target = meal[index]
+                set_main(target, nom, recette)
+                target["libre"] = not bool(recette)
+                if index:
+                    target.pop("accompagnements", None)
+                    target["accompagnements"] = []
+            repartir(meal, convives)
         plats.sort(key=lambda p: (p.get("jour", 0), p.get("moment") != "midi"))
         if "off_meals" in data:
             data["off_meals"] = sorted(off)
@@ -121,11 +173,29 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
             data["nb_jours"] = nb_jours_periode(data)
         return None
 
+    if action in ("remove_plat", "set_parts"):
+        for s in slots:
+            meal = repas[(s["jour"], s["moment"])]
+            if action == "set_parts":
+                for plat, n in zip(meal, parts or [None] * len(meal), strict=True):
+                    if n and len(meal) > 1:
+                        plat["parts"] = n
+                    else:
+                        plat.pop("parts", None)
+            else:
+                retire = meal.pop(index)
+                del plats[_position(plats, retire)]
+                if index == 0:   # le suivant devient le plat principal
+                    meal[0]["accompagnements"] = plat_accompagnements(retire)
+                    meal[0].pop("accompagnement", None)
+            repartir(meal)
+        return None
+
     cle = nom.lower().strip()
     ancien = remplace.lower().strip()
     side = resolved if action == "add_side" else None
     for s in slots:
-        target = by_slot[(s["jour"], s["moment"])]
+        target = repas[(s["jour"], s["moment"])][0]
         accs = plat_accompagnements(target)
         retire = cle if action == "remove_side" else ancien
         if retire:

@@ -52,6 +52,23 @@
 </div>
 
 {% include "partials/_modal_change.html" %}
+
+{# Parts par plat d'un repas à plusieurs plats (menu « ⋯ » du repas). #}
+<div class="sheet" id="parts-sheet" role="dialog" aria-modal="true" aria-labelledby="parts-t" hidden>
+    <div class="sheet-bg" data-parts-close></div>
+    <div class="sheet-box">
+        <div class="sheet-h">
+            <h2 id="parts-t">👤 Parts par plat</h2>
+            <button type="button" class="btn btn-icon" data-parts-close aria-label="Fermer">✕</button>
+        </div>
+        <p class="parts-info" id="parts-info"></p>
+        <div id="parts-list"></div>
+        <div class="parts-acts">
+            <button type="button" class="btn btn-ghost" id="parts-egal">↺ Parts égales</button>
+            <button type="button" class="btn btn-primary" id="parts-ok">Enregistrer</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}

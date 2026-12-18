@@ -6,6 +6,14 @@ from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
 from app.services import sous_recettes
 from app.services.planning import plat_accompagnements
+from app.services.repas import repas_par_creneau
+
+
+def _parts(p: dict) -> int:
+    try:
+        return max(0, int(p.get("persons") or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = None) -> dict | None:
@@ -62,34 +70,31 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
 
     _KEYS = ("calories", "proteines", "glucides", "lipides")
 
-    def _meal_nut(p: dict) -> dict | None:
-        """Somme nutrition d'un repas (plat + tous ses accompagnements) ou None
-        si non estimable."""
-        recs = [p.get("notion_id")]
-        for acc in plat_accompagnements(p):
-            if acc.get("notion_id"):
-                recs.append(acc["notion_id"])
-        parts = [per_recipe[n] for n in recs if n in per_recipe]
-        if not parts:
+    def _meal_nut(repas: list[dict]) -> dict | None:
+        """Nutrition d'une part du repas, ou None si non estimable : moyenne
+        des plats pondérée par leurs parts (deux pizzas pour quatre = une
+        demi-pizza de chaque par convive), plus une part de chaque
+        accompagnement."""
+        plats_est = [(per_recipe[p["notion_id"]], max(1, _parts(p))) for p in repas
+                     if p.get("notion_id") in per_recipe]
+        sides = [per_recipe[a["notion_id"]] for a in plat_accompagnements(repas[0])
+                 if a.get("notion_id") in per_recipe]
+        if not plats_est and not sides:
             return None
-        return {k: sum((n.get(k, 0) or 0) for n in parts) for k in _KEYS}
+        poids = sum(w for _n, w in plats_est) or 1
+        return {k: sum((n.get(k, 0) or 0) * w for n, w in plats_est) / poids
+                + sum((n.get(k, 0) or 0) for n in sides) for k in _KEYS}
 
     tot = {k: 0.0 for k in _KEYS}
-    seen: set[tuple] = set()
     meals_total = meals_est = 0
     days: set[int] = set()
     # Détail par jour : {jour: {"midi": nut|None, "soir": nut|None}}
     by_day: dict[int, dict[str, dict | None]] = {}
-    for p in plats:
-        jour = p["jour"]
+    for (jour, moment), repas in repas_par_creneau(plats).items():
         days.add(jour)
-        key = (jour, p["moment"])
-        if key in seen:
-            continue
-        seen.add(key)
         meals_total += 1
-        nut = _meal_nut(p)
-        by_day.setdefault(jour, {})[p["moment"]] = nut
+        nut = _meal_nut(repas)
+        by_day.setdefault(jour, {})[moment] = nut
         if not nut:
             continue
         meals_est += 1

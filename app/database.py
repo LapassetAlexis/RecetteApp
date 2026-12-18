@@ -377,7 +377,8 @@ class Database:
             midis = sorted({j for j, moment, _d in items if moment == "midi"})
             # Une suite de midis consécutifs = un seul repas cuisiné.
             entry["count"] += sum(1 for i, j in enumerate(midis) if i == 0 or midis[i - 1] != j - 1)
-            entry["count"] += sum(1 for _j, moment, _d in items if moment != "midi")
+            # Deux fois la même recette sur un repas (deux pizzas) : un repas.
+            entry["count"] += len({(j, moment) for j, moment, _d in items if moment != "midi"})
             entry["last"] = max(entry["last"], *(d for _j, _m, d in items))
         return usage
 

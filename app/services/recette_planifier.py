@@ -10,6 +10,7 @@ from app.deps import BASE_SERVINGS, db, notion
 from app.services.planning import attach_label, day_labels
 from app.services.planning_batch import apply_meals_batch
 from app.services.recettes import positive
+from app.services.repas import repas_par_creneau
 from app.services.shopping import refresh_shopping_and_save
 
 logger = logging.getLogger(__name__)
@@ -27,8 +28,8 @@ def draft_choices(drafts: list[dict]) -> list[dict]:
             data = json.loads(d.get("data_json") or "{}")
         except (json.JSONDecodeError, TypeError):
             data = {}
-        occupied = {f"{p.get('jour')}:{p.get('moment')}": p.get("nom_recette", "")
-                    for p in data.get("plats", []) if isinstance(p, dict)}
+        occupied = {f"{j}:{m}": " & ".join(p.get("nom_recette", "") for p in repas)
+                    for (j, m), repas in repas_par_creneau(data.get("plats") or []).items()}
         days = [{"jour": j["jour"], "label": f"{j['long']} {j['date']}".strip()}
                 for j in day_labels(d.get("week_start", ""))]
         out.append({"id": d["id"], "label": d["label"], "days": days, "occupied": occupied})

@@ -6,6 +6,7 @@ groupes de midis compris."""
 import json
 
 from app.services.planning import plat_accompagnements
+from app.services.repas import convives_du_repas, repas_par_creneau
 
 
 def parse_builder_meals(raw: str) -> list[dict]:
@@ -13,8 +14,10 @@ def parse_builder_meals(raw: str) -> list[dict]:
 
     Chaque case : {jour 1-7, moment midi|soir, persons >= 0 (0 = absent),
     group (int, midis uniquement), main {notion_id, nom, nature} | None,
-    accompagnements [{notion_id, nom}, ...]}. Les entrées invalides sont
-    ignorées ; retourne [] si le champ est vide/illisible."""
+    autres [plat, ...] (plats en plus du principal), accompagnements
+    [{notion_id, nom}, ...]}. Un plat peut porter `parts` (> 0, réglées à la
+    main). Les entrées invalides sont ignorées ; retourne [] si le champ est
+    vide/illisible."""
     if not raw or not raw.strip():
         return []
     try:
@@ -31,7 +34,7 @@ def parse_builder_meals(raw: str) -> list[dict]:
         if not nom:
             return None
         nid = str(v.get("notion_id", "") or "")
-        return {
+        it = {
             "notion_id": nid,
             "nom": nom,
             "nature": v.get("nature") or "Recette",
@@ -39,6 +42,16 @@ def parse_builder_meals(raw: str) -> list[dict]:
             # (ex. « Pizzas »). Pas d'ingrédients en base → rappel dans les courses.
             "libre": bool(v.get("libre")) or not nid,
         }
+        try:
+            parts = int(v.get("parts") or 0)
+        except (TypeError, ValueError):
+            parts = 0
+        if parts > 0:
+            it["parts"] = min(parts, 99)
+        return it
+
+    def _items(raw) -> list[dict]:
+        return [it for it in (_item(a) for a in (raw if isinstance(raw, list) else [])) if it]
 
     out: list[dict] = []
     for c in data:
@@ -55,15 +68,13 @@ def parse_builder_meals(raw: str) -> list[dict]:
             persons = max(0, int(c.get("persons", 0)))
         except (TypeError, ValueError):
             persons = 0
-        accs: list[dict] = []
-        raw_accs = c.get("accompagnements") or []
-        if isinstance(raw_accs, list):
-            for a in raw_accs:
-                it = _item(a)
-                if it:
-                    accs.append(it)
+        accs = [{k: v for k, v in a.items() if k != "parts"} for a in _items(c.get("accompagnements"))]
+        main = _item(c.get("main"))
+        autres = _items(c.get("autres"))
+        if main is None and autres:   # principal retiré : le plat suivant le devient
+            main, autres = autres[0], autres[1:]
         case: dict = {"jour": jour, "moment": moment, "persons": persons,
-                      "main": _item(c.get("main")), "accompagnements": accs}
+                      "main": main, "autres": autres, "accompagnements": accs}
         if moment == "midi":
             try:
                 case["group"] = int(c.get("group", jour))
@@ -76,49 +87,62 @@ def parse_builder_meals(raw: str) -> list[dict]:
 
 
 def _builder_item(src: dict) -> dict:
-    """Item du constructeur {notion_id, nom, nature, libre} depuis un plat ou
-    un accompagnement du planning."""
+    """Item du constructeur {notion_id, nom, nature, libre[, parts]} depuis un
+    plat ou un accompagnement du planning."""
     nid = str(src.get("notion_id", "") or "")
-    return {
+    it = {
         "notion_id": nid,
         "nom": src.get("nom_recette", ""),
         "nature": src.get("nature") or "Recette",
         "libre": bool(src.get("libre")) or not nid,
     }
+    try:
+        parts = int(src.get("parts") or 0)
+    except (TypeError, ValueError):
+        parts = 0
+    if parts > 0:
+        it["parts"] = parts
+    return it
 
 
 GROUPES_MAX = 5   # couleurs du constructeur (builder.js : GROUP_COLORS)
 
 
-def _persons_of(p: dict, default: int) -> int:
-    try:
-        n = int(p.get("persons") or 0)
-    except (TypeError, ValueError):
-        n = 0
+def _persons_of(repas: list[dict], default: int) -> int:
+    """Convives d'un repas du planning (repli `default`)."""
+    n = convives_du_repas(repas)
     return n if n > 0 else default
 
 
-def _plat_signature(p: dict | None):
-    """Identité d'un repas (plat + accompagnements), None pour un créneau vide."""
-    if not p:
+def _plat_signature(repas: list[dict] | None):
+    """Identité d'un repas (plats + accompagnements), None pour un créneau vide.
+    Un repas à un plat garde l'identité historique (plat, nom, accompagnements)."""
+    if not repas:
         return None
-    return (
+    p = repas[0]
+    sig = (
         str(p.get("notion_id", "") or ""), p.get("nom_recette", ""),
         tuple((str(a.get("notion_id", "") or ""), a.get("nom_recette", ""))
               for a in plat_accompagnements(p)),
     )
+    autres = tuple((str(x.get("notion_id", "") or ""), x.get("nom_recette", "")) for x in repas[1:])
+    return sig + (autres,) if autres else sig
 
 
-def _item_signature(main, accs) -> tuple | None:
-    """Même identité qu'un plat, calculée sur une case du constructeur."""
+def _item_signature(main, accs, autres=None) -> tuple | None:
+    """Même identité qu'un repas, calculée sur une case du constructeur."""
     if not isinstance(main, dict) or not main.get("nom"):
         return None
-    return (
+    sig = (
         str(main.get("notion_id", "") or ""), main.get("nom", ""),
         tuple((str(a.get("notion_id", "") or ""), a.get("nom", ""))
               for a in (accs if isinstance(accs, list) else [])
               if isinstance(a, dict) and a.get("nom")),
     )
+    plus = tuple((str(a.get("notion_id", "") or ""), a.get("nom", ""))
+                 for a in (autres if isinstance(autres, list) else [])
+                 if isinstance(a, dict) and a.get("nom"))
+    return sig + (plus,) if plus else sig
 
 
 def _previous_cases(previous) -> dict[tuple[int, str], dict]:
@@ -139,7 +163,7 @@ def _previous_cases(previous) -> dict[tuple[int, str], dict]:
         if 1 <= jour <= 7 and (jour, c["moment"]) not in out:
             out[(jour, c["moment"])] = {
                 "group": group, "persons": persons,
-                "sig": _item_signature(c.get("main"), c.get("accompagnements")),
+                "sig": _item_signature(c.get("main"), c.get("accompagnements"), c.get("autres")),
             }
     repas: dict[int, tuple] = {}
     for jour in range(1, 8):
@@ -260,14 +284,14 @@ def builder_from_plats(plats: list[dict], off_meals: list[str] | None = None,
       elle, numérotation compacte (1, 2, 3…). Comme dans le constructeur,
       seul le premier midi actif d'un groupe porte le repas."""
     off = set(off_meals or [])
-    by_slot: dict[tuple[int, str], dict] = {}
-    for p in plats:
+    by_slot: dict[tuple[int, str], list[dict]] = {}
+    for (jour, moment), repas in repas_par_creneau(plats).items():
         try:
-            key = (int(p.get("jour")), p.get("moment"))
+            key = (int(jour), moment)
         except (TypeError, ValueError):
             continue
         if 1 <= key[0] <= 7 and key[1] in ("midi", "soir"):
-            by_slot.setdefault(key, p)
+            by_slot.setdefault(key, []).extend(repas)
     if not nb_jours:
         nb_jours = max((j for j, _ in by_slot), default=0)
     prev = _previous_cases(previous)
@@ -277,11 +301,16 @@ def builder_from_plats(plats: list[dict], off_meals: list[str] | None = None,
         day_persons = next((_persons_of(by_slot[(jour, m)], default_persons)
                             for m in ("midi", "soir") if (jour, m) in by_slot), 0)
         for moment in ("midi", "soir"):
-            p = by_slot.get((jour, moment))
+            repas = by_slot.get((jour, moment))
+            p = repas[0] if repas else None
             case: dict = {"jour": jour, "moment": moment}
             if p:
-                case["persons"] = _persons_of(p, default_persons)
+                case["persons"] = _persons_of(repas, default_persons)
                 case["main"] = _builder_item(p)
+                if len(repas) > 1:
+                    case["autres"] = [_builder_item(x) for x in repas[1:]]
+                else:
+                    case["main"].pop("parts", None)
             elif f"{jour}:{moment}" in off or jour > nb_jours:
                 case["persons"] = 0
             else:
@@ -301,6 +330,7 @@ def builder_from_plats(plats: list[dict], off_meals: list[str] | None = None,
         case["group"] = groups[jour]
         if jour in actifs and groups[jour] in porteurs:
             case.pop("main", None)            # repas porté par le 1er midi du groupe
+            case.pop("autres", None)
             case["accompagnements"] = []
         elif jour in actifs:
             porteurs.add(groups[jour])

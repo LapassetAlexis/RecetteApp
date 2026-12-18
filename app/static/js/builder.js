@@ -65,7 +65,7 @@
                     jour: d, moment: m,
                     persons: DEFAULT_PERS[d - 1],
                     group: m === 'midi' ? DEFAULT_GROUPS[d - 1] : null,
-                    main: null, accompagnements: [],
+                    main: null, autres: [], accompagnements: [],
                 };
             }
         }
@@ -110,10 +110,9 @@
                 const g = parseInt(c.group);
                 if (Number.isFinite(g)) cell.group = g;
             }
-            cell.main = (c.main && c.main.nom)
-                ? { notion_id: c.main.notion_id || '', nom: c.main.nom, nature: c.main.nature || 'Recette',
-                    libre: !!c.main.libre || !c.main.notion_id }
-                : null;
+            cell.main = (c.main && c.main.nom) ? platItem(c.main) : null;
+            cell.autres = Array.isArray(c.autres) ? c.autres.filter(a => a && a.nom).map(platItem) : [];
+            if (!cell.main && cell.autres.length) cell.main = cell.autres.shift();
             cell.accompagnements = Array.isArray(c.accompagnements)
                 ? c.accompagnements.filter(a => a && a.nom)
                     .map(a => ({ notion_id: a.notion_id || '', nom: a.nom, nature: a.nature || 'Recette',
@@ -121,6 +120,64 @@
                 : [];
         }
         return state;
+    }
+
+    const cloneItem = it => ({ ...it });
+    // Plat d'une case : {notion_id, nom, nature, libre[, parts]} (`parts` :
+    // parts réglées à la main quand le repas a plusieurs plats).
+    function platItem(m) {
+        const it = { notion_id: m.notion_id || '', nom: m.nom, nature: m.nature || 'Recette',
+                     libre: !!m.libre || !m.notion_id };
+        const p = parseInt(m.parts);
+        if (Number.isFinite(p) && p > 0) it.parts = Math.min(99, p);
+        return it;
+    }
+
+    // ── Plusieurs plats sur un repas ───────────────────────────────────
+    // Une case porte un plat principal (`main`, avec les accompagnements) et
+    // des plats en plus (`autres`, « Ajouter un plat »). Les convives de la case
+    // se répartissent sur les plats : convives ÷ plats, arrondi au supérieur,
+    // sauf parts réglées à la main.
+    const platsOf = c => (c.main ? [c.main, ...(c.autres || [])] : []);
+    function defaultParts(persons, n) {
+        if (n <= 1) return Math.max(0, persons);
+        return Math.max(1, Math.ceil(Math.max(0, persons) / n));
+    }
+    function partsFor(c, i) {
+        const plats = platsOf(c);
+        const it = plats[i];
+        if (!it) return 0;
+        return plats.length > 1 && it.parts > 0 ? it.parts : defaultParts(c.persons, plats.length);
+    }
+    // Parts d'un plat − / + (1..99) : le réglage devient manuel.
+    function stepParts(c, i, delta) {
+        const it = platsOf(c)[i];
+        if (!it) return c;
+        it.parts = Math.max(1, Math.min(99, partsFor(c, i) + delta));
+        return c;
+    }
+    function addPlat(c, item) {
+        if (!c.main) c.main = item;
+        else (c.autres = c.autres || []).push(item);
+        return c;
+    }
+    // Retire le plat n° i ; le principal retiré, le suivant prend sa place
+    // (et garde les accompagnements). Un plat seul n'a plus de parts propres.
+    function removePlat(c, i) {
+        const autres = c.autres || [];
+        if (i === 0) c.main = autres.length ? autres.shift() : null;
+        else autres.splice(i - 1, 1);
+        c.autres = autres;
+        if (!c.main) c.accompagnements = [];
+        else if (!autres.length) delete c.main.parts;
+        return c;
+    }
+    function clearMeal(c) { c.main = null; c.autres = []; c.accompagnements = []; }
+    // Repas de `src` recopié dans `dst` (plats, parts, accompagnements).
+    function copyMealInto(dst, src) {
+        dst.main = src.main ? cloneItem(src.main) : null;
+        dst.autres = (src.autres || []).map(cloneItem);
+        dst.accompagnements = src.accompagnements.map(cloneItem);
     }
 
     // ── Groupes de midis : 1 seul repas par groupe ─────────────────────
@@ -149,9 +206,10 @@
             const src = all.find(c => c.main);           // repas existant (actif ou non)
             if (src && src !== editor) {
                 editor.main = src.main;
+                editor.autres = src.autres || [];
                 editor.accompagnements = src.accompagnements;
             }
-            all.forEach(c => { if (c !== editor) { c.main = null; c.accompagnements = []; } });
+            all.forEach(c => { if (c !== editor) clearMeal(c); });
         }
         return state;
     }
@@ -177,7 +235,14 @@
             const on = activeDays.has(c.jour);
             const o = { jour: c.jour, moment: c.moment, persons: on ? c.persons : 0 };
             if (c.moment === 'midi') o.group = c.group;
-            if (on && c.main) o.main = { notion_id: c.main.notion_id, nom: c.main.nom, nature: c.main.nature, libre: !!c.main.libre };
+            const plats = on ? platsOf(c) : [];
+            const ser = (it, multi) => {
+                const x = { notion_id: it.notion_id, nom: it.nom, nature: it.nature, libre: !!it.libre };
+                if (multi && it.parts > 0) x.parts = it.parts;
+                return x;
+            };
+            if (plats.length) o.main = ser(plats[0], plats.length > 1);
+            if (plats.length > 1) o.autres = plats.slice(1).map(it => ser(it, true));
             o.accompagnements = on
                 ? c.accompagnements.map(a => ({ notion_id: a.notion_id, nom: a.nom,
                                                 nature: a.nature, libre: !!a.libre || !a.notion_id }))
@@ -201,7 +266,6 @@
     }
 
     // ── Copier / déplacer / restes ─────────────────────────────────────
-    const cloneItem = it => ({ ...it });
     // Case active : jour dans la période et convives > 0.
     const isActiveCell = (c, activeDays) => !!c && c.persons > 0 && activeDays.has(c.jour);
 
@@ -232,8 +296,7 @@
             for (let d = 1; d <= 7; d++) {
                 const c = state[d + ':midi'];
                 if (d !== day && c.group === cell.group && isActiveCell(c, activeDays)) {
-                    c.main = cell.main;
-                    c.accompagnements = cell.accompagnements.map(cloneItem);
+                    copyMealInto(c, cell);
                     break;
                 }
             }
@@ -276,16 +339,14 @@
         if (!src || !src.main || !dst || fromKey === toKey) return false;
         if (!mealTargets(state, activeDays, fromKey).includes(toKey)) return false;
         if (isFollowerMidi(state, activeDays, dst)) detachMidi(state, activeDays, dst.jour);
-        dst.main = cloneItem(src.main);
-        dst.accompagnements = src.accompagnements.map(cloneItem);
+        copyMealInto(dst, src);
         return true;
     }
 
     // Déplace : copie puis vide la source.
     function moveMeal(state, activeDays, fromKey, toKey) {
         if (!copyMeal(state, activeDays, fromKey, toKey)) return false;
-        state[fromKey].main = null;
-        state[fromKey].accompagnements = [];
+        clearMeal(state[fromKey]);
         return true;
     }
 
@@ -308,8 +369,7 @@
         // Source midi du même groupe que la cible : on la détache d'abord, sinon
         // la cible ne quitterait pas le repas partagé.
         detachMidi(state, activeDays, dst.jour);
-        dst.main = cloneItem(src.main);
-        dst.accompagnements = src.accompagnements.map(cloneItem);
+        copyMealInto(dst, src);
         return toKey;
     }
 
@@ -431,8 +491,7 @@
         const target = state[targetDay + ':midi'];
         if (!target || target.group === cell.group) return state;
         detachMidi(state, activeDays, day);
-        cell.main = null;
-        cell.accompagnements = [];
+        clearMeal(cell);
         cell.group = target.group;
         consolidateGroups(state, activeDays);
         return state;
@@ -464,7 +523,7 @@
             }
             if (!c.main) return `${lbl} : —`;
             const n = c.accompagnements.length;
-            return `${lbl} : ${c.main.nom}${n ? ' +' + n : ''}`;
+            return `${lbl} : ${platsOf(c).map(p => p.nom).join(' & ')}${n ? ' +' + n : ''}`;
         }).join(' · ');
     }
 
@@ -490,6 +549,7 @@
     }
 
     window.Builder = {
+        platItem, platsOf, defaultParts, partsFor, stepParts, addPlat, removePlat, clearMeal, copyMealInto,
         legendGroups, defaultStart, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
         GROUP_COLORS, BASES, NON_REPAS, parseDate, isoDate, dayInfo, isSideItem, isMainItem,
         initialState, nbDaysInitial, activeDaysFor, hydrateBuilder, midiEditorDay,
@@ -589,7 +649,10 @@
             if (ed && ed !== c.jour) {
                 const src = state[ed + ':midi'];
                 if (src.main) {
-                    h += `<div class="b-main ro">${mainLabel(src.main)}</div>`;
+                    platsOf(src).forEach((p, i) => {
+                        const parts = platsOf(src).length > 1 ? ` <small class="b-parts-ro">· ${partsFor(src, i)} parts</small>` : '';
+                        h += `<div class="b-main ro">${mainLabel(p)}${parts}</div>`;
+                    });
                     src.accompagnements.forEach(a => { h += `<div class="b-side ro"><span>${sideIcon(a)} ${esc(a.nom)}</span></div>`; });
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court}</small>`;
                 } else {
@@ -599,7 +662,23 @@
             }
         }
         if (c.main) {
-            h += `<div class="b-main">${mainLabel(c.main)}<button type="button" class="b-x" data-act="clear-main" title="Retirer" aria-label="Retirer ${esc(c.main.nom)}">✕</button></div>`;
+            // Un plat par ligne ; à partir de deux plats, ses parts (− n +).
+            const plats = platsOf(c);
+            plats.forEach((p, i) => {
+                let parts = '';
+                if (plats.length > 1 && persOpen !== key) {
+                    // Case allégée : les parts en texte ; leurs compteurs s'ouvrent
+                    // avec ceux des convives (pastille « 👤 »).
+                    parts = ` <small class="b-parts-ro">· ${partsFor(c, i)} parts</small>`;
+                } else if (plats.length > 1) {
+                    const n = partsFor(c, i);
+                    parts = `<span class="b-parts stepper stepper-xs" role="group" aria-label="Parts de ${esc(p.nom)}">`
+                        + `<button type="button" data-act="parts" data-i="${i}" data-step="-1" aria-label="Une part de moins : ${esc(p.nom)}"${n <= 1 ? ' disabled' : ''}>−</button>`
+                        + `<span class="stepper-n" title="${p.parts ? 'Parts réglées à la main' : 'Convives ÷ plats, arrondi au-dessus'}">${n}<span class="sr-only"> parts</span></span>`
+                        + `<button type="button" data-act="parts" data-i="${i}" data-step="1" aria-label="Une part de plus : ${esc(p.nom)}"${n >= 99 ? ' disabled' : ''}>+</button></span>`;
+                }
+                h += `<div class="b-main${plats.length > 1 ? ' b-plat' : ''}">${mainLabel(p)}${parts}<button type="button" class="b-x" data-act="${i ? 'rm-plat' : 'clear-main'}" data-i="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">✕</button></div>`;
+            });
             for (let i = 0; i < c.accompagnements.length; i++) {
                 const a = c.accompagnements[i];
                 h += `<div class="b-side"><span>${sideIcon(a)} ${esc(a.nom)}</span><button type="button" class="b-x" data-act="rm-side" data-i="${i}" title="Retirer" aria-label="Retirer l'accompagnement ${esc(a.nom)}">✕</button></div>`;
@@ -723,7 +802,15 @@
                 btn.addEventListener('click', () => {
                     const act = btn.dataset.act;
                     if (act === 'pick-main') window.BuilderPicker.open('main', c, renderGrid);
-                    else if (act === 'clear-main') { c.main = null; c.accompagnements = []; renderGrid(); }
+                    // ✕ du principal : le plat suivant prend sa place (accompagnements gardés).
+                    else if (act === 'clear-main') { removePlat(c, 0); renderGrid(); }
+                    else if (act === 'rm-plat') { removePlat(c, parseInt(btn.dataset.i)); renderGrid(); }
+                    else if (act === 'parts') {
+                        stepParts(c, parseInt(btn.dataset.i), parseInt(btn.dataset.step));
+                        renderGrid();
+                        const again = document.querySelector(`.b-cell[data-key="${cell.dataset.key}"] [data-act="parts"][data-i="${btn.dataset.i}"][data-step="${btn.dataset.step}"]`);
+                        if (again && !again.disabled) again.focus();
+                    }
                     else if (act === 'add-side') window.BuilderPicker.open('side', c, renderGrid);
                     else if (act === 'rm-side') { c.accompagnements.splice(parseInt(btn.dataset.i), 1); renderGrid(); }
                 });
@@ -822,6 +909,11 @@
             const c = state[fromKey];
             if (c.main && c.persons > 0 && !isFollowerMidi(state, activeDays, c)) {
                 const lt = leftoversTarget(state, activeDays, fromKey);
+                // Un plat de plus sur ce repas (deux pizzas, même recette deux fois…).
+                pop.appendChild(menuItem('➕ Ajouter un plat', () => {
+                    closeMealMenu(false);
+                    window.BuilderPicker.open('plat', c, renderGrid);
+                }));
                 pop.appendChild(menuItem('📋 Copier vers…', () => fillMealMenu(fromKey, 'copy')));
                 pop.appendChild(menuItem('➡️ Déplacer vers…', () => fillMealMenu(fromKey, 'move')));
                 pop.appendChild(menuItem(

@@ -5,7 +5,7 @@ Lancé en sous-processus par `conftest.py` :
     python -m tests.e2e.fake_notion <chemin_base> <port>
 
 Le module remplace les méthodes du client Notion partagé (`app.deps.notion`)
-par un catalogue de 12 recettes en mémoire (dont une au nom piégé
+par un catalogue de 13 recettes en mémoire (dont une au nom piégé
 `Salade "César" <b>x</b>`), enregistre leurs ingrédients dans le cache local
 (base SQLite temporaire) puis démarre uvicorn. Aucun appel réseau.
 """
@@ -33,7 +33,7 @@ def _recette(rid, nom, repas=("Plat",), base=(), nature="Recette", tags=(), note
     }
 
 
-# Catalogue : 12 recettes. Les ingrédients sont choisis pour les parcours :
+# Catalogue : 13 recettes. Les ingrédients sont choisis pour les parcours :
 # « tomates » en grammes (bœuf) ET à la pièce (quiche) donnent deux lignes
 # distinctes dans la liste de courses (B7).
 RECETTES = [
@@ -50,6 +50,8 @@ RECETTES = [
     # Sous-recettes : la pizza utilise la pâte (recette entière, base 4).
     _recette("pp", "Pâte à pizza", repas=(), nature="Ingrédient"),
     _recette("pz", "Pizza 4 fromages"),
+    # Deuxième pizza (plusieurs plats sur un repas) : même pâte.
+    _recette("pr", "Pizza reine"),
 ]
 
 INGREDIENTS = {
@@ -76,6 +78,8 @@ INGREDIENTS = {
     "pz": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 4}},
            {"nom": "mozzarella", "quantite": "250", "unite": "g"},
            {"nom": "gorgonzola", "quantite": "100", "unite": "g"}],
+    "pr": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 4}},
+           {"nom": "jambon", "quantite": "4", "unite": "tranches"}],
 }
 
 # Durées (cache local) : « 25 min + 1 h 30 (pâte à pizza) » sur la fiche de la pizza.

@@ -126,8 +126,8 @@ def test_filtres_du_picker_et_nom_piege(B, page: Page):
             esc: window.Common.esc('Salade "César" <b>x</b>'),
         };
     }""")
-    assert r["total"] == 12
-    assert "Tarte aux pommes" not in r["plats"] and len(r["plats"]) == 11
+    assert r["total"] == 13
+    assert "Tarte aux pommes" not in r["plats"] and len(r["plats"]) == 12
     assert sorted(r["accomp"]) == ["Haricots verts sautés", "Riz", "Soupe de potiron"]
     assert r["cesar"] == ['Salade "César" <b>x</b>']
     assert r["rapide"] == ["Poulet rôti"]
@@ -157,3 +157,45 @@ def test_convives_globaux_et_meme_repas(B):
     assert r["mardi"] == "Poulet" and r["g1"] != 1
     assert r["resume"] == "Midi : Poulet · Soir : —"
     assert r["ouvert"] == 1                     # aujourd'hui hors période : 1er jour à remplir
+
+
+def test_plusieurs_plats_parts_serialisation_et_copie(B):
+    r = B("""
+        const s = B.initialState(), days = B.activeDaysFor(2);
+        const it = (id, nom) => ({notion_id: id, nom, nature: 'Recette'});
+        const c = s['1:soir'];
+        c.persons = 5;
+        c.main = it('pz', 'Pizza 4 fromages');
+        c.accompagnements = [it('sv', 'Salade')];
+        B.addPlat(c, it('pz', 'Pizza 4 fromages'));          // même recette deux fois
+        B.addPlat(c, it('pr', 'Pizza reine'));
+        const defaut = [0, 1, 2].map(i => B.partsFor(c, i));   // 5 ÷ 3 → 2
+        B.stepParts(c, 2, 2);                                 // reine : 4 parts
+        const ser = B.serialize(s, days).find(x => x.jour === 1 && x.moment === 'soir');
+        const re = B.hydrateBuilder(B.initialState(), [ser])['1:soir'];
+        B.copyMeal(s, days, '1:soir', '2:soir');
+        const copie = B.platsOf(s['2:soir']).map(p => p.nom);
+        B.removePlat(c, 0);                                   // le principal retiré
+        const apres = {plats: B.platsOf(c).map(p => p.nom), accs: c.accompagnements.length};
+        B.removePlat(c, 1);
+        return {defaut, ser, rePlats: B.platsOf(re).map(p => [p.nom, p.parts || 0]), copie, apres,
+                seul: B.platsOf(c).map(p => [p.nom, 'parts' in p]), resume: B.daySummary(s, days, 2)};
+    """)
+    assert r["defaut"] == [2, 2, 2]
+    assert r["ser"]["main"] == {"notion_id": "pz", "nom": "Pizza 4 fromages", "nature": "Recette", "libre": False}
+    assert [a["nom"] for a in r["ser"]["autres"]] == ["Pizza 4 fromages", "Pizza reine"]
+    assert r["ser"]["autres"][1]["parts"] == 4
+    assert r["rePlats"] == [["Pizza 4 fromages", 0], ["Pizza 4 fromages", 0], ["Pizza reine", 4]]
+    assert r["copie"] == ["Pizza 4 fromages", "Pizza 4 fromages", "Pizza reine"]
+    assert r["apres"] == {"plats": ["Pizza 4 fromages", "Pizza reine"], "accs": 1}
+    assert r["seul"] == [["Pizza 4 fromages", False]]
+    assert "Pizza 4 fromages & Pizza 4 fromages & Pizza reine" in r["resume"]
+
+
+def test_un_plat_seul_serialise_comme_avant(B):
+    r = B("""
+        const s = B.initialState(), days = B.activeDaysFor(1);
+        s['1:soir'].main = {notion_id: 'p1', nom: 'Poulet', nature: 'Recette', parts: 3};
+        return B.serialize(s, days).find(x => x.jour === 1 && x.moment === 'soir');
+    """)
+    assert "autres" not in r and "parts" not in r["main"]

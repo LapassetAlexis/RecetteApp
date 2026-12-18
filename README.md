@@ -103,7 +103,11 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 1. Choisir la période (**Du** / **Au**).
 2. Dans chaque case midi/soir, **+ choisir un repas** ouvre le sélecteur de
    recettes (recherche par nom, filtres par nature et base). **+ accompagnement** ajoute
-   un ou plusieurs accompagnements.
+   un ou plusieurs accompagnements. **⋯ → ➕ Ajouter un plat** met plusieurs plats
+   principaux sur le même repas (deux pizzas, ou deux fois la même recette).
+   Les convives du repas se répartissent sur les plats : convives ÷ plats,
+   arrondi au supérieur (5 convives, 2 pizzas → 3 + 3), réglable plat par plat
+   avec la pastille **👤**.
 3. Régler le nombre de personnes de chaque repas (0 = absent, la case est ignorée).
 4. Les midis d'un même groupe (G1, G2…, même couleur) partagent le plat du
    premier midi rempli : on cuisine une fois pour plusieurs jours.
@@ -116,6 +120,9 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 
 - **↻ Changer** un repas pour une autre recette.
 - **➕ accompagnement** / **✕** pour composer les accompagnements.
+- **⋯ → ＋ Ajouter un plat**, **👤 Parts par plat…**, **✕ Retirer** : plusieurs
+  plats sur un repas ; la liste de courses, la nutrition et **🍳 Cuisiner…**
+  (choix du plat) tiennent compte de chacun.
 - **➕ Repas libre** : un plat qui n'existe pas encore en base (nom + quelques
   ingrédients), créé dans Notion et placé dans la case.
 - **➕ Nouvelle brique** : un composant simple (steak, riz…) réutilisable, placé

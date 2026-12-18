@@ -26,7 +26,7 @@ from app.services.planning import (
     recipe_rows,
     week_label,
 )
-from app.services.planning_batch import MEAL_ACTIONS, alternatives, apply_meals_batch, parse_slots, resolve_meal_action
+from app.services.planning_batch import alternatives, apply_meals_batch, parse_meal_body, resolve_meal_action
 from app.services.planning_construire import (
     copy_data,
     editable_planning,
@@ -243,8 +243,12 @@ async def api_planning_meals(planning_id: int, request: Request):
 
     Corps JSON :
       {"slots": [{"jour": 1-7, "moment": "midi"|"soir", "persons": int?}, ...],
-       "action": "set_main" | "add_side" | "remove_side",
-       "nom": str,            # recette (plat ou accompagnement)
+       "action": "set_main" | "add_plat" | "remove_plat" | "set_parts"
+                 | "add_side" | "remove_side",
+       "nom": str,            # recette (plat ou accompagnement) ; inutile pour
+                              # remove_plat et set_parts
+       "index": int?,         # plat visé du repas (0 = principal, défaut)
+       "parts": [int]?,       # set_parts : parts de chaque plat (1..99), [] = défaut
        "remplace": str?}      # add_side : accompagnement à retirer d'abord
 
     - set_main : remplace le plat principal de chaque créneau (accompagnements
@@ -252,6 +256,8 @@ async def api_planning_meals(planning_id: int, request: Request):
       convives = `persons` du slot, sinon ceux du jour, sinon du planning.
       Sert aussi à l'ajout depuis une fiche recette (L11). Un nom inconnu du
       catalogue Notion devient un repas libre.
+    - add_plat / remove_plat / set_parts : plusieurs plats sur un repas
+      (deux pizzas un soir) ; les convives se répartissent sur les plats.
     - add_side / remove_side : sur des créneaux qui ont déjà un plat.
 
     Toutes les mutations sont appliquées en mémoire, la liste de courses est
@@ -260,22 +266,15 @@ async def api_planning_meals(planning_id: int, request: Request):
     Réponse : {"success": true, "liste_courses": [...], "plats": [...]} ;
     erreurs : {"error": "..."} avec un statut 400 (corps invalide),
     404 (planning ou repas introuvable) ou 500."""
-    body = await lire_json(request)
-    slots = parse_slots(body.get("slots"))
-    action = body.get("action")
-    nom = str(body.get("nom") or "").strip()
-    remplace = str(body.get("remplace") or "").strip()
-    if slots is None or action not in MEAL_ACTIONS or not nom:
-        return erreur("Paramètres invalides (slots jour 1-7 / moment midi|soir, action, nom)")
+    q = parse_meal_body(await lire_json(request))
+    if q is None:
+        return erreur("Paramètres invalides (slots jour 1-7 / moment midi|soir, action, nom, index, parts)")
 
     try:
         # Lecture Notion hors verrou, puis relecture + mutation + écriture sous verrou.
-        resolved = await resolve_meal_action(action, nom)
+        resolved = await resolve_meal_action(q["action"], q["nom"])
         res = await refresh_shopping_and_save(
-            planning_id,
-            lambda planning, data: apply_meals_batch(
-                planning, data, slots, action, nom, remplace, resolved),
-        )
+            planning_id, lambda planning, data: apply_meals_batch(planning, data, resolved=resolved, **q))
         return depuis_service(res, 404)
     except Exception as e:
         logger.exception("Erreur modification groupée des repas")
@@ -283,12 +282,13 @@ async def api_planning_meals(planning_id: int, request: Request):
 
 
 @router.get("/api/alternatives/{planning_id}")
-async def api_alternatives(planning_id: int):
-    """Retourne les recettes disponibles non utilisées dans ce planning."""
+async def api_alternatives(planning_id: int, tous: int = 0):
+    """Retourne les recettes disponibles non utilisées dans ce planning
+    (`?tous=1` : y compris celles déjà au planning, pour « Ajouter un plat »)."""
     planning = await db.get_planning_with_recipes(planning_id)
     if not planning:
         return erreur("Planning introuvable", 404)
-    used_names = {r["recipe_name"] for r in planning.get("recipes", [])}
+    used_names = set() if tous else {r["recipe_name"] for r in planning.get("recipes", [])}
     try:
         # Toutes les recettes Notion (briques comprises), hors celles déjà prises.
         recettes = await notion.get_all_recipes()

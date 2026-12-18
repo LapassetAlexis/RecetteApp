@@ -537,6 +537,10 @@ a.meal-warn:hover { background:#f9e0c4; }
 .stepper button:hover:not(:disabled) { background:var(--accent-soft); }
 .stepper button:disabled { color:var(--line-strong); cursor:default; }
 .stepper-n { min-width:2.5em; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+/* Compteur compact (parts d'un plat dans une case repas) ; 44 px au doigt. */
+.stepper-xs button { width:32px; height:32px; font-size:1rem; }
+.stepper-xs .stepper-n { min-width:1.6em; font-size:var(--fs-sm); }
+@media (pointer: coarse) { .stepper-xs button { width:44px; height:44px; } }
 
 /* Contrôle segmenté (role="tablist") : vues, onglets, filtres. */
 .seg { display:flex; gap:var(--sp-1); padding:var(--sp-1); border-radius:var(--r-md); background:var(--surface-2); overflow-x:auto; }

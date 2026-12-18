@@ -15,6 +15,7 @@ import logging
 from app.deps import db, notion
 from app.services.planning import set_main
 from app.services.planning_batch import brique_ingredients, parse_slots, place_brique_repas
+from app.services.repas import premiers_par_creneau
 from app.services.shopping import ingredients_to_text, refresh_shopping_and_save
 from app.text_utils import parse_ingredient_lines
 
@@ -36,7 +37,7 @@ def slots_from_body(body: dict) -> list[tuple[int, str]] | None:
 
 def _cibles(data: dict, slots: list[tuple[int, str]]) -> list[dict] | None:
     """Repas visés dans `data["plats"]`, ou None si l'un manque."""
-    by_slot = {(p.get("jour"), p.get("moment")): p for p in data.get("plats") or []}
+    by_slot = premiers_par_creneau(data.get("plats") or [])   # plat principal
     cibles = [by_slot.get(s) for s in slots]
     return cibles if all(cibles) else None
 

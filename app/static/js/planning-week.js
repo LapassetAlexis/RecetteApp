@@ -39,8 +39,9 @@
     }
 
     // Ouvre la modale en mode « changer le repas » pour la sélection courante.
-    function openChange(ctx) {
-        sideMode = false; addMode = false; document.querySelector('#modal h3').textContent = '↻ Changer';
+    function openChange(ctx, index) {
+        sideMode = false; addMode = false; platMode = false; changeIndex = index || 0;
+        document.querySelector('#modal h3').textContent = '↻ Changer';
         $('modal-ctx').textContent = ctx;
         openModal();
         $('alt-list').innerHTML = '<p class="empty">⏳</p>';
@@ -49,7 +50,7 @@
     // Créneau vide de la période : même modale, `set_main` crée le plat.
     function openAdd(jour, m) {
         selection = [{jours: [jour], m}];
-        sideMode = false; addMode = true;
+        sideMode = false; addMode = true; platMode = false; changeIndex = 0;
         document.querySelector('#modal h3').textContent = '＋ Ajouter un repas';
         $('modal-ctx').textContent = dayLong(jour) + ' ' + ((DAY_LABELS[jour - 1] || {}).date || '') + ' — ' + m;
         openModal();
@@ -63,8 +64,25 @@
     // addMode : créneau encore vide (pas de repas libre avec ingrédients ni de
     // brique : ces deux créations ne visent que des créneaux déjà remplis).
     let sideMode = false, sideSlot = null, sideReplace = null, addMode = false;
+    // platMode : « Ajouter un plat » (un plat de plus sur le repas, même une
+    // recette déjà au planning) ; changeIndex : plat visé par « Changer ».
+    let platMode = false, changeIndex = 0;
+    function openPlatPicker(slot) {
+        sideMode = false; addMode = false; platMode = true; sideSlot = slot; changeIndex = 0;
+        $('modal-ctx').textContent = slotLabel(slot) + ' — un plat de plus';
+        document.querySelector('#modal h3').textContent = '＋ Ajouter un plat';
+        openModal();
+        $('alt-list').innerHTML = '<p class="empty">⏳</p>';
+        loadAlternatives();
+    }
+    async function addPlat(slot, nom) {
+        if (await batchMeals([slot], 'add_plat', nom)) window.location.reload();
+    }
+    async function platAction(slot, action, extra) {
+        if (await batchMeals([slot], action, '', extra)) window.location.reload();
+    }
     function openSidePicker(slot, replace) {
-        sideMode = true; addMode = false; sideSlot = slot; sideReplace = replace || null;
+        sideMode = true; addMode = false; platMode = false; sideSlot = slot; sideReplace = replace || null;
         $('modal-ctx').textContent = slotLabel(slot) + ' — accompagnement';
         document.querySelector('#modal h3').textContent = replace ? '🥦 Changer l\'accompagnement' : '🥦 Ajouter un accompagnement';
         openModal();
@@ -106,7 +124,7 @@
         const el = $('alt-list');
         let d;
         try {
-            d = await requestJson(`/api/alternatives/${pid}`);
+            d = await requestJson(`/api/alternatives/${pid}${platMode ? '?tous=1' : ''}`);
         } catch (e) {
             d = {error: 'Erreur réseau'};
         }
@@ -142,7 +160,11 @@
             btn.className = 'btn btn-sm btn-primary selt';
             btn.textContent = 'Choisir';
             btn.setAttribute('aria-label', 'Choisir ' + a.nom);
-            btn.addEventListener('click', () => { if (sideMode) { setSide(sideSlot, a.nom); } else { replaceMeals(a.nom); } });
+            btn.addEventListener('click', () => {
+                if (sideMode) setSide(sideSlot, a.nom);
+                else if (platMode) addPlat(sideSlot, a.nom);
+                else replaceMeals(a.nom);
+            });
             row.appendChild(btn);
             return row;
         }));
@@ -150,7 +172,7 @@
     }
     async function replaceMeals(n) {
         $('alt-list').innerHTML = '<p class="empty">⏳ Mise à jour...</p>';
-        if (await batchMeals(selection, 'set_main', n)) window.location.reload();
+        if (await batchMeals(selection, 'set_main', n, changeIndex ? {index: changeIndex} : null)) window.location.reload();
         else loadAlternatives();
     }
 
@@ -171,7 +193,7 @@
         // Libre : plat (crée une recette minimale) OU accompagnement (simple titre
         // sans recette, rappelé dans la liste de courses).
         $('free-meal').style.display = 'block';
-        $('free-toggle').textContent = sideMode ? '➕ Accompagnement libre' : '➕ Repas libre';
+        $('free-toggle').textContent = sideMode ? '➕ Accompagnement libre' : (platMode ? '➕ Plat libre' : '➕ Repas libre');
         $('free-form').style.display = 'none';
         $('free-nom').value = '';
         $('free-nom').placeholder = sideMode
@@ -179,12 +201,12 @@
             : 'Nom du repas (ex. Steak + haricots verts)';
         // Pas d'ingrédients pour un accompagnement libre ni pour un créneau vide
         // (repas libre par son seul nom) : rien n'est créé en base.
-        const simple = sideMode || addMode;
+        const simple = sideMode || addMode || platMode;
         $('free-ings').style.display = simple ? 'none' : 'block';
         $('free-go').textContent = simple ? 'Ajouter' : 'Créer et placer';
         $('free-ings').value = '';
         // Brique : plat ou accompagnement d'un créneau déjà rempli.
-        $('brique-box').style.display = addMode ? 'none' : 'block';
+        $('brique-box').style.display = (addMode || platMode) ? 'none' : 'block';
         $('brique-form').style.display = 'none';
         $('brique-nom').value = '';
         $('brique-qte').value = '';
@@ -207,6 +229,13 @@
             if (!sideSlot) { toast('Aucun créneau sélectionné', 'error'); return; }
             this.disabled = true; this.textContent = '⏳ Ajout...';
             await setSide(sideSlot, nom);   // recharge la page si l'ajout a réussi
+            this.disabled = false; this.textContent = 'Ajouter';
+            return;
+        }
+        // Plat de plus, libre : son seul nom (rappelé dans la liste de courses).
+        if (platMode) {
+            this.disabled = true; this.textContent = '⏳ Ajout...';
+            await addPlat(sideSlot, nom);   // recharge la page si l'ajout a réussi
             this.disabled = false; this.textContent = 'Ajouter';
             return;
         }
@@ -269,8 +298,8 @@
         document.querySelectorAll('.meal').forEach(cell => {
             const moment = cell.dataset.moment;
             const jours = (cell.dataset.jours || '').split(',').filter(Boolean).map(Number);
-            const nameEl = cell.querySelector('.meal-name');
-            let txt = nameEl ? nameEl.textContent.trim() : '';
+            // Plusieurs plats : « Pizza 4 fromages & Pizza reine ».
+            let txt = [...cell.querySelectorAll('.meal-name')].map(n => n.textContent.trim()).join(' & ');
             cell.querySelectorAll('.meal-side .side-txt').forEach(side => {
                 txt += ' ' + side.textContent.trim().replace(/\s+/g, ' ');
             });
@@ -297,7 +326,7 @@
         const fine = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
         modalHandle = modal($('modal'), {
             initialFocus: fine ? '#flt' : '.modal-x',
-            onClose: () => { modalHandle = null; sideMode = false; addMode = false; sideSlot = null; },
+            onClose: () => { modalHandle = null; sideMode = false; addMode = false; platMode = false; sideSlot = null; changeIndex = 0; },
         });
     }
     function closeModal() {
@@ -316,7 +345,7 @@
     };
     document.querySelectorAll('.meal-ch').forEach(b => b.onclick = function () {
         selection = [{jours: parseJours(this), m: this.dataset.moment}];
-        openChange(slotLabel(selection[0]));
+        openChange(slotLabel(selection[0]), Number(this.dataset.i || 0));
     });
     document.querySelectorAll('.meal-add').forEach(b => b.onclick = function () {
         openAdd(Number(this.dataset.jour), this.dataset.moment);
@@ -326,11 +355,74 @@
     document.querySelectorAll('.side-add').forEach(b => b.onclick = function () { openSidePicker(slotOf(this)); });
     document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () { openSidePicker(slotOf(this), this.dataset.nom); });
     document.querySelectorAll('.side-rm').forEach(b => b.onclick = function () { removeSide(slotOf(this), this.dataset.nom); });
+    // Plusieurs plats : ajouter, retirer, parts d'un plat (− / +).
+    document.querySelectorAll('.plat-add').forEach(b => b.onclick = function () { openPlatPicker(slotOf(this)); });
+    document.querySelectorAll('.plat-rm').forEach(b => b.onclick = function () {
+        platAction(slotOf(this), 'remove_plat', {index: Number(this.dataset.i)});
+    });
+    document.querySelectorAll('.plat-parts-open').forEach(b => b.onclick = function () { openParts(this); });
+
+    // ── Parts par plat (feuille) : un compteur par plat, une seule requête ──
+    let partsSlot = null, partsHandle = null;
+    function openParts(item) {
+        const sheet = $('parts-sheet');
+        const cell = item.closest('.meal');
+        partsSlot = slotOf(item);
+        const plats = [...cell.querySelectorAll('.meal-plat')];
+        const total = plats.reduce((n, li) => n + Number(li.dataset.parts), 0);
+        $('parts-info').textContent = slotLabel(partsSlot) + ' — ' + plats.length + ' plats, ' + total + ' parts en tout.';
+        const list = $('parts-list');
+        list.replaceChildren(...plats.map((li, i) => {
+            const row = document.createElement('div');
+            row.className = 'parts-l';
+            const nom = document.createElement('span');
+            nom.textContent = li.dataset.nom;
+            const st = document.createElement('span');
+            st.className = 'stepper';
+            st.setAttribute('role', 'group');
+            st.setAttribute('aria-label', 'Parts de ' + li.dataset.nom);
+            const n = document.createElement('span');
+            n.className = 'stepper-n';
+            n.dataset.i = i;
+            n.textContent = li.dataset.parts;
+            const bouton = (txt, d, label) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = txt;
+                b.setAttribute('aria-label', label + ' : ' + li.dataset.nom);
+                b.addEventListener('click', () => {
+                    n.textContent = Math.max(1, Math.min(99, Number(n.textContent) + d));
+                    sync();
+                });
+                return b;
+            };
+            const moins = bouton('−', -1, 'Une part de moins'), plus = bouton('+', 1, 'Une part de plus');
+            const sync = () => { moins.disabled = Number(n.textContent) <= 1; plus.disabled = Number(n.textContent) >= 99; };
+            sync();
+            st.append(moins, n, plus);
+            row.append(nom, st);
+            return row;
+        }));
+        partsHandle = modal(sheet, {
+            initialFocus: '#parts-ok',
+            onClose: () => { sheet.hidden = true; partsHandle = null; partsSlot = null; },
+        });
+    }
+    async function saveParts(parts) {
+        const btn = $('parts-ok');
+        btn.disabled = true;
+        if (await batchMeals([partsSlot], 'set_parts', '', {parts})) { window.location.reload(); return; }
+        btn.disabled = false;
+    }
+    $('parts-ok').addEventListener('click', () => saveParts([...$('parts-list').querySelectorAll('.stepper-n')].map(n => Number(n.textContent))));
+    $('parts-egal').addEventListener('click', () => saveParts([]));
+    document.querySelectorAll('[data-parts-close]').forEach(b => b.addEventListener('click', () => { if (partsHandle) partsHandle.close(); }));
 
     // ── Menus « ⋯ » (semaine, liste de courses, chaque repas) ───────────
     menu($('pl-more'), $('pl-menu'));
     menu($('shop-menu-btn'), $('shop-menu'));
     document.querySelectorAll('.meal-more').forEach(b => menu(b, b.parentElement.querySelector('.meal-menu')));
+    document.querySelectorAll('.meal-cook-more').forEach(b => menu(b, b.parentElement.querySelector('.meal-cook-menu')));
 
     // Sélection groupée : cases masquées tant que « Sélectionner » n'est pas actif.
     $('btn-select')?.addEventListener('click', function () {

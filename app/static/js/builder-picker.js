@@ -13,7 +13,7 @@
     let CATALOGUE = [];
     let catStatus = 'loading';   // 'loading' | 'ready' | 'error'
     let catError = '';
-    let pkMode = 'main';   // 'main' ou 'side'
+    let pkMode = 'main';   // 'main', 'plat' (un plat de plus sur le repas) ou 'side'
     let pkCell = null;
     let pkNature = '';     // '', 'Recette', 'Ingrédient'
     let pkBase = '';       // '' ou une base
@@ -94,7 +94,7 @@
             const free = document.createElement('button');
             free.type = 'button';
             free.className = 'btn btn-ghost pk-free';
-            const lbl = pkMode === 'main' ? '📝 Repas libre' : '📝 Accompagnement libre';
+            const lbl = pkMode === 'side' ? '📝 Accompagnement libre' : '📝 Repas libre';
             free.innerHTML = `${lbl} : « <strong>${esc(rawQ)}</strong> » <small>(sans recette, ingrédients à acheter à la main)</small>`;
             free.addEventListener('click', () => chooseFree(rawQ));
             list.appendChild(free);
@@ -119,7 +119,7 @@
         }
         const today = new Date();
         const items = sortCatalogue(filterCatalogue(CATALOGUE, {
-            mode: pkMode, nature: pkNature, base: pkBase, q: rawQ, extra: pkExtra, today,
+            mode: pkMode === 'side' ? 'side' : 'main', nature: pkNature, base: pkBase, q: rawQ, extra: pkExtra, today,
         }));
         if (!items.length) {
             const msg = list.childElementCount ? 'Aucune recette existante.' : 'Aucun résultat.';
@@ -158,7 +158,7 @@
     function open(mode, cell, cb) {
         pkMode = mode; pkCell = cell; pkNature = ''; pkBase = ''; pkExtra = new Set();
         pkShown = PICKER_PAGE; onChange = cb || null;
-        $('pk-title').textContent = mode === 'main' ? 'Choisir le repas principal' : 'Choisir un accompagnement';
+        $('pk-title').textContent = { main: 'Choisir le repas principal', plat: 'Ajouter un plat' }[mode] || 'Choisir un accompagnement';
         $('pk-search').value = '';
         $('pk-plus').hidden = true;
         $('pk-toggle').setAttribute('aria-expanded', 'false');
@@ -184,6 +184,7 @@
     function apply(item, isDup) {
         if (!pkCell) return;
         if (pkMode === 'main') pkCell.main = item;
+        else if (pkMode === 'plat') window.Builder.addPlat(pkCell, item);   // même recette deux fois : permis
         else if (!pkCell.accompagnements.some(isDup)) pkCell.accompagnements.push(item);
         const cb = onChange;
         close();

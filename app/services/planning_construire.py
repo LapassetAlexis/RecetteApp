@@ -7,6 +7,7 @@ import json
 from app.deps import db, notion
 from app.services.planning import build_plat, build_side, nb_jours_periode
 from app.services.planning_builder import builder_from_plats, parse_builder_meals
+from app.services.repas import repartir
 from app.services.shopping import collect_shopping
 from app.services.shopping_list import finalize_items, purge_orphans
 from app.text_utils import merge_ingredients
@@ -37,18 +38,19 @@ def plats_from_cases(actives: list[dict], by_id: dict[str, dict]) -> list[dict]:
 
     plats: list[dict] = []
     for c in actives:
-        if c["moment"] == "midi":
-            src = midi_group_meal.get(c["group"])
-            if not src:
-                continue  # aucun midi rempli dans ce groupe
-            main_item, accs = src["main"], src["accompagnements"]
-        else:
-            if not c["main"]:
-                continue
-            main_item, accs = c["main"], c["accompagnements"]
-        plat = build_plat(main_item, c["jour"], c["moment"], c["persons"], by_id)
-        plat["accompagnements"] = [build_side(a, by_id) for a in accs]
-        plats.append(plat)
+        src = midi_group_meal.get(c["group"]) if c["moment"] == "midi" else c
+        if not src or not src["main"]:
+            continue  # case (ou groupe de midis) sans plat principal
+        # Plat principal, puis les plats en plus (« Ajouter un plat ») : les
+        # convives de la case se répartissent sur les plats.
+        repas = [build_plat(it, c["jour"], c["moment"], c["persons"], by_id)
+                 for it in [src["main"], *src.get("autres", [])]]
+        for plat, it in zip(repas, [src["main"], *src.get("autres", [])], strict=True):
+            if len(repas) > 1 and it.get("parts"):
+                plat["parts"] = it["parts"]
+        repas[0]["accompagnements"] = [build_side(a, by_id) for a in src["accompagnements"]]
+        repartir(repas, c["persons"])
+        plats.extend(repas)
     return plats
 
 
