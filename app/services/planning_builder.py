@@ -5,6 +5,7 @@ groupes de midis compris."""
 
 import json
 
+from app.services import unites
 from app.services.planning import plat_accompagnements
 from app.services.repas import convives_du_repas, repas_par_creneau
 
@@ -16,8 +17,8 @@ def parse_builder_meals(raw: str) -> list[dict]:
     group (int, midis uniquement), main {notion_id, nom, nature} | None,
     autres [plat, ...] (plats en plus du principal), accompagnements
     [{notion_id, nom}, ...]}. Un plat peut porter `parts` (> 0, réglées à la
-    main). Les entrées invalides sont ignorées ; retourne [] si le champ est
-    vide/illisible."""
+    main) et, pour une recette à l'unité, `unite` et `unites`. Les entrées
+    invalides sont ignorées ; retourne [] si le champ est vide/illisible."""
     if not raw or not raw.strip():
         return []
     try:
@@ -48,6 +49,7 @@ def parse_builder_meals(raw: str) -> list[dict]:
             parts = 0
         if parts > 0:
             it["parts"] = min(parts, 99)
+        unites.vers_item(v, it)
         return it
 
     def _items(raw) -> list[dict]:
@@ -68,7 +70,8 @@ def parse_builder_meals(raw: str) -> list[dict]:
             persons = max(0, int(c.get("persons", 0)))
         except (TypeError, ValueError):
             persons = 0
-        accs = [{k: v for k, v in a.items() if k != "parts"} for a in _items(c.get("accompagnements"))]
+        accs = [{k: v for k, v in a.items() if k not in ("parts", "unite", "unites")}
+                for a in _items(c.get("accompagnements"))]
         main = _item(c.get("main"))
         autres = _items(c.get("autres"))
         if main is None and autres:   # principal retiré : le plat suivant le devient
@@ -102,6 +105,7 @@ def _builder_item(src: dict) -> dict:
         parts = 0
     if parts > 0:
         it["parts"] = parts
+    unites.vers_item(src, it)
     return it
 
 

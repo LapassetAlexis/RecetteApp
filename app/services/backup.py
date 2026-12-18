@@ -119,6 +119,8 @@ def _check_enriched(i: int, e: Any) -> dict[str, Any]:
     for col in ("cuisson_minutes", "base_servings"):
         if e.get(col) is not None and not _is_int(e[col]):
             raise BackupError(f"{where} : {col} entier attendu")
+    if e.get("unite") is not None and not isinstance(e["unite"], str):
+        raise BackupError(f"{where} : unite texte attendu")
     return e
 
 

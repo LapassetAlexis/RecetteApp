@@ -4,16 +4,9 @@ import json
 
 from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
-from app.services import sous_recettes
+from app.services import sous_recettes, unites
 from app.services.planning import plat_accompagnements
-from app.services.repas import repas_par_creneau
-
-
-def _parts(p: dict) -> int:
-    try:
-        return max(0, int(p.get("persons") or 0))
-    except (TypeError, ValueError):
-        return 0
+from app.services.repas import convives_du_repas, repas_par_creneau
 
 
 async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = None) -> dict | None:
@@ -74,14 +67,19 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
         """Nutrition d'une part du repas, ou None si non estimable : moyenne
         des plats pondérée par leurs parts (deux pizzas pour quatre = une
         demi-pizza de chaque par convive), plus une part de chaque
-        accompagnement."""
-        plats_est = [(per_recipe[p["notion_id"]], max(1, _parts(p))) for p in repas
+        accompagnement. Avec un plat à l'unité, ce sont les unités prévues
+        qui se partagent entre les convives."""
+        plats_est = [(per_recipe[p["notion_id"]], max(1, unites.parts_mangees(p))) for p in repas
                      if p.get("notion_id") in per_recipe]
         sides = [per_recipe[a["notion_id"]] for a in plat_accompagnements(repas[0])
                  if a.get("notion_id") in per_recipe]
         if not plats_est and not sides:
             return None
         poids = sum(w for _n, w in plats_est) or 1
+        if any(p.get("unite") for p in repas):
+            # Plats à l'unité : les unités prévues (2 pizzas de 2 parts) se
+            # partagent entre les convives du repas.
+            poids = convives_du_repas(repas) or poids
         return {k: sum((n.get(k, 0) or 0) * w for n, w in plats_est) / poids
                 + sum((n.get(k, 0) or 0) for n in sides) for k in _KEYS}
 

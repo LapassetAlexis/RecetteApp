@@ -56,6 +56,7 @@
                 <button type="button" id="srv-plus" aria-label="Une personne de plus">+</button>
             </div>
         </div>
+        {% if unite %}<p class="muted-sm rd-note">Recette pour 1 {{ unite }} entière = {{ base_servings }} part{{ 's' if base_servings > 1 }} (nutrition par part).</p>{% endif %}
         {% set sr_par_id = {} %}{% for s in sous_recettes or [] %}{% set _ = sr_par_id.update({s.id: s}) %}{% endfor %}
         <ul class="ing-list">
             {% for i in ingredients %}

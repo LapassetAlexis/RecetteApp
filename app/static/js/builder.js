@@ -122,6 +122,10 @@
         return state;
     }
 
+    // Plat à l'unité : « 1 pizza », « 2 pizzas ».
+    const UNITES_MAX = 20;
+    const plurielUnite = (u, n) => (n > 1 && !/[sxz]$/i.test(u) ? u + 's' : u);
+    const uniteLabel = it => `${it.unites || 1} ${plurielUnite(it.unite, it.unites || 1)}`;
     const cloneItem = it => ({ ...it });
     // Plat d'une case : {notion_id, nom, nature, libre[, parts]} (`parts` :
     // parts réglées à la main quand le repas a plusieurs plats).
@@ -130,7 +134,19 @@
                      libre: !!m.libre || !m.notion_id };
         const p = parseInt(m.parts);
         if (Number.isFinite(p) && p > 0) it.parts = Math.min(99, p);
+        // Recette à l'unité (« pizza ») : le plat se compte en unités (1 par défaut).
+        if (m.unite) {
+            it.unite = String(m.unite);
+            const u = parseInt(m.unites);
+            it.unites = Number.isFinite(u) && u > 0 ? Math.min(UNITES_MAX, u) : 1;
+        }
         return it;
+    }
+    function stepUnites(c, i, delta) {
+        const it = platsOf(c)[i];
+        if (!it || !it.unite) return c;
+        it.unites = Math.max(1, Math.min(UNITES_MAX, (it.unites || 1) + delta));
+        return c;
     }
 
     // ── Plusieurs plats sur un repas ───────────────────────────────────
@@ -239,6 +255,7 @@
             const ser = (it, multi) => {
                 const x = { notion_id: it.notion_id, nom: it.nom, nature: it.nature, libre: !!it.libre };
                 if (multi && it.parts > 0) x.parts = it.parts;
+                if (it.unite) { x.unite = it.unite; x.unites = it.unites || 1; }
                 return x;
             };
             if (plats.length) o.main = ser(plats[0], plats.length > 1);
@@ -549,7 +566,7 @@
     }
 
     window.Builder = {
-        platItem, platsOf, defaultParts, partsFor, stepParts, addPlat, removePlat, clearMeal, copyMealInto,
+        platItem, platsOf, defaultParts, partsFor, stepParts, stepUnites, uniteLabel, addPlat, removePlat, clearMeal, copyMealInto,
         legendGroups, defaultStart, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
         GROUP_COLORS, BASES, NON_REPAS, parseDate, isoDate, dayInfo, isSideItem, isMainItem,
         initialState, nbDaysInitial, activeDaysFor, hydrateBuilder, midiEditorDay,
@@ -650,7 +667,8 @@
                 const src = state[ed + ':midi'];
                 if (src.main) {
                     platsOf(src).forEach((p, i) => {
-                        const parts = platsOf(src).length > 1 ? ` <small class="b-parts-ro">· ${partsFor(src, i)} parts</small>` : '';
+                        const parts = p.unite ? ` <small class="b-parts-ro">· ${esc(uniteLabel(p))}</small>`
+                            : platsOf(src).length > 1 ? ` <small class="b-parts-ro">· ${partsFor(src, i)} parts</small>` : '';
                         h += `<div class="b-main ro">${mainLabel(p)}${parts}</div>`;
                     });
                     src.accompagnements.forEach(a => { h += `<div class="b-side ro"><span>${sideIcon(a)} ${esc(a.nom)}</span></div>`; });
@@ -666,7 +684,16 @@
             const plats = platsOf(c);
             plats.forEach((p, i) => {
                 let parts = '';
-                if (plats.length > 1 && persOpen !== key) {
+                if (p.unite && persOpen !== key) {
+                    // Recette à l'unité : « 1 pizza » au lieu des parts.
+                    parts = ` <small class="b-parts-ro b-unites">· ${esc(uniteLabel(p))}</small>`;
+                } else if (p.unite) {
+                    const n = p.unites || 1;
+                    parts = `<span class="b-parts b-unites stepper stepper-xs" role="group" aria-label="Nombre de ${esc(plurielUnite(p.unite, 2))} : ${esc(p.nom)}">`
+                        + `<button type="button" data-act="unites" data-i="${i}" data-step="-1" aria-label="Une ${esc(p.unite)} de moins : ${esc(p.nom)}"${n <= 1 ? ' disabled' : ''}>−</button>`
+                        + `<span class="stepper-n">${esc(uniteLabel(p))}</span>`
+                        + `<button type="button" data-act="unites" data-i="${i}" data-step="1" aria-label="Une ${esc(p.unite)} de plus : ${esc(p.nom)}"${n >= UNITES_MAX ? ' disabled' : ''}>+</button></span>`;
+                } else if (plats.length > 1 && persOpen !== key) {
                     // Case allégée : les parts en texte ; leurs compteurs s'ouvrent
                     // avec ceux des convives (pastille « 👤 »).
                     parts = ` <small class="b-parts-ro">· ${partsFor(c, i)} parts</small>`;
@@ -809,6 +836,12 @@
                         stepParts(c, parseInt(btn.dataset.i), parseInt(btn.dataset.step));
                         renderGrid();
                         const again = document.querySelector(`.b-cell[data-key="${cell.dataset.key}"] [data-act="parts"][data-i="${btn.dataset.i}"][data-step="${btn.dataset.step}"]`);
+                        if (again && !again.disabled) again.focus();
+                    }
+                    else if (act === 'unites') {
+                        stepUnites(c, parseInt(btn.dataset.i), parseInt(btn.dataset.step));
+                        renderGrid();
+                        const again = document.querySelector(`.b-cell[data-key="${cell.dataset.key}"] [data-act="unites"][data-i="${btn.dataset.i}"][data-step="${btn.dataset.step}"]`);
                         if (again && !again.disabled) again.focus();
                     }
                     else if (act === 'add-side') window.BuilderPicker.open('side', c, renderGrid);

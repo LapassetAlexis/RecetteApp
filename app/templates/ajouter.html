@@ -64,10 +64,7 @@
             <label for="nom">Nom de la recette</label>
             <input type="text" id="nom" name="nom" class="inp" required value="{{ f.nom or '' }}">
         </div>
-        <div class="form-g">
-            <label for="base_servings">Portions <small class="muted-sm">(nombre de personnes pour ces quantités)</small></label>
-            <input type="number" id="base_servings" name="base_servings" class="inp rf-num" min="1" step="1" value="{{ f.base_servings or 4 }}">
-        </div>
+        {% with bs=f.base_servings, unite=f.unite %}{% include "partials/_rendement.html" %}{% endwith %}
         <div class="form-g">
             <label for="ingredients_manual">Ingrédients</label>
             <textarea id="ingredients_manual" name="ingredients_manual" rows="5" class="inp" placeholder="Un ingrédient par ligne : 200 g de farine">{{ f.ingredients_manual or '' }}</textarea>

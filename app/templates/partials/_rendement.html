@@ -1,0 +1,17 @@
+{# Rendement d'une recette (formulaires Modifier, Ajouter, Dupliquer) : en
+   portions (défaut) ou à l'unité (1 recette = 1 pizza, 1 gâteau…). À l'unité,
+   `base_servings` devient le nombre de parts d'une unité (nutrition par part).
+   Contexte : `unite` (nom de l'unité, vide = portions), `bs` (base). #}
+<fieldset class="form-g rendement" data-rendement>
+    <legend class="rd-leg">Rendement</legend>
+    <label class="rd-opt"><input type="radio" name="rendement" value="portions"{% if not unite %} checked{% endif %}> En portions</label>
+    <label class="rd-opt"><input type="radio" name="rendement" value="unite"{% if unite %} checked{% endif %}> À l'unité <small class="muted-sm">(pizza, gâteau, quiche…)</small></label>
+    <div class="rd-unite"{% if not unite %} hidden{% endif %}>
+        <label for="unite_nom">La recette entière fait 1</label>
+        <input type="text" id="unite_nom" name="unite_nom" class="inp rd-nom" maxlength="30" value="{{ unite or '' }}" placeholder="pizza">
+    </div>
+</fieldset>
+<div class="form-g">
+    <label for="base_servings"><span class="rd-l-portions"{% if unite %} hidden{% endif %}>Portions <small class="muted-sm">(nombre de personnes pour ces quantités)</small></span><span class="rd-l-unite"{% if not unite %} hidden{% endif %}>Parts par unité <small class="muted-sm">(1 pizza = 2 parts : calories et protéines par part)</small></span></label>
+    <input type="number" id="base_servings" name="base_servings" class="inp rf-num" min="1" step="1" value="{{ bs or (2 if unite else 4) }}">
+</div>

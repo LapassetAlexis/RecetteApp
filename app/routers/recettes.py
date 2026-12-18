@@ -21,7 +21,7 @@ from app.http import (
     lire_json,
     recette_introuvable,
 )
-from app.services import fusions, sous_recettes
+from app.services import fusions, sous_recettes, unites
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
 from app.services.recette_copie import dupliquer_form
 from app.services.recette_edition import (
@@ -128,6 +128,7 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
                 "recette": recette,
                 "ingredients": ingredients,
                 "base_servings": base_servings,
+                "unite": unites.rendement(cached)[0],
                 "portions": portions_demandees(portions, base_servings),
                 "instructions": instructions,
                 "nutrition": detail_nutrition(cached, ingredients, base_servings, cache, page_id),
@@ -172,6 +173,8 @@ async def enrichir_submit(
     nutrition_json: str = Form(""),
     duree_minutes: int = Form(0),
     base_servings: int = Form(4),
+    rendement: str = Form("portions"),
+    unite_nom: str = Form(""),
     source_url: str = Form(""),
     sous_recettes: str = Form(""),
 ):
@@ -184,7 +187,8 @@ async def enrichir_submit(
         "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "etat": etat, "ingredients_text": ingredients_text, "steps": steps,
         "image_url": image_url, "nutrition_json": nutrition_json, "duree_minutes": duree_minutes,
-        "base_servings": base_servings, "source_url": source_url, "sous_recettes": sous_recettes,
+        "base_servings": base_servings, "rendement": rendement, "unite_nom": unite_nom,
+        "source_url": source_url, "sous_recettes": sous_recettes,
     })
     if erreur:
         return templates.TemplateResponse(request, "enrichir.html", erreur)
@@ -252,6 +256,8 @@ async def ajouter_recette(
     nature: str = Form("Recette"),
     moment: str = Form(""),
     base_servings: int = Form(4),
+    rendement: str = Form("portions"),
+    unite_nom: str = Form(""),
     ingredients_manual: str = Form(""),
     sous_recettes: str = Form(""),
     steps: list[str] = Form([]),
@@ -267,6 +273,7 @@ async def ajouter_recette(
     ctx = await ajouter({
         "url": url, "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "base_servings": base_servings, "ingredients_manual": ingredients_manual,
+        "rendement": rendement, "unite_nom": unite_nom,
         "sous_recettes": sous_recettes,
         "steps": steps, "image_url": image_url, "etat": etat, "duree_minutes": duree_minutes,
         "nutrition_json": nutrition_json, "copie_de": copie_de, "copie_nom": copie_nom,

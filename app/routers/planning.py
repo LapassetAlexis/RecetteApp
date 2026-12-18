@@ -12,7 +12,7 @@ from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
 from app.routers.pages import aujourdhui, id_semaine_courante
-from app.services import store
+from app.services import store, unites
 from app.services.creations import place_brique, place_free_meal
 from app.services.nutrition_week import _week_nutrition
 from app.services.planning import (
@@ -149,6 +149,9 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
 
     # Repas sans ingrédients en cache (« recette pas terminée ») : avertissement.
     mark_non_enrichis(plats, set(await db.get_all_enriched_ingredients()))
+    # Plats à l'unité (« 1 pizza ») : rendement lu dans le cache, pour
+    # l'affichage et la nutrition (en mémoire, rien n'est écrit).
+    unites.annoter(plats, await db.get_all_enriched())
 
     jours = day_labels(planning.get("week_start", ""))  # libellés des 7 jours (depuis le jour 1)
     # Période affichée : jours 1..nb_jours (les jours hors période sont masqués).
@@ -249,6 +252,7 @@ async def api_planning_meals(planning_id: int, request: Request):
                               # remove_plat et set_parts
        "index": int?,         # plat visé du repas (0 = principal, défaut)
        "parts": [int]?,       # set_parts : parts de chaque plat (1..99), [] = défaut
+       "unites": [int]?,      # set_parts : unités des plats à l'unité (1..20, 0 = plat en portions)
        "remplace": str?}      # add_side : accompagnement à retirer d'abord
 
     - set_main : remplace le plat principal de chaque créneau (accompagnements

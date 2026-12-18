@@ -6,7 +6,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db, llm, notion
-from app.services import sous_recettes
+from app.services import sous_recettes, unites
 from app.services.recettes import cached_ingredients, detail_base_servings, form_options, positive
 from app.services.shopping import ingredients_to_text
 from app.text_utils import normalize_title_case, parse_ingredient_lines, split_instructions
@@ -105,6 +105,7 @@ async def enrichir_context(recette: dict, page_id: str, url: str = "", refetch: 
         "nutrition_json": nutrition_json,
         "duree_minutes": duree_minutes,
         "base_servings": detail_base_servings(cached, recette),
+        "unite": unites.rendement(cached)[0],
         **form_options(),
         "source_url": source_url,
         "needs_url": not recette.get("url"),
@@ -135,6 +136,7 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
         nutrition = ""
     duree_minutes = f.get("duree_minutes") or 0
     bs = positive(f.get("base_servings"), BASE_SERVINGS)
+    unite = unites.unite_saisie(f)
     image_url = f.get("image_url") or ""
 
     def _ctx(msg: str) -> dict:
@@ -147,6 +149,7 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
             "nutrition_json": nutrition_json,
             "duree_minutes": duree_minutes,
             "base_servings": bs,
+            "unite": unite or "",
             **form_options(),
             "source_url": source_url,
             "needs_url": not recette.get("url"),
@@ -181,7 +184,7 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
         await db.save_enriched(page_id, nom_norm,
                                ingredients=json.dumps(structured) if structured else "",
                                cuisson_minutes=duree_minutes, nutrition=nutrition,
-                               base_servings=bs)
+                               base_servings=bs, unite=unite)
         cache_local_ok = True
     except Exception:
         logger.exception("Erreur validation enrichissement : cache local")
@@ -236,6 +239,7 @@ async def ajouter(f: dict) -> dict:
     ingredients = f.get("ingredients_manual") or ""
     image_url = (f.get("image_url") or "").strip()
     bs = positive(f.get("base_servings"), BASE_SERVINGS)
+    unite = unites.unite_saisie(f)
     nature = f.get("nature") or "Recette"
     moment = f.get("moment") or ""
     # État, durée et nutrition : envoyés par une copie (« Dupliquer ») ; vides
@@ -250,7 +254,7 @@ async def ajouter(f: dict) -> dict:
     form = {
         "url": url, "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment if f.get("copie_de") else (moment or "Les deux"), "etat": etat,
-        "base_servings": bs, "ingredients_manual": ingredients,
+        "base_servings": bs, "unite": unite or "", "ingredients_manual": ingredients,
         "steps": steps, "image_url": image_url, "duree_minutes": duree_minutes, "nutrition_json": nutrition,
     }
     cache = await lire_cache()
@@ -297,11 +301,12 @@ async def ajouter(f: dict) -> dict:
         await _etape("les instructions", notion.append_instructions(page_id, "\n".join(steps)))
     if page_id and image_url:
         await _etape("l'image", notion.update_image(page_id, image_url))
-    if page_id and (ingredients or duree_minutes or nutrition):
+    if page_id and (ingredients or duree_minutes or nutrition or unite):
         ings_list = liees + parse_lines((f.get("ingredients_manual") or "").split("\n"))
         await _etape("le cache local des ingrédients", db.save_enriched(
             notion_id=page_id, recipe_name=nom, ingredients=json.dumps(ings_list) if ings_list else None,
             cuisson_minutes=duree_minutes or None, nutrition=nutrition or None, base_servings=bs,
+            unite=unite,
         ))
     if echecs:
         return {**ctx, "page_id": page_id,

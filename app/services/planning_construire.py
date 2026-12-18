@@ -48,6 +48,8 @@ def plats_from_cases(actives: list[dict], by_id: dict[str, dict]) -> list[dict]:
         for plat, it in zip(repas, [src["main"], *src.get("autres", [])], strict=True):
             if len(repas) > 1 and it.get("parts"):
                 plat["parts"] = it["parts"]
+            if it.get("unites"):   # recette à l'unité : 2 pizzas (vérifié par collect_shopping)
+                plat["unites"] = it["unites"]
         repas[0]["accompagnements"] = [build_side(a, by_id) for a in src["accompagnements"]]
         repartir(repas, c["persons"])
         plats.extend(repas)

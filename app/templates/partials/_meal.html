@@ -5,13 +5,22 @@
    n'apparaît qu'en mode « Sélectionner » (menu de la semaine).
    `meta` : libellé du créneau (« Lun–Mer », « Midi »…) ; `cuisiner` : bouton
    « Cuisiner » (repas du jour). #}
+{% macro portions(p) -%}
+    {{ (p.unites * (p.parts_unite or 1)) if p.unite else (p.persons or '') }}
+{%- endmacro %}
+{# Plat d'une recette à l'unité : « 1 pizza », « 2 pizzas ». #}
+{% macro unite_label(p) -%}
+    {{ p.unites }} {{ p.unite ~ ('s' if p.unites > 1 and p.unite[-1:] | lower not in ['s', 'x', 'z'] else '') }}
+{%- endmacro %}
 {% macro plat_link(p) -%}
-    {{ ('/recette/' ~ p.notion_id ~ ('?portions=' ~ p.persons if p.persons else '')) if p.notion_id else p.url }}
+    {%- set n = portions(p) %}
+    {{- ('/recette/' ~ p.notion_id ~ ('?portions=' ~ n if n else '')) if p.notion_id else p.url }}
 {%- endmacro %}
 {% macro meal_inner(run, moment, plat, meta, cuisiner=False) %}
     {% set jours = run.jours | join(',') %}
     {% set plats = run.plats or [plat] %}
     {% set multi = plats | length > 1 %}
+    {% set a_unites = plats | selectattr('unite') | list | length > 0 %}
     {% set nom = plat.nom_recette | clean_title %}
     {% set link = plat_link(plat) %}
     <div class="meal-head">
@@ -34,8 +43,10 @@
             <button type="button" class="menu-item meal-ch" role="menuitem" data-jours="{{ jours }}" data-moment="{{ moment }}">↻ Changer le plat</button>
             {% endif %}
             <button type="button" class="menu-item plat-add" role="menuitem">＋ Ajouter un plat</button>
+            {% if multi or a_unites %}
+            <button type="button" class="menu-item plat-parts-open" role="menuitem">{{ '👤 Parts par plat…' if multi else '🍕 Nombre de ' ~ plat.unite ~ 's…' }}</button>
+            {% endif %}
             {% if multi %}
-            <button type="button" class="menu-item plat-parts-open" role="menuitem">👤 Parts par plat…</button>
             {% for p in plats %}
             <button type="button" class="menu-item plat-rm" role="menuitem" data-i="{{ loop.index0 }}">✕ Retirer « {{ p.nom_recette | clean_title }} »</button>
             {% endfor %}{% endif %}
@@ -53,17 +64,19 @@
         {% for p in plats %}
         {% set pnom = p.nom_recette | clean_title %}
         {% set plink = plat_link(p) %}
-        <li class="meal-plat" data-nom="{{ pnom }}" data-parts="{{ p.persons }}">
+        <li class="meal-plat" data-nom="{{ pnom }}" data-parts="{{ p.persons }}"{% if p.unite %} data-unite="{{ p.unite }}" data-unites="{{ p.unites }}"{% endif %}>
             {% if plink %}<a class="meal-name" href="{{ plink }}"{% if not p.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ pnom }}</a>
             {%- else %}<span class="meal-name">{{ pnom }}</span>{% endif %}
             {%- if p.libre %} <span class="side-warn" title="Repas libre : pense à acheter les ingrédients (voir la liste de courses).">📝</span>
             {%- elif p.non_enrichi %} <span class="side-warn" title="Recette pas terminée : aucun ingrédient enregistré.">⚠</span>{% endif %}
-            <span class="meal-parts" title="{{ 'Parts réglées à la main' if p.parts else 'Convives ÷ plats, arrondi au-dessus' }}">· {{ p.persons }} part{{ 's' if (p.persons or 0) > 1 }}</span>
+            {% if p.unite %}<span class="meal-parts meal-unites" title="Recette pour une {{ p.unite }} entière ({{ p.parts_unite }} parts chacune)">· {{ unite_label(p) }}</span>
+            {%- else %}<span class="meal-parts" title="{{ 'Parts réglées à la main' if p.parts else 'Convives ÷ plats, arrondi au-dessus' }}">· {{ p.persons }} part{{ 's' if (p.persons or 0) > 1 }}</span>{% endif %}
         </li>
         {% endfor %}
     </ul>
     {% elif link %}
     <a class="meal-name" href="{{ link }}"{% if not plat.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ nom }}</a>
+    {%- if plat.unite %} <span class="meal-plat meal-parts meal-unites" data-nom="{{ nom }}" data-parts="{{ plat.persons }}" data-unite="{{ plat.unite }}" data-unites="{{ plat.unites }}" title="Recette pour une {{ plat.unite }} entière ({{ plat.parts_unite }} parts chacune)">· {{ unite_label(plat) }}</span>{% endif %}
     {% else %}
     <div class="meal-name">{{ nom }}</div>
     {% endif %}
@@ -100,12 +113,14 @@
         <button type="button" class="btn btn-secondary meal-cook meal-cook-more" aria-haspopup="menu" aria-expanded="false">🍳 Cuisiner…</button>
         <div class="menu meal-cook-menu" role="menu" hidden>
             {% for p in cuisinables %}
-            <a class="menu-item" role="menuitem" href="/recette/{{ p.notion_id }}/cuisine{% if p.persons %}?portions={{ p.persons }}{% endif %}">🍳 {{ p.nom_recette | clean_title }}{% if p.persons %} · {{ p.persons }} parts{% endif %}</a>
+            {% set n = portions(p) %}
+            <a class="menu-item" role="menuitem" href="/recette/{{ p.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 {{ p.nom_recette | clean_title }}{% if p.unite %} · {{ unite_label(p) }}{% elif p.persons %} · {{ p.persons }} parts{% endif %}</a>
             {% endfor %}
         </div>
     </div>
     {% elif cuisiner and cuisinables %}
     {% set cp = cuisinables[0] %}
-    <a class="btn btn-secondary meal-cook" href="/recette/{{ cp.notion_id }}/cuisine{% if cp.persons %}?portions={{ cp.persons }}{% endif %}">🍳 Cuisiner</a>
+    {% set n = portions(cp) %}
+    <a class="btn btn-secondary meal-cook" href="/recette/{{ cp.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 Cuisiner</a>
     {% endif %}
 {% endmacro %}

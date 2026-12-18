@@ -199,6 +199,14 @@ efface un planning.
   nutrition). Rien n'est créé avant **💾 Enregistrer** ; l'originale ne change pas.
 - **Enrichir** une recette (`/recette/{id}/enrichir`) : relit la source,
   pré-remplit un formulaire éditable, puis enregistre dans Notion après validation.
+- **Rendement** (Modifier, Ajouter, Dupliquer) : **En portions** (défaut) ou
+  **À l'unité** (pizza, gâteau, quiche…) : la recette entière fait une unité,
+  quel que soit le nombre de convives, et la base devient « parts par unité »
+  (1 pizza = 2 parts) pour les calories et protéines par part. Au constructeur
+  et au planning, un plat à l'unité se règle en unités (« 1 pizza », − / +) ;
+  la liste de courses compte unités × recette (2 pizzas = 2 paquets de
+  fromage), la nutrition de la semaine partage les unités prévues entre les
+  convives. Rendement local à l'app (cache `enriched_recipes.unite`), pas dans Notion.
 
 ### 8. Ajouter une recette (`/ajouter`)
 

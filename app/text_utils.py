@@ -90,6 +90,7 @@ _UNIT_PATTERNS: list[tuple[str, str]] = [
     ("tranche", r"tranches?"),
     ("feuille", r"feuilles?"),
     ("sachet", r"sachets?"),
+    ("paquet", r"paquets?"),
     ("boîte", r"boites?"),
     ("pièce", r"pieces?"),
     ("verre", r"verres?"),
@@ -184,6 +185,10 @@ _QTY_UF_RE = re.compile(rf"^(?P<uf>{_UF})")
 _QTY_SIMPLE_RE = re.compile(rf"^(?P<n>{_SIMPLE_NUM})")
 
 
+# « Levure boulangère sèche: 1 g » : nom, deux-points, quantité en fin de ligne.
+_NOM_DEUX_POINTS_RE = re.compile(rf"^(?=[^:]*[^\W\d_])([^:]+?)\s*:\s*((?:{_SIMPLE_NUM}|{_UF}).*)$")
+
+
 def _split_leading_qty(s: str) -> tuple[str, str]:
     """(quantité normalisée, reste) si `s` commence par une quantité, sinon ("", s).
 
@@ -232,9 +237,11 @@ def parse_ingredient_line(line: str, keep_parens: bool = False) -> dict | None:
     s = line.strip().lstrip("-•*–").strip()
     if not s:
         return None
-    # Ancien format interne "nom : quantité unité"
-    if " : " in s:
-        nom, _, rest = s.partition(" : ")
+    # Ancien format interne "nom : quantité unité", ou « Levure sèche: 1 g »
+    # (deux-points collé au nom, quantité derrière).
+    m = _NOM_DEUX_POINTS_RE.match(s)
+    if " : " in s or m:
+        nom, rest = (m.group(1), m.group(2)) if m else s.partition(" : ")[::2]
         qty, unit_txt = _split_leading_qty(rest.strip())
         if qty:
             unite, _ = _match_unit(unit_txt) if unit_txt else ("", "")
@@ -427,6 +434,9 @@ _COUNT_UNITS = {
     "botte", "bouquet", "brin", "barquette", "paquet", "tete",
 }
 _EPS = 1e-9
+# Conditionnements équivalents à la fusion : « 1 sachet » + « 1 paquet » de
+# fromage râpé = 2 sachets (l'unité affichée reste la première rencontrée).
+_KEY_UNIT_ALIASES = {"paquet": "sachet"}
 
 
 def _unit_info(unite: str) -> tuple[str, float] | None:
@@ -526,7 +536,8 @@ def merge_ingredients(items: list[dict]) -> list[dict]:
             info = None
         # clé normalisée (forme) : regroupe singulier/pluriel + casse/accents,
         # mais conserve distinctes les variantes (oignon rouge / jaune).
-        key = (_normalize_form(nom), "~" + info[0] if info else _normalize_form(unite))
+        key = (_normalize_form(nom), "~" + info[0] if info
+               else _KEY_UNIT_ALIASES.get(_normalize_form(unite), _normalize_form(unite)))
         if key not in out:
             out[key] = {
                 "nom": nom, "quantite": qty, "unite": unite,
@@ -551,6 +562,20 @@ def merge_ingredients(items: list[dict]) -> list[dict]:
         if info and n is not None:
             bases[key] = (bases[key] or 0.0) + n * info[1]
             seen_units[key].add(_normalize_form(unite))
+    # Une ligne sans quantité ni unité (« Sauce tomate », recette qui ne dit
+    # pas combien) rejoint la ligne chiffrée du même article s'il n'y en a
+    # qu'une : pas de doublon « Sauce tomate 150 g » + « Sauce tomate ».
+    for k in list(order):
+        it = out[k]
+        if k[1] or it["quantite"]:
+            continue
+        chiffrees = [o for o in order if o != k and o[0] == k[0] and out[o]["quantite"]]
+        if len(chiffrees) == 1:
+            cible = out[chiffrees[0]]
+            for s in it["recettes"]:
+                if s not in cible["recettes"]:
+                    cible["recettes"].append(s)
+            order.remove(k)
     result: list[dict] = []
     for k in order:
         it = out[k]

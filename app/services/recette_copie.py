@@ -6,7 +6,7 @@ import json
 import logging
 
 from app.deps import db, notion
-from app.services import sous_recettes
+from app.services import sous_recettes, unites
 from app.services.recette_edition import lire_cache
 from app.services.recettes import cached_ingredients, detail_base_servings, form_options
 
@@ -47,6 +47,7 @@ async def dupliquer_form(recette: dict, page_id: str) -> dict:
         "moment": recette.get("moment") or "",
         "etat": recette.get("etat") or "",
         "base_servings": detail_base_servings(cached, recette),
+        "unite": unites.rendement(cached)[0],
         "ingredients_manual": texte,
         "steps": [e for e in etapes if str(e).strip()],
         "image_url": recette.get("image") or "",

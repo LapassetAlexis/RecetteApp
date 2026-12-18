@@ -20,7 +20,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS
-from app.text_utils import clean_recipe_title, scale_ingredients
+from app.text_utils import clean_recipe_title, normalize_cached_ingredient, scale_ingredients
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,12 @@ def developper(ingredients, cache: dict, facteur: float = 1.0, chemin: tuple = (
                            ing.get("nom"), sr["id"], raison)
             if alertes is not None:
                 alertes.append(str(ing["nom"]).strip())
-        item = scale_ingredients([_simple(ing)], facteur)[0] if facteur != 1 else _simple(ing)
+        simple = _simple(ing)
+        if facteur != 1 and not simple["quantite"] and any(ch.isdigit() for ch in simple["nom"]):
+            # Quantité restée dans le nom (« Levure sèche: 1 g ») : lue avant la
+            # mise à l'échelle, sinon elle échapperait au facteur.
+            simple = (normalize_cached_ingredient(simple) or [simple])[0]
+        item = scale_ingredients([simple], facteur)[0] if facteur != 1 else simple
         if via:
             item["via"] = via
         out.append(item)

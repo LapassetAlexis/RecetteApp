@@ -28,6 +28,19 @@
     form.addEventListener('change', resumes);
     form.addEventListener('input', resumes);
     window.FormRecette = {resumes};
+
+    // Rendement : « À l'unité » montre le nom de l'unité et renomme la base
+    // (« Parts par unité ») ; « En portions » remet l'ancien libellé.
+    const rd = form.querySelector('[data-rendement]');
+    if (rd) {
+        const majRendement = () => {
+            const unite = rd.querySelector('input[name="rendement"]:checked')?.value === 'unite';
+            rd.querySelector('.rd-unite').hidden = !unite;
+            form.querySelector('.rd-l-portions').hidden = unite;
+            form.querySelector('.rd-l-unite').hidden = !unite;
+        };
+        rd.addEventListener('change', majRendement);
+    }
     resumes();
 
     // Aperçu de l'image (URL saisie).

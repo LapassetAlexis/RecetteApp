@@ -52,6 +52,10 @@ RECETTES = [
     _recette("pz", "Pizza 4 fromages"),
     # Deuxième pizza (plusieurs plats sur un repas) : même pâte.
     _recette("pr", "Pizza reine"),
+    # Recettes à l'unité (1 recette = 1 calzone de 2 parts) : un paquet ou un
+    # sachet de fromage râpé chacune, la moitié de la pâte.
+    _recette("cf", "Calzone fromagère"),
+    _recette("cj", "Calzone jambon cru"),
 ]
 
 INGREDIENTS = {
@@ -80,7 +84,14 @@ INGREDIENTS = {
            {"nom": "gorgonzola", "quantite": "100", "unite": "g"}],
     "pr": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 4}},
            {"nom": "jambon", "quantite": "4", "unite": "tranches"}],
+    "cf": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 2}},
+           {"nom": "fromage râpé", "quantite": "1", "unite": "paquet"}],
+    "cj": [{"nom": "Pâte à pizza", "quantite": "", "unite": "", "sous_recette": {"id": "pp", "portions": 2}},
+           {"nom": "fromage râpé", "quantite": "1", "unite": "sachet"},
+           {"nom": "jambon cru", "quantite": "6", "unite": "tranches"}],
 }
+# Rendement à l'unité (nom de l'unité, parts d'une unité).
+UNITES = {"cf": ("calzone", 2), "cj": ("calzone", 2)}
 
 # Durées (cache local) : « 25 min + 1 h 30 (pâte à pizza) » sur la fiche de la pizza.
 DUREES = {"pp": 90, "pz": 25}
@@ -192,8 +203,10 @@ def serve(db_path: str, port: int) -> None:
         await main.db.init()
         for r in RECETTES:
             if r["id"] in INGREDIENTS:
+                unite, parts = UNITES.get(r["id"], (None, None))
                 await main.db.save_enriched(r["id"], r["nom"], ingredients=json.dumps(INGREDIENTS[r["id"]]),
-                                            cuisson_minutes=DUREES.get(r["id"], 0))
+                                            cuisson_minutes=DUREES.get(r["id"], 0),
+                                            base_servings=parts, unite=unite)
 
     asyncio.run(seed())
     uvicorn.run(main.app, host="127.0.0.1", port=port, log_level="warning")

@@ -33,7 +33,7 @@ PLANNING_COLUMNS = ("id", "week_start", "created_at", "saison", "nb_personnes",
                     "ingredients_force", "data_json", "valide")
 PLANNING_RECIPE_COLUMNS = ("notion_id", "recipe_name", "repas_type", "jour", "moment")
 ENRICHED_COLUMNS = ("notion_id", "recipe_name", "ingredients", "cuisson_minutes", "saison",
-                    "dernier_usage", "nutrition", "base_servings")
+                    "dernier_usage", "nutrition", "base_servings", "unite")
 
 
 async def _insert_planning_recipes(
@@ -96,7 +96,8 @@ class Database:
                     saison TEXT,
                     dernier_usage TEXT,
                     nutrition TEXT,
-                    base_servings INTEGER DEFAULT 4
+                    base_servings INTEGER DEFAULT 4,
+                    unite TEXT NOT NULL DEFAULT ''
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_planning_recipes_recipe
@@ -161,6 +162,12 @@ class Database:
                 # ce qui reproduit l'ancien comportement global BASE_SERVINGS=4).
                 await db.execute(
                     "ALTER TABLE enriched_recipes ADD COLUMN base_servings INTEGER DEFAULT 4"
+                )
+            if not await _has_column("enriched_recipes", "unite"):
+                # Rendement à l'unité (« pizza ») : vide = en portions (défaut,
+                # aucune recette existante ne change de sens).
+                await db.execute(
+                    "ALTER TABLE enriched_recipes ADD COLUMN unite TEXT NOT NULL DEFAULT ''"
                 )
             if not await _has_column("planning_history", "share_token"):
                 # Jeton de partage public en colonne indexée (il n'était stocké
@@ -393,26 +400,29 @@ class Database:
         saison: str | None = None,
         nutrition: str | None = None,
         base_servings: int | None = None,
+        unite: str | None = None,
     ) -> None:
         """Crée ou met à jour l'entrée de cache d'une recette.
 
         Upsert partiel : un champ laissé à `None` conserve la valeur déjà en
         base (une ré-extraction d'ingrédients n'efface plus la durée, la
         nutrition ni la base de portions). À la création, `base_servings`
-        retombe sur 4 (ancien BASE_SERVINGS global)."""
+        retombe sur 4 (ancien BASE_SERVINGS global). `unite` : nom de l'unité
+        d'une recette à l'unité, "" pour repasser en portions."""
         params = {
             "nid": notion_id, "name": recipe_name, "ings": ingredients,
             "cuisson": cuisson_minutes, "saison": saison,
             "nutri": nutrition, "bs": base_servings,
+            "unite": None if unite is None else unite.strip(),
         }
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
                 """INSERT INTO enriched_recipes
                    (notion_id, recipe_name, ingredients, cuisson_minutes, saison,
-                    dernier_usage, nutrition, base_servings)
+                    dernier_usage, nutrition, base_servings, unite)
                    VALUES (:nid, :name, COALESCE(:ings, ''), COALESCE(:cuisson, 0),
                            COALESCE(:saison, ''), datetime('now'),
-                           COALESCE(:nutri, ''), COALESCE(:bs, 4))
+                           COALESCE(:nutri, ''), COALESCE(:bs, 4), COALESCE(:unite, ''))
                    ON CONFLICT(notion_id) DO UPDATE SET
                      recipe_name = excluded.recipe_name,
                      dernier_usage = excluded.dernier_usage,
@@ -420,7 +430,8 @@ class Database:
                      cuisson_minutes = COALESCE(:cuisson, enriched_recipes.cuisson_minutes),
                      saison = COALESCE(:saison, enriched_recipes.saison),
                      nutrition = COALESCE(:nutri, enriched_recipes.nutrition),
-                     base_servings = COALESCE(:bs, enriched_recipes.base_servings)""",
+                     base_servings = COALESCE(:bs, enriched_recipes.base_servings),
+                     unite = COALESCE(:unite, enriched_recipes.unite)""",
                 params,
             )
             await db.commit()
@@ -581,7 +592,8 @@ class Database:
                     cur = await db.execute(
                         f"{verb} INTO enriched_recipes ({', '.join(ENRICHED_COLUMNS)}) "
                         f"VALUES ({', '.join('?' * len(ENRICHED_COLUMNS))})",
-                        tuple(e.get(c) for c in ENRICHED_COLUMNS),
+                        # Ancienne sauvegarde sans `unite` : recette en portions.
+                        tuple((e.get(c) or "") if c == "unite" else e.get(c) for c in ENRICHED_COLUMNS),
                     )
                     added["enriched"] += cur.rowcount
 

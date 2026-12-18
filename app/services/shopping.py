@@ -9,7 +9,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db
-from app.services import sous_recettes, store
+from app.services import sous_recettes, store, unites
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
 from app.services.shopping_list import finalize_items, purge_orphans
@@ -56,6 +56,9 @@ async def collect_shopping(
     # Plats + accompagnements. Chaque plat compte ses parts (plusieurs plats
     # sur un repas : deux pizzas → la pâte des deux s'additionne) ; un
     # accompagnement hérite du jour et sert TOUS les convives du repas.
+    # Rendement de chaque plat (à l'unité ou en portions), lu dans le cache.
+    cache: dict | None = await db.get_all_enriched()
+    unites.annoter(plats, cache)
     sources: list[dict] = []
     for p in plats:
         sources.append(p)
@@ -65,7 +68,6 @@ async def collect_shopping(
 
     collected: list[dict] = []
     non_enrichis: list[str] = []
-    cache: dict | None = None   # tout le cache, lu une fois s'il y a une sous-recette
     for src in sources:
         nid = src.get("notion_id", "")
         title = clean_recipe_title(src.get("nom_recette", ""))
@@ -85,8 +87,6 @@ async def collect_shopping(
         # Sous-recettes dépliées avant la fusion (farine de la pâte + farine
         # d'une autre recette s'additionnent) ; origine « Pizza › Pâte à pizza ».
         if any(sous_recettes.lien(i) for i in ings):
-            if cache is None:
-                cache = await db.get_all_enriched()
             alertes: list[str] = []
             ings = sous_recettes.developper(ings, cache, chemin=(nid,), alertes=alertes)
             non_enrichis.extend(a for a in alertes if a not in non_enrichis)   # sous-recette à compléter
@@ -104,7 +104,12 @@ async def collect_shopping(
             base = int(cached.get("base_servings") or BASE_SERVINGS)
         except (TypeError, ValueError):
             base = BASE_SERVINGS
-        factor = _persons_for(src) / (base or BASE_SERVINGS)
+        if src.get("unite"):
+            # Recette à l'unité : une unité = la recette entière (2 pizzas =
+            # 2 × ses ingrédients), quel que soit le nombre de convives.
+            factor = float(unites.nb_unites(src))
+        else:
+            factor = _persons_for(src) / (base or BASE_SERVINGS)
         for ing in scale_ingredients(clean, factor):
             via = ing.pop("via", "")
             ing["recette"] = f"{title}{sous_recettes.SEP}{via}" if via else title

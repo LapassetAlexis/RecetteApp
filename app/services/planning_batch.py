@@ -13,6 +13,7 @@ from app.services.planning import (
     set_main,
 )
 from app.services.repas import convives_du_repas, repartir, repas_par_creneau
+from app.services.unites import UNITES_MAX
 from app.text_utils import parse_ingredient_line
 
 MEAL_ACTIONS = ("set_main", "add_side", "remove_side", "add_plat", "remove_plat", "set_parts")
@@ -61,7 +62,11 @@ def parse_meal_body(body: dict) -> dict | None:
             or type(index) is not int or index < 0 or not isinstance(parts, list)
             or not all(type(v) is int and 1 <= v <= PARTS_MAX for v in parts)):
         return None
+    nb = body.get("unites", [])
+    if not isinstance(nb, list) or not all(type(v) is int and 0 <= v <= UNITES_MAX for v in nb):
+        return None
     return {"slots": slots, "action": action, "nom": nom, "index": index, "parts": parts,
+            "unites": nb,
             "remplace": str(body.get("remplace") or "").strip()}
 
 
@@ -108,7 +113,8 @@ def _position(plats: list[dict], plat: dict) -> int:
 
 def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str,
                       nom: str, remplace: str = "", resolved: dict | None = None,
-                      index: int = 0, parts: list[int] | None = None) -> str | None:
+                      index: int = 0, parts: list[int] | None = None,
+                      unites: list[int] | None = None) -> str | None:
     """Applique UNE action à plusieurs créneaux, EN MÉMOIRE (`data["plats"]`).
 
     `resolved` : résultat de `resolve_meal_action` (recette ou accompagnement).
@@ -125,7 +131,8 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
     - remove_plat : retire le plat n° `index` (un repas garde au moins un
       plat ; le suivant hérite des accompagnements du principal) ;
     - set_parts : parts de chaque plat du repas (`parts`, une par plat), ou
-      parts par défaut si `parts` est vide ;
+      parts par défaut si `parts` est vide ; `unites` (une valeur par plat,
+      0 = plat en portions) : nombre de pizzas des plats à l'unité ;
     - add_side : ajoute l'accompagnement `nom` (doublon ignoré) ; si `remplace`
       est fourni, retire d'abord cet accompagnement (« ↻ Changer ») ;
     - remove_side : retire l'accompagnement `nom`.
@@ -138,6 +145,9 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
     if action == "set_parts" and parts and any(
             len(repas.get((s["jour"], s["moment"]), [])) != len(parts) for s in slots):
         return "Une valeur de parts par plat du repas est attendue"
+    if action == "set_parts" and unites and any(
+            len(repas.get((s["jour"], s["moment"]), [])) != len(unites) for s in slots):
+        return "Une valeur d'unités par plat du repas est attendue"
     if action == "remove_plat" or (action == "set_main" and index):
         if any(index >= len(repas.get((s["jour"], s["moment"]), [])) for s in slots):
             return "Plat non trouvé dans ce repas"
@@ -182,6 +192,9 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
                         plat["parts"] = n
                     else:
                         plat.pop("parts", None)
+                for plat, n in zip(meal, unites or [0] * len(meal), strict=True):
+                    if n:
+                        plat["unites"] = n
             else:
                 retire = meal.pop(index)
                 del plats[_position(plats, retire)]

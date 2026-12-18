@@ -335,7 +335,8 @@ def test_formulaires_en_trois_sections_et_noms_inchanges(client, monkeypatch):
     assert "Annuler" in barre and 'id="enrich-submit"' in barre
     assert _noms_de_champs(enr) == {"nutrition_json", "duree_minutes", "nom", "base_servings", "ingredients_text",
                                     "steps", "nature", "repas", "moment", "etat", "base", "tags", "source_url",
-                                    "image_url", "sous_recettes"} - ({"steps"} if 'name="steps"' not in enr else set())
+                                    "image_url", "sous_recettes",
+                                    "rendement", "unite_nom"} - ({"steps"} if 'name="steps"' not in enr else set())
     aj = client.get("/ajouter").text
     assert re.findall(r'role="tab"[^>]*>([^<]+)</button>', aj) == ["Lien", "Texte", "À la main"]
     # Un seul bouton principal visible par onglet (les deux autres panneaux sont masqués).

@@ -152,7 +152,8 @@ async def _reporter(garde: dict, ancien: dict) -> list[str]:
         await db.save_enriched(garde["id"], garde["nom"], ingredients=cache_ancien["ingredients"],
                                cuisson_minutes=duree,
                                nutrition=cache_garde.get("nutrition") or cache_ancien.get("nutrition"),
-                               base_servings=cache_ancien.get("base_servings"))
+                               base_servings=cache_ancien.get("base_servings"),
+                               unite=cache_ancien.get("unite") or "")
         await notion.update_ingredients(garde["id"], ingredients_to_text(json.loads(cache_ancien["ingredients"])))
         if cache_ancien.get("base_servings"):
             await notion.update_portions(garde["id"], int(cache_ancien["base_servings"]))

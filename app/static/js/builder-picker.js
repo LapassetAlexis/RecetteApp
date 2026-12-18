@@ -191,7 +191,7 @@
         if (cb) cb();
     }
     function choose(it) {
-        apply({ notion_id: it.id, nom: it.nom, nature: it.nature },
+        apply(window.Builder.platItem({ notion_id: it.id, nom: it.nom, nature: it.nature, unite: it.unite || '' }),
               a => a.notion_id === it.id && a.nom === it.nom);
     }
     // Libre : titre saisi à la main, non lié à une recette Notion (plat ou

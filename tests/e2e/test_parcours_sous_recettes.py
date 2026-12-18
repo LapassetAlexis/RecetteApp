@@ -52,7 +52,8 @@ def test_fiche_pizza_pour_deux_divise_la_pate(mobile: Page, server):
     pas_de_defilement_horizontal(mobile)
     # La pâte connaît ses parentes.
     mobile.goto(f"{server}/recette/pp")
-    expect(mobile.locator("#utilisee-dans")).to_have_text("Utilisée dans : Pizza 4 fromages, Pizza reine")
+    expect(mobile.locator("#utilisee-dans")).to_have_text(
+        "Utilisée dans : Calzone fromagère, Calzone jambon cru, Pizza 4 fromages, Pizza reine")
 
 
 def test_mode_cuisine_j_ai_deja_la_pate(mobile: Page, server):

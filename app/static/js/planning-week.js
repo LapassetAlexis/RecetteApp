@@ -363,14 +363,22 @@
     document.querySelectorAll('.plat-parts-open').forEach(b => b.onclick = function () { openParts(this); });
 
     // ── Parts par plat (feuille) : un compteur par plat, une seule requête ──
-    let partsSlot = null, partsHandle = null;
+    let partsSlot = null, partsHandle = null, partsUnitesSeules = false;
     function openParts(item) {
         const sheet = $('parts-sheet');
         const cell = item.closest('.meal');
         partsSlot = slotOf(item);
         const plats = [...cell.querySelectorAll('.meal-plat')];
-        const total = plats.reduce((n, li) => n + Number(li.dataset.parts), 0);
-        $('parts-info').textContent = slotLabel(partsSlot) + ' — ' + plats.length + ' plats, ' + total + ' parts en tout.';
+        // Plat d'une recette à l'unité : compteur d'unités (« 2 pizzas »), pas de parts.
+        const enUnites = li => !!li.dataset.unite;
+        const pluriel = (u, k) => (k > 1 && !/[sxz]$/i.test(u) ? u + 's' : u);
+        partsUnitesSeules = plats.every(enUnites);
+        $('parts-t').textContent = partsUnitesSeules
+            ? '🍕 Nombre de ' + pluriel(plats[0].dataset.unite, 2) : '👤 Parts par plat';
+        $('parts-egal').hidden = partsUnitesSeules;
+        const total = plats.filter(li => !enUnites(li)).reduce((n, li) => n + Number(li.dataset.parts), 0);
+        $('parts-info').textContent = slotLabel(partsSlot) + ' — ' + (plats.length > 1 ? plats.length + ' plats' : plats[0].dataset.nom)
+            + (total ? ', ' + total + ' parts en tout.' : '.');
         const list = $('parts-list');
         list.replaceChildren(...plats.map((li, i) => {
             const row = document.createElement('div');
@@ -380,27 +388,34 @@
             const st = document.createElement('span');
             st.className = 'stepper';
             st.setAttribute('role', 'group');
-            st.setAttribute('aria-label', 'Parts de ' + li.dataset.nom);
+            const unite = li.dataset.unite || '';
+            const max = unite ? 20 : 99;
+            st.setAttribute('aria-label', (unite ? 'Nombre de ' + pluriel(unite, 2) + ' : ' : 'Parts de ') + li.dataset.nom);
             const n = document.createElement('span');
             n.className = 'stepper-n';
             n.dataset.i = i;
-            n.textContent = li.dataset.parts;
+            n.dataset.parts = li.dataset.parts;
+            if (unite) n.dataset.unite = unite;
+            n.textContent = unite ? li.dataset.unites : li.dataset.parts;
+            const suffixe = document.createElement('small');
+            const majSuffixe = () => { suffixe.textContent = unite ? ' ' + pluriel(unite, Number(n.textContent)) : ''; };
             const bouton = (txt, d, label) => {
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.textContent = txt;
                 b.setAttribute('aria-label', label + ' : ' + li.dataset.nom);
                 b.addEventListener('click', () => {
-                    n.textContent = Math.max(1, Math.min(99, Number(n.textContent) + d));
+                    n.textContent = Math.max(1, Math.min(max, Number(n.textContent) + d));
                     sync();
                 });
                 return b;
             };
-            const moins = bouton('−', -1, 'Une part de moins'), plus = bouton('+', 1, 'Une part de plus');
-            const sync = () => { moins.disabled = Number(n.textContent) <= 1; plus.disabled = Number(n.textContent) >= 99; };
+            const moins = bouton('−', -1, unite ? 'Une ' + unite + ' de moins' : 'Une part de moins');
+            const plus = bouton('+', 1, unite ? 'Une ' + unite + ' de plus' : 'Une part de plus');
+            const sync = () => { moins.disabled = Number(n.textContent) <= 1; plus.disabled = Number(n.textContent) >= max; majSuffixe(); };
             sync();
             st.append(moins, n, plus);
-            row.append(nom, st);
+            row.append(nom, st, suffixe);
             return row;
         }));
         partsHandle = modal(sheet, {
@@ -408,13 +423,21 @@
             onClose: () => { sheet.hidden = true; partsHandle = null; partsSlot = null; },
         });
     }
-    async function saveParts(parts) {
+    async function saveParts(parts, unites = []) {
         const btn = $('parts-ok');
         btn.disabled = true;
-        if (await batchMeals([partsSlot], 'set_parts', '', {parts})) { window.location.reload(); return; }
+        if (await batchMeals([partsSlot], 'set_parts', '', {parts, unites})) { window.location.reload(); return; }
         btn.disabled = false;
     }
-    $('parts-ok').addEventListener('click', () => saveParts([...$('parts-list').querySelectorAll('.stepper-n')].map(n => Number(n.textContent))));
+    // Plats à l'unité : leurs unités (0 pour un plat en portions) ; leurs
+    // parts restent celles affichées. Un repas fait que de pizzas garde ses
+    // parts par défaut.
+    $('parts-ok').addEventListener('click', () => {
+        const ns = [...$('parts-list').querySelectorAll('.stepper-n')];
+        const unites = ns.map(n => (n.dataset.unite ? Number(n.textContent) : 0));
+        const parts = partsUnitesSeules ? [] : ns.map(n => Number(n.dataset.unite ? n.dataset.parts : n.textContent));
+        saveParts(parts, unites.some(Boolean) ? unites : []);
+    });
     $('parts-egal').addEventListener('click', () => saveParts([]));
     document.querySelectorAll('[data-parts-close]').forEach(b => b.addEventListener('click', () => { if (partsHandle) partsHandle.close(); }));
 
