@@ -52,6 +52,7 @@ def test_to_grams_quantity_with_unit_text():
     assert _to_grams("1/2", "oignon rouge", "") == 50
     assert _to_grams("1 1/2", "oignon", "") == 150
     assert _to_grams("1", "noix Beurre", "") == 10
+    assert _to_grams("4", "unités Éuf", "") == 220        # unité recollée au nom par le formulaire
     assert _to_grams("1", "Reblochon", "") == 450
     assert _to_grams("1", "pavé", "environ 300 g sans les extrémités") == 300
 

@@ -290,7 +290,7 @@ _VOLUMES = {"ml": 1, "cl": 10, "dl": 100, "l": 1000}
 # « noix Beurre ») quand le champ unité est vide.
 _UNITE_EN_TETE = re.compile(
     r"^(cuill?e?r[eé]e?s? a (?:soupe|cafe)|cuil\. a (?:soupe|cafe)|c\.? ?a\.? ?(?:soupe|cafe|s|c)\.?|cs|cc|kg|g|gr|mg"
-    r"|ml|cl|dl|l|litres?|pincees?|gousses?|tranches?|sachets?|boites?|pots?|verres?|tasses?"
+    r"|ml|cl|dl|l|litres?|unites?|pieces?|pincees?|gousses?|tranches?|sachets?|boites?|pots?|verres?|tasses?"
     r"|poignees?|noix|noisette|brins?|feuilles?|bouquets?)(?=\s|$)\s*(?:de |d')?")
 
 _MAX_GRAMS = 5000  # garde-fou : au-delà, c'est une erreur de saisie → on ignore
