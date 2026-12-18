@@ -375,7 +375,7 @@
         partsUnitesSeules = plats.every(enUnites);
         $('parts-t').textContent = partsUnitesSeules
             ? '🍕 Nombre de ' + pluriel(plats[0].dataset.unite, 2) : '👤 Parts par plat';
-        $('parts-egal').hidden = partsUnitesSeules;
+        $('parts-egal').style.display = partsUnitesSeules ? 'none' : '';   // .btn l'emporte sur [hidden]
         const total = plats.filter(li => !enUnites(li)).reduce((n, li) => n + Number(li.dataset.parts), 0);
         $('parts-info').textContent = slotLabel(partsSlot) + ' — ' + (plats.length > 1 ? plats.length + ' plats' : plats[0].dataset.nom)
             + (total ? ', ' + total + ' parts en tout.' : '.');

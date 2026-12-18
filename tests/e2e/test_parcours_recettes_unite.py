@@ -94,6 +94,7 @@ def test_quatre_convives_deux_calzones_deux_paquets(mobile: Page, server):
     expect(feuille.locator(".stepper-n")).to_have_text(["1", "2"])
     expect(feuille.locator(".parts-l").nth(1)).to_contain_text("calzones")
     expect(feuille.locator("#parts-t")).to_have_text("🍕 Nombre de calzones")
+    expect(feuille.locator("#parts-egal")).to_be_hidden()   # que des calzones : pas de parts
     pas_de_defilement_horizontal(page)
     _capture(page, "4-feuille-calzones")
     with page.expect_navigation():
