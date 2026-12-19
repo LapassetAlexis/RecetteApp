@@ -295,6 +295,10 @@ def est_recit(texte: str) -> bool:
     low = _sans_accents(texte).lower().strip()
     if _RECIT_DEBUT.match(low) or _RECIT_MARQUEURS.search(low):
         return True
+    # « je verse la crème, je mélange » : une consigne écrite à la 1re personne.
+    if re.search(r"\b(?:je (?!ne\b|vous\b|suis\b|me\b|n['’])[\wÀ-ÿ]+(?<!ai)(?:e|s)\b|j['’](?:ajoute|emince|epluche"
+                 r"|incorpore|enfourne|egoutte|arrose|etale)\b)", _sans_accents(texte).lower()):
+        return False
     return bool(_PREMIERE_PERSONNE.search(texte)) and _mots(texte) >= 12 and not est_consigne(texte)
 
 
@@ -348,9 +352,19 @@ def _ligne_de_liste(texte: str) -> bool:
 
 def _segments(texte: str) -> list[str]:
     """Une ligne peut coller plusieurs étapes : retours à la ligne, puces
-    « • ». Les morceaux vides sont écartés."""
-    morceaux = re.split(r"\n+|\s*•\s*", texte)
-    return [m for m in (_propre(x) for x in morceaux) if m]
+    « • ». Une phrase coupée par un retour à la ligne (texte copié d'un PDF :
+    « avec un peu d'eau / environ 5 minutes. ») est d'abord recollée : une
+    ligne sans ponctuation finale suivie d'une ligne en minuscule.
+    Les morceaux vides sont écartés."""
+    lignes: list[str] = []
+    for ligne in (_propre(x) for x in texte.split("\n")):
+        if not ligne:
+            continue
+        if lignes and not re.search(r"[.!?:…;]$", lignes[-1]) and ligne[0].islower():
+            lignes[-1] = f"{lignes[-1]} {ligne}"
+        else:
+            lignes.append(ligne)
+    return [m for ligne in lignes for m in (_propre(x) for x in re.split(r"\s*•\s*", ligne)) if m]
 
 
 # ── Doublons et second jeu d'étapes ──────────────────────────────────────

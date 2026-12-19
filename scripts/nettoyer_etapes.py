@@ -299,6 +299,7 @@ def _rich_text_origine(block: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _ecrire_json(cible: Path, data: dict[str, Any]) -> None:
+    cible.parent.mkdir(parents=True, exist_ok=True)  # /data/backups absent d'un conteneur neuf
     tmp = cible.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, cible)

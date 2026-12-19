@@ -250,3 +250,17 @@ def test_copie_exacte_retiree_et_jeux_differents_gardes():
     assert nettoyer(etapes + ["Weight Watchers: 2SP"] + etapes).etapes == etapes
     autre = ["Battez les œufs avec le sucre.", "Ajoutez la farine tamisée.", "Versez dans le moule beurré."]
     assert nettoyer(etapes + autre).etapes == etapes + autre
+
+
+def test_ligne_coupee_d_un_pdf_recollee_avant_decoupage():
+    r = nettoyer(["Faire cuire les pâtes selon les instructions du\npaquet.\nÉgoutter et réserver\nenviron 5 minutes."])
+    assert r.etapes == ["Faire cuire les pâtes selon les instructions du paquet.",
+                        "Égoutter et réserver environ 5 minutes."]
+    assert r.supprimees == []
+
+
+def test_consigne_a_la_premiere_personne_gardee():
+    t = ("Quand le vin blanc est bien réduit, je verse la crème et je laisse mijoter "
+         "doucement pendant une dizaine de minutes en remuant.")
+    r = nettoyer(["Faites revenir les champignons.", t])
+    assert r.etapes == ["Faites revenir les champignons.", t]

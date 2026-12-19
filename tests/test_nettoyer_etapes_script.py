@@ -138,3 +138,9 @@ def test_portions_et_duree_deja_renseignees_non_ecrites():
                         cache={"base_servings": 4, "cuisson_minutes": 15})
     assert plan.portions is None and plan.minutes is None
     assert plan.notes == ["portions lues : 2, non écrites (déjà 4)", "durée lue : 19 min, non écrite (déjà 15 min)"]
+
+
+def test_ecrire_json_cree_le_dossier_absent(tmp_path):
+    cible = tmp_path / "data" / "backups" / "export.json"
+    ne._ecrire_json(cible, {"ok": 1})
+    assert json.loads(cible.read_text(encoding="utf-8")) == {"ok": 1}
