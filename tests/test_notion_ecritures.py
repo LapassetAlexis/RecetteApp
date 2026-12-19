@@ -198,9 +198,9 @@ def test_append_instructions_retire_numeros_et_titres_sans_manger_les_chiffres()
 
 
 def test_get_recipe_instructions_ecarte_titres_paragraphes_et_doublons():
-    page = [_block("paragraph", "Préparation"), _block("paragraph", "Coupez."), _block("paragraph", "Cuisez."),
-            _block("heading_3", "👨‍🍳 Instructions"),
-            _block("numbered_list_item", "Coupez."), _block("numbered_list_item", "Cuisez.")]
+    etapes = ["Coupez le poulet.", "Cuisez les nouilles.", "Servez chaud."]
+    page = [_block("paragraph", "Préparation")] + [_block("paragraph", t) for t in etapes] + [
+        _block("heading_3", "👨‍🍳 Instructions")] + [_block("numbered_list_item", t) for t in etapes]
     steps, _ = _run(lambda req: httpx.Response(200, json={"results": page, "has_more": False}),
                     lambda nc: nc.get_recipe_instructions("p1"))
-    assert steps == ["Coupez.", "Cuisez."]
+    assert steps == etapes

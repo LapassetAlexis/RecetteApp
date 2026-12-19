@@ -304,24 +304,30 @@ Exemple de crontab sur l'hôte, chaque nuit à 3 h :
 ### Nettoyage des étapes
 
 Les étapes sont le corps des pages Notion (paragraphes et liste numérotée).
-`app/etapes.py` en écarte ce qui n'est pas une étape (titres « Préparation » /
-« Ingrédients », « Étape 1 », numéros recopiés, lignes d'ingrédients,
-« Pour 4 personnes », doublons) et fusionne les sous-parties
-(« Pour la sauce : ») en préfixe de l'étape suivante, à la lecture, à l'import
-et à l'enregistrement. `scripts/nettoyer_etapes.py` applique les mêmes règles
-aux pages déjà enregistrées ; une recette douteuse n'est jamais modifiée, elle
-est listée « à vérifier » :
+`app/etapes.py` en écarte ce qui n'est pas une étape, à la lecture, à l'import
+et à l'enregistrement : titres « Préparation » / « Ingrédients », « Étape 1 »,
+numéros recopiés, lignes d'ingrédients, lignes d'info (« Pour 4 personnes •
+Temps de cuisson : 15 min », « 1 Personne Préparation 5mn 384 cal »), texte de
+blog (intro, anecdote), légendes et mots-clés, mentions (« Partagez », « © »,
+Weight Watchers), doublons et second jeu d'étapes repris d'un premier (on
+garde la réécriture, ou l'original s'il est plus complet). Les étapes collées
+avec « • » sont découpées, les sous-parties (« Pour la sauce : », « Étape 2 :
+Cuisson ») fusionnées en préfixe de l'étape suivante. Une courte étape répétée
+entre deux étapes différentes (couvercle d'un Thermomix) est gardée.
+
+`scripts/nettoyer_etapes.py` applique ces règles aux pages enregistrées et
+renseigne les portions (Notion) et la durée (cache local) lues dans une ligne
+d'info quand elles sont vides. Une recette douteuse n'est jamais modifiée :
+elle est listée « à vérifier ».
 
 ```bash
-docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --dry-run
-docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --apply
-# annuler : blocs retirés restaurés, textes d'origine remis
-docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --restaurer /data/backups/etapes-AAAA-MM-JJ-HHMMSS.json
+E="docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes"
+$E --dry-run                       # --recette "wok" pour cibler
+$E --apply                         # sauvegarde /data/backups/etapes-<date>.json, puis écrit
+$E --restaurer /data/backups/etapes-AAAA-MM-JJ-HHMMSS.json
+$E --export /data/backups/pages-etapes.json   # copie des pages, pour un test hors ligne
+python -m scripts.nettoyer_etapes --depuis pages-etapes.json   # dry-run hors ligne
 ```
-
-`--recette "wok"` limite le passage aux recettes dont le nom contient ce texte.
-`--apply` écrit d'abord `/data/backups/etapes-<date>.json` (tous les blocs lus
-et les opérations prévues).
 
 ---
 

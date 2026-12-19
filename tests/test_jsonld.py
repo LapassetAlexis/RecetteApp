@@ -250,3 +250,11 @@ def test_etapes_propres_import_deepseek():
     assert _etapes_propres(brut) == "Coupez le poulet.\nFaites revenir les oignons."
     # Un seul bloc : découpé en phrases.
     assert _etapes_propres("Coupez. Cuisez.") == "Coupez.\nCuisez."
+
+
+def test_etapes_propres_infos_blog_et_puces():
+    from app.llm_client import _etapes_propres
+    brut = ("Voici la recette du wrap, une recette facile et rapide à réaliser pour un repas léger.\n"
+            "2 Personnes    Préparation 10mn   Cuisson 9mn    470 cal\n"
+            "Coupez l'avocat.\n• Faites chauffer l'huile.\n• Repliez la tortilla.\nPartagez")
+    assert _etapes_propres(brut) == "Coupez l'avocat.\nFaites chauffer l'huile.\nRepliez la tortilla."

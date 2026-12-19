@@ -1057,7 +1057,7 @@ Extrais sans rien inventer ni reformuler :
 - base (ingrédient principal) : 0 à 3 valeurs parmi {BASE_OPTIONS}
 - tags (attributs) : 0 à 4 valeurs parmi {TAG_OPTIONS}
 - ingredients : liste des ingrédients avec quantités, recopiés tels quels (un par entrée)
-- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
+- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient, ni info (portions, temps, calories), ni texte de blog (intro, anecdote, conseils de partage) ; une étape par ligne même si la source les colle avec « • » ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
 
 Réponds UNIQUEMENT ce JSON :
 {{"nom": "...", "type_repas": "...", "base": ["..."], "tags": ["..."], "ingredients": ["..."], "instructions": "..."}}"""  # noqa: E501
@@ -1109,7 +1109,7 @@ Structure-le sans rien inventer ni reformuler :
 - base (ingrédient principal) : 0 à 3 valeurs parmi {BASE_OPTIONS}
 - tags (attributs) : 0 à 4 valeurs parmi {TAG_OPTIONS}
 - ingredients : liste des ingrédients avec quantités, recopiés tels quels (un par entrée)
-- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
+- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient, ni info (portions, temps, calories), ni texte de blog (intro, anecdote, conseils de partage) ; une étape par ligne même si la source les colle avec « • » ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
 
 Réponds UNIQUEMENT ce JSON :
 {{"nom": "...", "type_repas": "...", "base": ["..."], "tags": ["..."], "ingredients": ["..."], "instructions": "..."}}"""  # noqa: E501
