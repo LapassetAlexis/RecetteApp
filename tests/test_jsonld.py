@@ -229,3 +229,24 @@ def test_site_handler_registry():
         assert L._site_handler("https://autre.com/x") is None
     finally:
         del L.SITE_HANDLERS["exemple-test.com"]
+
+
+def test_howtosection_nommee_devient_prefixe_et_titre_generique_ecarte():
+    from app.llm_client import _etapes_propres
+    val = [{"@type": "HowToSection", "name": "Préparation", "itemListElement": [
+               {"@type": "HowToStep", "text": "Coupez le poulet."}]},
+           {"@type": "HowToSection", "name": "Sauce", "itemListElement": [
+               {"@type": "HowToStep", "text": "Mélangez soja et miel."},
+               {"@type": "HowToStep", "text": "Nappez."}]}]
+    assert _etapes_propres("\n".join(_flatten_instructions(val))) == (
+        "Coupez le poulet.\nSauce : Mélangez soja et miel.\nNappez.")
+
+
+def test_etapes_propres_import_deepseek():
+    # Sortie typique d'un import texte : titres, numéros, ingrédients recopiés.
+    from app.llm_client import _etapes_propres
+    brut = ("Ingrédients :\n400 g de poulet\n2 oignons\nPréparation :\nÉtape 1 : Coupez le poulet.\n"
+            "2. Faites revenir les oignons.\n")
+    assert _etapes_propres(brut) == "Coupez le poulet.\nFaites revenir les oignons."
+    # Un seul bloc : découpé en phrases.
+    assert _etapes_propres("Coupez. Cuisez.") == "Coupez.\nCuisez."

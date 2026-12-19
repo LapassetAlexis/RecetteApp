@@ -148,9 +148,9 @@ def _block(t, txt):
 def test_get_recipe_instructions_pagine_et_accepte_les_paragraphes():
     page1 = [_block("heading_3", "📝 Ingrédients"), _block("bulleted_list_item", "farine"),
              _block("paragraph", "sel"), _block("heading_3", "👨‍🍳 Instructions")]
-    page1 += [_block("numbered_list_item", f"Étape {i}") for i in range(1, 97)]
-    page2 = [_block("paragraph", "Étape 97"), _block("paragraph", ""), _block("image", "x"),
-             _block("numbered_list_item", "Étape 98")]
+    page1 += [_block("numbered_list_item", f"Cuire {i} minutes.") for i in range(1, 97)]
+    page2 = [_block("paragraph", "Cuire 97 minutes."), _block("paragraph", ""), _block("image", "x"),
+             _block("numbered_list_item", "Cuire 98 minutes.")]
 
     def handler(req):
         if "start_cursor=c2" in str(req.url):
@@ -158,7 +158,7 @@ def test_get_recipe_instructions_pagine_et_accepte_les_paragraphes():
         return httpx.Response(200, json={"results": page1, "has_more": True, "next_cursor": "c2"})
     steps, reqs = _run(handler, lambda nc: nc.get_recipe_instructions("p1"))
     assert len(reqs) == 2
-    assert steps[0] == "Étape 1" and steps[-1] == "Étape 98" and len(steps) == 98
+    assert steps[0] == "Cuire 1 minutes." and steps[-1] == "Cuire 98 minutes." and len(steps) == 98
     assert "farine" not in steps and "sel" not in steps
 
 
@@ -168,9 +168,14 @@ def test_get_recipe_instructions_page_illisible():
 
 
 def test_rewrite_recipe_body_supprime_les_sections_de_toutes_les_pages():
-    page1 = [_block("heading_2", "Ingrédients"), _block("bulleted_list_item", "a")]
+    # Tout ce que la lecture affiche en étape est supprimé avant ré-écriture
+    # (sinon un paragraphe hérité revenait en double) ; un titre qui
+    # chapeaute une liste libre et cette liste restent.
+    page1 = [_block("paragraph", "Préparation"), _block("paragraph", "vieux"),
+             _block("heading_2", "Ingrédients"), _block("bulleted_list_item", "a")]
     page2 = [_block("heading_2", "Préparation"), _block("paragraph", "b"),
-             _block("heading_2", "Notes"), _block("paragraph", "garder")]
+             _block("heading_2", "Notes"), _block("paragraph", "note"),
+             _block("heading_2", "Matériel"), _block("bulleted_list_item", "wok"), _block("image", "img")]
 
     def handler(req):
         if req.method == "GET":
@@ -178,8 +183,24 @@ def test_rewrite_recipe_body_supprime_les_sections_de_toutes_les_pages():
                 return httpx.Response(200, json={"results": page2, "has_more": False})
             return httpx.Response(200, json={"results": page1, "has_more": True, "next_cursor": "c2"})
         return httpx.Response(200, json={})
-    _, reqs = _run(handler, lambda nc: nc.rewrite_recipe_body("p1", "Cuire."))
+    _, reqs = _run(handler, lambda nc: nc.rewrite_recipe_body("p1", "1. Cuire."))
     deleted = {r.url.path.rsplit("/", 1)[1] for r in reqs if r.method == "DELETE"}
-    assert deleted == {"Ingrédients", "a", "Préparation", "b"}
+    assert deleted == {"Préparation", "vieux", "Ingrédients", "a", "b", "Notes", "note"}
     appended = _body(_patches(reqs)[-1])["children"]
     assert appended[-1]["numbered_list_item"]["rich_text"][0]["text"]["content"] == "Cuire."
+
+def test_append_instructions_retire_numeros_et_titres_sans_manger_les_chiffres():
+    _, reqs = _run(lambda req: httpx.Response(200, json={}),
+                   lambda nc: nc.append_instructions("p1", "Préparation :\n1. Coupez.\n2 heures de repos au frais."))
+    textes = [b["numbered_list_item"]["rich_text"][0]["text"]["content"]
+              for b in _body(_patches(reqs)[0])["children"] if b["type"] == "numbered_list_item"]
+    assert textes == ["Coupez.", "2 heures de repos au frais."]
+
+
+def test_get_recipe_instructions_ecarte_titres_paragraphes_et_doublons():
+    page = [_block("paragraph", "Préparation"), _block("paragraph", "Coupez."), _block("paragraph", "Cuisez."),
+            _block("heading_3", "👨‍🍳 Instructions"),
+            _block("numbered_list_item", "Coupez."), _block("numbered_list_item", "Cuisez.")]
+    steps, _ = _run(lambda req: httpx.Response(200, json={"results": page, "has_more": False}),
+                    lambda nc: nc.get_recipe_instructions("p1"))
+    assert steps == ["Coupez.", "Cuisez."]

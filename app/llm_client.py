@@ -22,7 +22,8 @@ from app.config import (
     TAG_OPTIONS,
     settings,
 )
-from app.text_utils import clean_recipe_title
+from app.etapes import nettoyer_textes
+from app.text_utils import clean_recipe_title, split_instructions
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,12 @@ def _flatten_instructions(val: Any) -> list[str]:
                     steps.append(t)
             elif isinstance(item, dict):
                 if item.get("@type") == "HowToSection" and "itemListElement" in item:
+                    # Nom de la sous-partie gardé en ligne-titre : `_etapes_propres`
+                    # le fusionne en préfixe de sa 1re étape (ou l'écarte s'il est
+                    # générique, « Préparation »).
+                    nom = _clean_text(item.get("name") or "")
+                    if nom and not _is_garbage(nom):
+                        steps.append(f"{nom} :")
                     steps.extend(_flatten_instructions(item["itemListElement"]))
                 else:
                     # 'text' d'abord ; 'name' seulement s'il n'est pas du garbage
@@ -255,6 +262,16 @@ def _flatten_instructions(val: Any) -> list[str]:
                     if t and not _is_garbage(t):
                         steps.append(t)
     return steps
+
+
+def _etapes_propres(instructions: str) -> str:
+    """Instructions d'un import (JSON-LD, handler, DeepSeek) sans les lignes
+    qui ne sont pas des étapes : titres de section, « Étape 1 », numéros,
+    lignes d'ingrédients ; sous-parties fusionnées en préfixe (`app.etapes`)."""
+    lignes = [ln for ln in str(instructions or "").split("\n") if ln.strip()]
+    if len(lignes) <= 1:
+        lignes = split_instructions(str(instructions or ""))
+    return "\n".join(nettoyer_textes(lignes))
 
 
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -993,7 +1010,7 @@ Réponds UNIQUEMENT ce JSON : {{"type_repas": "...", "base": ["..."], "tags": ["
                 "tags": tags,
                 "base": base,
                 "ingredients": ld_ings,                    # list[str], lignes brutes
-                "instructions": ld["instructions"],
+                "instructions": _etapes_propres(ld["instructions"]),
                 "image_url": ld.get("image_url") or og_image,
                 "nutrition": ld.get("nutrition", {}),
                 "duree_minutes": ld.get("duree_minutes"),
@@ -1019,7 +1036,7 @@ Réponds UNIQUEMENT ce JSON : {{"type_repas": "...", "base": ["..."], "tags": ["
                     "tags": tags,
                     "base": base,
                     "ingredients": h["ingredients"],
-                    "instructions": h.get("instructions", ""),
+                    "instructions": _etapes_propres(h.get("instructions", "")),
                     "image_url": h.get("image_url") or og_image,
                     "source": "handler",
                 }
@@ -1040,7 +1057,7 @@ Extrais sans rien inventer ni reformuler :
 - base (ingrédient principal) : 0 à 3 valeurs parmi {BASE_OPTIONS}
 - tags (attributs) : 0 à 4 valeurs parmi {TAG_OPTIONS}
 - ingredients : liste des ingrédients avec quantités, recopiés tels quels (un par entrée)
-- instructions : étapes de cuisson recopiées textuellement, séparées par des retours à la ligne
+- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
 
 Réponds UNIQUEMENT ce JSON :
 {{"nom": "...", "type_repas": "...", "base": ["..."], "tags": ["..."], "ingredients": ["..."], "instructions": "..."}}"""  # noqa: E501
@@ -1065,7 +1082,7 @@ Réponds UNIQUEMENT ce JSON :
             "tags": [t for t in r.tags if t in TAG_OPTIONS],
             "base": [b for b in r.base if b in BASE_OPTIONS],
             "ingredients": [str(i) for i in ingredients],
-            "instructions": r.instructions,
+            "instructions": _etapes_propres(r.instructions),
             "image_url": og_image,
             "source": "llm",
         }
@@ -1092,7 +1109,7 @@ Structure-le sans rien inventer ni reformuler :
 - base (ingrédient principal) : 0 à 3 valeurs parmi {BASE_OPTIONS}
 - tags (attributs) : 0 à 4 valeurs parmi {TAG_OPTIONS}
 - ingredients : liste des ingrédients avec quantités, recopiés tels quels (un par entrée)
-- instructions : étapes de cuisson recopiées textuellement, séparées par des retours à la ligne
+- instructions : étapes de cuisson recopiées textuellement, une étape par ligne, sans numéro (« 1. », « Étape 1 ») ni titre de section (« Ingrédients », « Préparation », « Instructions ») ni ligne d'ingrédient ; si la recette a des sous-parties, préfixe l'étape concernée (« Sauce : Mélanger… »)
 
 Réponds UNIQUEMENT ce JSON :
 {{"nom": "...", "type_repas": "...", "base": ["..."], "tags": ["..."], "ingredients": ["..."], "instructions": "..."}}"""  # noqa: E501
@@ -1113,7 +1130,7 @@ Réponds UNIQUEMENT ce JSON :
             "tags": [t for t in r.tags if t in TAG_OPTIONS],
             "base": [b for b in r.base if b in BASE_OPTIONS],
             "ingredients": [str(i) for i in r.ingredients],
-            "instructions": r.instructions,
+            "instructions": _etapes_propres(r.instructions),
             "image_url": "",
             "source": "llm-text",
         }

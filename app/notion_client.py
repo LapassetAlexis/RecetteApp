@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.etapes import Ligne, nettoyer, nettoyer_textes
 
 logger = logging.getLogger(__name__)
 NOTION_VERSION = "2022-06-28"
@@ -22,6 +23,60 @@ def _rich_text_chunks(text: str, size: int = RICH_TEXT_MAX) -> list[dict[str, An
     return [{"text": {"content": text[i:i + size]}} for i in range(0, len(text), size)] or [
         {"text": {"content": ""}}
     ]
+
+
+def _texte_bloc(block: dict[str, Any]) -> str:
+    t = block.get("type", "")
+    rt = block.get(t, {}).get("rich_text", []) if isinstance(block.get(t), dict) else []
+    return "".join(x.get("plain_text", "") for x in rt).strip()
+
+
+def lignes_etapes(blocks: list[dict[str, Any]]) -> list[Ligne]:
+    """Lignes candidates aux étapes d'une page : titres (contexte) et
+    paragraphes / items numérotés, dans l'ordre de la page."""
+    out: list[Ligne] = []
+    for b in blocks:
+        t = b.get("type", "")
+        if t.startswith("heading_"):
+            out.append(Ligne(_texte_bloc(b), titre=True, id=b.get("id", "")))
+        elif t in ("numbered_list_item", "paragraph"):
+            out.append(Ligne(_texte_bloc(b), id=b.get("id", "")))
+    return out
+
+
+_MOTS_SECTIONS = ("ingrédient", "ingredient", "préparation", "preparation", "instruction")
+
+
+def blocs_a_reecrire(blocks: list[dict[str, Any]]) -> list[str]:
+    """Blocs à supprimer avant de ré-écrire les étapes : paragraphes et items
+    numérotés (lus comme étapes), titres Ingrédients / Préparation /
+    Instructions avec les puces rangées dessous (ancien format), et tout autre
+    titre qui ne chapeaute que du texte (affiché en préfixe d'étape, donc
+    ré-écrit). Le reste (images, puces libres et leur titre…) est gardé."""
+    ids: list[str] = []
+    i = 0
+    while i < len(blocks):
+        b = blocks[i]
+        t = b.get("type", "")
+        if not t.startswith("heading_"):
+            if t in ("numbered_list_item", "paragraph"):
+                ids.append(b["id"])
+            i += 1
+            continue
+        j = i + 1
+        while j < len(blocks) and not blocks[j].get("type", "").startswith("heading_"):
+            j += 1
+        section = blocks[i + 1:j]
+        mot_cle = any(k in _texte_bloc(b).lower() for k in _MOTS_SECTIONS)
+        texte_seul = all(x.get("type") in ("numbered_list_item", "paragraph") for x in section)
+        if mot_cle or texte_seul:
+            ids.append(b["id"])
+        for x in section:
+            xt = x.get("type", "")
+            if xt in ("numbered_list_item", "paragraph") or (mot_cle and xt == "bulleted_list_item"):
+                ids.append(x["id"])
+        i = j
+    return ids
 
 
 class NotionClient:
@@ -112,24 +167,12 @@ class NotionClient:
         """Récupère les étapes de cuisson depuis les blocks de la page.
 
         Lit toute la page (pagination au-delà de 100 blocs). Une étape est un
-        item de liste numérotée ou un paragraphe ; les paragraphes et listes
-        rangés sous un titre « Ingrédients » sont ignorés."""
-        steps: list[str] = []
+        item de liste numérotée ou un paragraphe ; les listes rangées sous un
+        titre « Ingrédients » sont ignorées, et les lignes qui ne sont pas des
+        étapes (titres de section, « Étape 1 », numéros recopiés, doublons…)
+        sont écartées par `app.etapes.nettoyer`."""
         blocks = await self._list_children(page_id)
-        in_ingredients = False
-        for block in blocks or []:
-            t = block.get("type", "")
-            rt = block.get(t, {}).get("rich_text", []) if isinstance(block.get(t), dict) else []
-            txt = "".join(x.get("plain_text", "") for x in rt).strip()
-            if t.startswith("heading_"):
-                low = txt.lower()
-                in_ingredients = "ingrédient" in low or "ingredient" in low
-                continue
-            if in_ingredients:
-                continue
-            if t in ("numbered_list_item", "paragraph") and txt:
-                steps.append(txt)
-        return steps
+        return nettoyer(lignes_etapes(blocks or [])).etapes
 
     async def _fetch_all_recipes(self) -> list[dict[str, Any]]:
         """Parcourt toutes les pages de la base et retourne les recettes."""
@@ -458,8 +501,7 @@ class NotionClient:
         if not lines:
             return {}
         children = []
-        for line in lines:
-            text = line.lstrip("0123456789. -–*").strip()
+        for text in nettoyer_textes(lines):
             if text:
                 children.append({
                     "object": "block",
@@ -487,27 +529,16 @@ class NotionClient:
         return resp.json()
 
     async def rewrite_recipe_body(self, page_id: str, instructions_text: str) -> dict[str, Any]:
-        """Nettoie le corps de la page (anciennes sections recette accumulées :
-        Ingrédients / Préparation / Instructions, titres + listes/paragraphes)
-        puis ré-écrit les instructions à jour. Évite les doublons et résidus."""
-        keywords = ("ingrédient", "ingredient", "préparation", "preparation", "instruction")
+        """Nettoie le corps de la page puis ré-écrit les instructions à jour.
+
+        Supprime tout ce que la lecture des étapes affiche (titres, paragraphes,
+        items numérotés hors liste d'ingrédients), plus les anciennes sections
+        Ingrédients / Préparation / Instructions et leurs listes. Sans ça, un
+        paragraphe hérité restait dans la page ET revenait en étape numérotée :
+        doublon à chaque « Modifier »."""
         client = self._http()
-        to_delete: list[str] = []
         blocks = await self._list_children(page_id)
-        if blocks is not None:
-            in_section = False
-            for b in blocks:
-                t = b.get("type", "")
-                if t.startswith("heading_"):
-                    txt = "".join(
-                        x.get("plain_text", "") for x in b.get(t, {}).get("rich_text", [])
-                    ).lower()
-                    in_section = any(k in txt for k in keywords)
-                    if in_section:
-                        to_delete.append(b["id"])
-                elif in_section and t in ("bulleted_list_item", "numbered_list_item", "paragraph"):
-                    to_delete.append(b["id"])
-        for bid in to_delete:
+        for bid in blocs_a_reecrire(blocks or []):
             await client.delete(f"{BASE_URL}/blocks/{bid}", headers=self._headers, timeout=30)
         return await self.append_instructions(page_id, instructions_text)
 

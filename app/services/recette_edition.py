@@ -6,6 +6,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db, llm, notion
+from app.etapes import nettoyer_textes
 from app.services import sous_recettes, unites
 from app.services.recettes import cached_ingredients, detail_base_servings, form_options, positive
 from app.services.shopping import ingredients_to_text
@@ -100,7 +101,7 @@ async def enrichir_context(recette: dict, page_id: str, url: str = "", refetch: 
         "recette": recette,
         "ingredients": sous_recettes.simples(ingredients),
         **sous_recettes.formulaire_ctx(page_id, liees, await lire_cache()),
-        "steps": split_instructions(instructions_text),
+        "steps": nettoyer_textes(split_instructions(instructions_text)),
         "image_url": image_url,
         "nutrition_json": nutrition_json,
         "duree_minutes": duree_minutes,
@@ -125,7 +126,7 @@ async def enrichir_enregistrer(page_id: str, recette: dict, f: dict) -> dict | N
     # Casse d'un titre crié en MAJUSCULES normalisée ; casse choisie respectée.
     nom_norm = normalize_title_case(nom_source) if nom_source.isupper() else nom_source
     source_url = (f.get("source_url") or "").strip()
-    steps = [s.strip() for s in f.get("steps") or [] if s.strip()]
+    steps = nettoyer_textes([s.strip() for s in f.get("steps") or [] if s.strip()])
     structured = parse_lines((f.get("ingredients_text") or "").split("\n"))
     cache = await lire_cache()
     liees, erreur_sr = sous_recettes.lire_formulaire(f.get("sous_recettes"), page_id, nom_norm, cache)
@@ -235,7 +236,7 @@ async def ajouter(f: dict) -> dict:
     repas = list(f.get("repas") or [])
     tags = list(f.get("tags") or [])
     base = list(f.get("base") or [])
-    steps = [s.strip() for s in f.get("steps") or [] if s.strip()]
+    steps = nettoyer_textes([s.strip() for s in f.get("steps") or [] if s.strip()])
     ingredients = f.get("ingredients_manual") or ""
     image_url = (f.get("image_url") or "").strip()
     bs = positive(f.get("base_servings"), BASE_SERVINGS)

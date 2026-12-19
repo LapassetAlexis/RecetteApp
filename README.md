@@ -301,6 +301,28 @@ Exemple de crontab sur l'hôte, chaque nuit à 3 h :
 0 3 * * * docker exec -u appuser menu-planner python -m scripts.backup /data/backups
 ```
 
+### Nettoyage des étapes
+
+Les étapes sont le corps des pages Notion (paragraphes et liste numérotée).
+`app/etapes.py` en écarte ce qui n'est pas une étape (titres « Préparation » /
+« Ingrédients », « Étape 1 », numéros recopiés, lignes d'ingrédients,
+« Pour 4 personnes », doublons) et fusionne les sous-parties
+(« Pour la sauce : ») en préfixe de l'étape suivante, à la lecture, à l'import
+et à l'enregistrement. `scripts/nettoyer_etapes.py` applique les mêmes règles
+aux pages déjà enregistrées ; une recette douteuse n'est jamais modifiée, elle
+est listée « à vérifier » :
+
+```bash
+docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --dry-run
+docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --apply
+# annuler : blocs retirés restaurés, textes d'origine remis
+docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m scripts.nettoyer_etapes --restaurer /data/backups/etapes-AAAA-MM-JJ-HHMMSS.json
+```
+
+`--recette "wok"` limite le passage aux recettes dont le nom contient ce texte.
+`--apply` écrit d'abord `/data/backups/etapes-<date>.json` (tous les blocs lus
+et les opérations prévues).
+
 ---
 
 ## 📶 Hors ligne
