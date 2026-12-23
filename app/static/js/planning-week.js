@@ -144,8 +144,17 @@
             row.className = 'alt';
             row.dataset.n = String(a.nom).toLowerCase();
             const name = document.createElement('span');
+            name.className = 'alt-nom';
             name.textContent=a.nom;
-            row.appendChild(name);
+            if (a.proteines) {
+                const prot = document.createElement('small');
+                prot.className = 'prot alt-prot' + (a.proteines.fiable ? '' : ' prot-doute');
+                prot.textContent = a.proteines.libelle;
+                const txt = document.createElement('div');
+                txt.className = 'alt-txt';
+                txt.append(name, prot);
+                row.appendChild(txt);
+            } else row.appendChild(name);
             let chipTxt = '';
             if (a.nature === 'Ingrédient') chipTxt = '🧱 ' + (((a.base || []).join('/')) || 'brique');
             else if ((a.repas || []).length) chipTxt = a.repas.join('/');

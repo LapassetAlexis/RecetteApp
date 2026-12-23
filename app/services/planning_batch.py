@@ -12,6 +12,7 @@ from app.services.planning import (
     plat_accompagnements,
     set_main,
 )
+from app.services.proteines import par_part
 from app.services.repas import convives_du_repas, repartir, repas_par_creneau
 from app.services.unites import UNITES_MAX
 from app.text_utils import parse_ingredient_line
@@ -265,16 +266,17 @@ def place_brique_repas(target: dict, slot: str, nom: str, page_id: str,
 # ── Recettes proposées en remplacement (sélecteur de la page planning) ──
 
 
-def alternatives(recettes: list[dict], used_names: set[str]) -> list[dict]:
+def alternatives(recettes: list[dict], used_names: set[str], cache: dict[str, dict]) -> list[dict]:
     """Recettes proposables en remplacement, hors celles déjà au planning.
 
     On expose la Nature pour que le picker distingue les recettes des
     « briques » (composants simples). On garde aussi les briques
     (Nature=Ingrédient) : réutilisables en plat (n'importe quelle Base) comme
-    en accompagnement (Base=Légume)."""
+    en accompagnement (Base=Légume). `cache` ({id: ligne du cache}) sert aux
+    protéines par part."""
     return [
         {"nom": r["nom"], "repas": recipe_types(r), "base": recipe_base(r),
-         "tags": r["tags"], "nature": recipe_nature(r)}
+         "tags": r["tags"], "nature": recipe_nature(r), "proteines": par_part(r, cache)}
         for r in recettes
         if r["nom"] not in used_names
         and (

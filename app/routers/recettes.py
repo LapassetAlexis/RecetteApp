@@ -23,6 +23,7 @@ from app.http import (
 )
 from app.services import fusions, sous_recettes, unites
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
+from app.services.proteines import par_part
 from app.services.recette_copie import dupliquer_form
 from app.services.recette_edition import (
     ajouter,
@@ -57,11 +58,12 @@ async def liste_recettes(request: Request):
         logger.error(f"Erreur Notion: {e}")
         recettes = []
 
+    cache = await lire_cache()
     # Ingrédients + durée en cache (recherche par ingrédient, badge temps)
     try:
         ings_by_id = await db.get_all_enriched_ingredients()
         # Durée totale : celle des sous-recettes s'ajoute (filtre « ≤ 30 min »).
-        duree_by_id = sous_recettes.durees_totales(await db.get_all_enriched_durations(), await lire_cache())
+        duree_by_id = sous_recettes.durees_totales(await db.get_all_enriched_durations(), cache)
     except Exception as e:
         logger.warning(f"Lecture cache recettes échouée: {e}")
         ings_by_id, duree_by_id = {}, {}
@@ -69,6 +71,8 @@ async def liste_recettes(request: Request):
     # Stats pour les filtres (type / base / état / tag) + usage (tri, badge)
     stats = recipe_stats(recettes, ings_by_id, duree_by_id)
     attach_usage(recettes, await recipe_usage())
+    for r in recettes:
+        r["proteines"] = par_part(r, cache)
 
     return templates.TemplateResponse(
         request,

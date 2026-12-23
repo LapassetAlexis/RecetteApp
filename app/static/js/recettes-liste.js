@@ -81,14 +81,22 @@
         b.setAttribute('aria-pressed', String(on));
     }
 
-    // ── Tri : pas faite depuis longtemps / mieux notées / nom ───────────
+    // ── Tri : protéines / pas faite depuis longtemps / mieux notées / nom ───────────
     // « Pas faite depuis longtemps » : recettes déjà cuisinées, la plus
     // ancienne d'abord ; celles jamais planifiées viennent ensuite.
     const noteOf = card => parseInt(card.dataset.note || '0', 10);
+    // Protéines : valeurs fiables d'abord (la plus haute en tête), puis les
+    // valeurs peu fiables, puis les inconnues.
+    const protOf = card => [card.dataset.prot ? 2 : (card.dataset.protDoute ? 1 : 0),
+        parseFloat(card.dataset.prot || card.dataset.protDoute || '0')];
     const SORTS = {
         '': (a, b) => a.dataset.order - b.dataset.order,
         nom: (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'fr'),
         notees: (a, b) => noteOf(b) - noteOf(a) || a.dataset.name.localeCompare(b.dataset.name, 'fr'),
+        proteines: (a, b) => {
+            const [ra, ga] = protOf(a), [rb, gb] = protOf(b);
+            return rb - ra || gb - ga || a.dataset.name.localeCompare(b.dataset.name, 'fr');
+        },
         oubliees: (a, b) => {
             const la = a.dataset.last, lb = b.dataset.last;
             if (!la !== !lb) return la ? -1 : 1;

@@ -14,6 +14,7 @@
         {# « Filtres » en tête : toujours visible, même quand la rangée défile. #}
         <button type="button" class="stat-chip rl-filtres-btn" id="btn-filtres" aria-haspopup="dialog" aria-controls="filtres"><span>Filtres<span id="filtres-n"></span></span></button>
         <button type="button" class="stat-chip chip-rapide" id="chip-rapide" aria-pressed="false" title="Recettes de 30 min ou moins">⏱ ≤ 30 min</button>
+        <button type="button" class="stat-chip" data-tri="proteines" aria-pressed="false" title="Le plus de protéines par part d'abord">💪 Protéines</button>
         <button type="button" class="stat-chip" data-tri="oubliees" aria-pressed="false">Pas faite depuis longtemps</button>
         <button type="button" class="stat-chip" data-tri="notees" aria-pressed="false">Mieux notées</button>
     </div>
@@ -82,6 +83,7 @@
                 <label class="filter-label" for="recipe-sort">Tri</label>
                 <select id="recipe-sort" class="inp">
                     <option value="">Ordre Notion</option>
+                    <option value="proteines">Riches en protéines</option>
                     <option value="oubliees">Pas faite depuis longtemps</option>
                     <option value="notees">Mieux notées</option>
                     <option value="nom">Nom (A → Z)</option>
@@ -98,7 +100,7 @@
 <div class="recettes-grid" id="recettes-grid">
     {% for recette in recettes %}
     {% set note_len = recette.note|length %}
-    <article class="card recipe-card" data-name="{{ recette.nom|clean_title|lower }}" data-ings="{{ recette.ingredients_search }}" data-duree="{{ recette.duree }}" data-nature="{{ recette.nature or 'Recette' }}" data-type="{{ recette.repas|join('|') or 'Non classé' }}" data-base="{{ recette.base|join('|') }}" data-etat="{{ recette.etat }}" data-tags="{{ recette.tags|join('|')|lower }}" data-note="{{ note_len }}" data-last="{{ recette.usage_last }}" data-count="{{ recette.usage_count or 0 }}" data-order="{{ loop.index0 }}">
+    <article class="card recipe-card" data-name="{{ recette.nom|clean_title|lower }}" data-ings="{{ recette.ingredients_search }}" data-duree="{{ recette.duree }}" data-nature="{{ recette.nature or 'Recette' }}" data-type="{{ recette.repas|join('|') or 'Non classé' }}" data-base="{{ recette.base|join('|') }}" data-etat="{{ recette.etat }}" data-tags="{{ recette.tags|join('|')|lower }}" data-note="{{ note_len }}" data-last="{{ recette.usage_last }}" data-count="{{ recette.usage_count or 0 }}" data-prot="{{ recette.proteines.g if recette.proteines.fiable }}" data-prot-doute="{{ recette.proteines.g if recette.proteines.g is not none }}" data-order="{{ loop.index0 }}">
         {% if recette.image %}<img class="recipe-img" src="{{ recette.image }}" alt="" loading="lazy">{% else %}<div class="recipe-img recipe-img-ph" aria-hidden="true">🍽️</div>{% endif %}
         <div class="recipe-body">
             <h3 class="recipe-title"><a class="recipe-card-link" href="/recette/{{ recette.id }}">{{ recette.nom | clean_title }}</a></h3>
@@ -106,7 +108,7 @@
             {% if recette.duree %}{% set _ = faits.append('⏱ ' ~ recette.duree ~ ' min') %}{% endif %}
             {% for t in recette.repas %}{% set _ = faits.append(t) %}{% endfor %}
             {% for b in recette.base %}{% set _ = faits.append(b) %}{% endfor %}
-            <p class="recipe-line">{{ faits | join(' · ') }}{% if note_len %}{% if faits %} · {% endif %}<span class="recipe-note" aria-label="Note {{ note_len }} sur 5">★ {{ note_len }}</span>{% endif %}</p>
+            <p class="recipe-line"><span class="prot{{ '' if recette.proteines.fiable else ' prot-doute' }}">{{ recette.proteines.libelle }}</span>{% if faits or note_len %} · {% endif %}{{ faits | join(' · ') }}{% if note_len %}{% if faits %} · {% endif %}<span class="recipe-note" aria-label="Note {{ note_len }} sur 5">★ {{ note_len }}</span>{% endif %}</p>
             {% if recette.usage_label %}<p class="recipe-usage">{{ recette.usage_label }}</p>{% endif %}
             {% if recette.tags %}
             <div class="recipe-tags">

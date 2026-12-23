@@ -102,7 +102,8 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 
 1. Choisir la période (**Du** / **Au**).
 2. Dans chaque case midi/soir, **+ choisir un repas** ouvre le sélecteur de
-   recettes (recherche par nom, filtres par nature et base). **+ accompagnement** ajoute
+   recettes (recherche par nom, filtres par nature et base, **💪 Protéines** : 25 g
+   par part ou plus). Chaque résultat affiche ses protéines par part. **+ accompagnement** ajoute
    un ou plusieurs accompagnements. **⋯ → ➕ Ajouter un plat** met plusieurs plats
    principaux sur le même repas (deux pizzas, ou deux fois la même recette).
    Les convives du repas se répartissent sur les plats : convives ÷ plats,
@@ -189,6 +190,12 @@ efface un planning.
 
 - Liste des recettes Notion, recherche (nom ou ingrédient), filtres par nature, type, base, état et tags, notation ⭐
   (enregistrée dans Notion).
+- **Protéines par part** sur chaque résultat (liste, sélecteur du constructeur,
+  « Changer » et « Ajouter un plat » du planning) et tri **💪 Protéines**. Même calcul que
+  la fiche, fait à l'affichage : rien n'est stocké. « ~ 48 g prot./part (peu
+  fiable) » : un ingrédient protéiné n'est pas pesé ou pas reconnu, ou la part
+  dépasse 1 100 kcal ou 70 g de protéines. « prot. inconnues » : pas d'ingrédients.
+  `python -m scripts.proteines_catalogue` (lecture seule) liste ces recettes et leur raison.
 - **🔄 Enrichir toutes les recettes** : extraction des ingrédients manquants,
   avec la progression en direct.
 - Fiche détail : ingrédients avec portions ajustables, instructions,

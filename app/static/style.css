@@ -179,6 +179,12 @@ a.meal-warn:hover { background:#f9e0c4; }
 .alt { display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid var(--bo); border-radius:8px; margin-bottom:4px; }
 .alt:hover { border-color:var(--pr); }
 .alt span { flex:1; font-size:0.85rem; font-weight:500; }
+.alt-txt { flex:2; min-width:0; }
+.alt-txt span { display:block; }
+/* Protéines par part dans les listes de choix d'un plat. */
+.prot { color:var(--text); font-weight:700; white-space:nowrap; }
+.prot-doute { color:var(--text-2); font-weight:500; font-style:italic; }
+.alt-prot { font-size:var(--fs-xs); white-space:normal; }
 .chip { font-size:var(--fs-xs); padding:2px 8px; border-radius:12px; font-weight:600; }
 .chip-repas { background:#fef3e2; color:var(--pr-text); }
 .chip-etat { background:#e8f8e8; color:var(--sc-text); }

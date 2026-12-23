@@ -453,6 +453,8 @@ def _convertir(quantite, label: str, unite: str = "") -> tuple[float | None, str
             grams = q * 40
         elif "huile" in nom or "beurre" in nom:
             grams = q * 10
+        elif "loni" in nom or "lasagne" in nom:  # une « feuille » de pâte, pas une herbe
+            grams = q * (10 if "loni" in nom else 18)
         else:
             grams = 0
     elif re.search(r"(\d+)\s*g\b", u):  # « environ 300 g sans les extrémités »
@@ -487,6 +489,13 @@ def _convertir(quantite, label: str, unite: str = "") -> tuple[float | None, str
 
 _NIVEAUX = ("Bonne", "Moyenne", "Mauvaise")
 
+# Protéines par part : un aliment non pesé sous ce taux (g pour 100 g) ne les
+# fausse pas (huile, crème, oignon) ; au-delà des maxima, c'est le nombre de
+# parts ou une quantité qui est faux, pas un plat copieux.
+_PROT_NEGLIGEABLE = 3
+_KCAL_MAX_PART = 1100
+_PROT_MAX_PART = 70
+
 
 def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | None:
     """Estime les valeurs nutritionnelles PAR PART à partir des ingrédients.
@@ -498,7 +507,9 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
     caloriques reconnus mais sans poids (« Huile d'olive : sans quantité »,
     « œufs : unité « pt » inconnue ») : chacun fait perdre un niveau de
     confiance (deux au plus). `hypotheses` liste les poids supposés
-    (sachet, paquet) à montrer avec l'estimation.
+    (sachet, paquet) à montrer avec l'estimation. `doutes` liste ce qui rend
+    les PROTÉINES peu fiables : aliment non reconnu, aliment protéiné sans
+    poids, valeur par part invraisemblable. Vide = protéines fiables.
     """
     if not ingredients or servings <= 0:
         return None
@@ -507,11 +518,13 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
     utiles = 0
     non_chiffres: list[str] = []
     hypotheses: list[str] = []
+    doutes: list[str] = []
     for ing in ingredients:
         label = ing.get("nom", "")
         _, _, nom = _lire(ing.get("quantite", ""), ing.get("unite", "") or "", label)
         a = _aliment(nom)
         if a is None:
+            doutes.append(f"{str(label).strip()} : non reconnu")
             continue
         macros = a[0]
         if macros == _ZERO:
@@ -520,6 +533,8 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
         grams, hypothese, raison = _convertir(ing.get("quantite", ""), label, ing.get("unite", "") or "")
         if grams is None:
             non_chiffres.append(f"{str(label).strip()} : {raison}")
+            if macros[1] >= _PROT_NEGLIGEABLE:
+                doutes.append(non_chiffres[-1])
             continue
         if hypothese:
             hypotheses.append(f"{str(label).strip()} : {hypothese}")
@@ -535,6 +550,9 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
     ratio = matched / len(ingredients)
     niveau = 0 if ratio >= 0.7 else (1 if ratio >= 0.4 else 2)
     niveau = min(2, niveau + min(2, len(non_chiffres)))
+    if tot["calories"] / servings > _KCAL_MAX_PART or tot["proteines"] / servings > _PROT_MAX_PART:
+        niveau = 2
+        doutes.append("valeur par part trop élevée, portions ou quantités à vérifier")
     return {
         "calories": round(tot["calories"] / servings),
         "proteines": round(tot["proteines"] / servings, 1),
@@ -546,4 +564,5 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
         "confiance": _NIVEAUX[niveau],
         "non_chiffres": non_chiffres,
         "hypotheses": hypotheses,
+        "doutes": doutes,
     }

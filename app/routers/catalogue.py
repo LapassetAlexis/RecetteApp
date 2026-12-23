@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.config import recipe_base, recipe_nature, recipe_types
 from app.deps import db, notion
 from app.services import sous_recettes, unites
+from app.services.proteines import par_part
 from app.text_utils import clean_recipe_title
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,8 @@ async def api_catalogue():
     """Catalogue complet des recettes Notion pour le picker du constructeur.
 
     Renvoie [{id, nom, nature, base, repas, image, tags, note, etat, duree,
-    usage[, unite]}] : `unite` = nom de l'unité d'une recette à l'unité ;
+    usage, proteines[, unite]}] : `proteines` = {g, fiable, libelle, doutes} par
+    part (g null si inconnues) ; `unite` = nom de l'unité d'une recette à l'unité ;
     `duree` = minutes du cache local (0 si inconnue), `usage` =
     {count, last} tiré des plannings validés ({count: 0, last: ""} si jamais
     planifiée). Notion en échec → 502 {"error": …} (le picker propose de
@@ -57,6 +59,7 @@ async def api_catalogue():
             "etat": r.get("etat") or "",
             "duree": durees.get(r["id"], 0),
             "usage": {"count": u.get("count", 0), "last": u.get("last", "")},
+            "proteines": par_part(r, cache),
         })
         unite, _parts = unites.rendement(cache.get(r["id"]))
         if unite:   # recette à l'unité : le constructeur compte des pizzas
