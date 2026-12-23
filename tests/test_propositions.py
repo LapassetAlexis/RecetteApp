@@ -147,7 +147,8 @@ def test_regles_sur_une_semaine_vide(cat):
     assert any(a["legume"] for a in midi) and any(a["feculent"] for a in midi)
     for r in (out[f"{j}:soir"] for j in range(1, 8)):                          # soirs simples, soupe en décembre
         assert r["reste_de"] or all(p["simple"] or p["plaisir"] for p in r["plats"])
-    assert out["2:soir"]["entree"]["nom"] == SOUPE and out["1:soir"]["entree"] is None   # premier soir : plaisir
+    assert out["1:soir"]["entree"] is None                                     # premier soir : plaisir, sans soupe
+    assert any(r["entree"] and r["entree"]["nom"] == SOUPE for r in out.values())
     restes = [r["reste_de"] for r in out.values() if r["reste_de"]]
     assert 1 <= len(restes) <= 2 and all(r.endswith(":midi") for r in restes)
 
@@ -168,7 +169,7 @@ def test_plat_recent_passe_derriere(cat):
     ordre = {}
     for nom, pl in (("avant", [ancien, encore]), ("apres", [ancien, encore, recent])):
         vues, noms = [], []
-        for _ in range(8):
+        for _ in range(20):
             p = proposer(_cases(((3,),))[:1], _hab(cat, plannings=pl), cat, r, vues={"3:midi": vues})["3:midi"]
             if p["tour"]:
                 break

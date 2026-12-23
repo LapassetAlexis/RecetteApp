@@ -129,9 +129,17 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 **⚙️ Habitudes** (`/habitudes`) liste les plats où l'app pioche : ceux des
 semaines validées (au moins deux fois, « Soupe » et « Restes » en texte libre
 compris) et quelques assemblages de départ. On y ajoute un plat, on règle ses
-accompagnements, on en écarte un, on coupe la soupe ou les restes. Règles des
-propositions : `app/services/propositions.py` (jamais deux fois le même plat, pas
-la même base qu'au repas voisin, saison, plats récents derrière, soirs rapides).
+accompagnements, on en écarte un, on coupe la soupe ou les restes.
+
+**Ce que l'app propose** (règles et barème en tête de `app/services/propositions.py`) :
+- jamais deux fois le même plat, ni deux du même genre (deux tartes, deux plats
+  de pâtes), ni la même base qu'au repas voisin ; des plats de saison ;
+- environ un soir sur deux et un ou deux midis : des recettes **à essayer**, c'est-à-dire
+  à l'état « À essayer », avec le moment « Soir » ou « Midi », et jamais faites ;
+- les soirs suivants : restes d'un midi (deux par semaine) et habitudes ;
+- un midi de plusieurs jours : un plat qui se cuisine en quantité ;
+- à choix comparable, le plat le plus protéiné ; d'une semaine à l'autre, d'autres plats ;
+- une soupe devant les petits plats du soir seulement, en automne et en hiver.
 
 ### 2. Ajuster le planning (`/planning/{id}`)
 

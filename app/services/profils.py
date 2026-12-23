@@ -40,11 +40,29 @@ _LEGUMES = frozenset(
     "salade tomate concombre".split())
 _FECULENTS = frozenset(
     "ble boulgour burger brioche buns cannelloni couscous crepe crozet feuillete frite galette gnocchi lasagne "
-    "lentille macaroni naan nouille pain patate pate pita pizza polenta pommes puree quinoa ravioli ravioles riz "
-    "semoule spaghetti tagliatelle tortilla vermicelle wrap baguette quiche tarte bruschetta tartine croque".split())
+    "lentille macaroni naan nouille pain patate pate pita pizza polenta puree quinoa ravioli ravioles riz "
+    "semoule spaghetti tagliatelle terre tortilla vermicelle wrap baguette quiche tarte bruschetta tartine "
+    "croque".split())
 _PLAISIR = frozenset("pizza burger croque crepe raclette fondue japonai sushi flammekueche tartiflette nem".split())
 _SIMPLES = frozenset(
     "bruschetta croque jambon oeuf omelette quiche sardine tartine wrap quesadilla galette tarte flan".split())
+# Plats qui se ressemblent trop pour revenir dans la même semaine (premier trouvé).
+_GENRES = {g: frozenset(m.split()) for g, m in {
+    "tarte": "quiche tarte flan clafoutis feuillete flammekueche",
+    "tartine": "bruschetta tartine crostini crostinnis",
+    "pizza": "pizza",
+    "burger": "burger bagel sandwich croque",
+    "crepe": "crepe galette pancake gaufre rosti",
+    "wrap": "wrap fajita enchilada quesadilla pita",
+    "pates": "pate spaghetti spaghettis lasagne bolognaise cannelloni cannellonis carbonara gnocchi nouille crozet "
+             "ramen tagliatelle macaroni ravioli ravioles",
+    "roti": "roti",
+}.items()}
+# Se cuisine en quantité et se réchauffe, même sans le tag « Mijoté ».
+_LOTS = frozenset("couscous lasagne cannelloni chili curry tajine ragout blanquette bolognaise parmentier lentille "
+                  "bourguignon basquaise rougail colombo pot-au-feu gratin".split())
+VIANDES = frozenset("agneau boeuf canard dinde jambon oeuf porc poulet saucisse saumon steak thon truite veau".split())
+_CUISINE_RESTES = re.compile(r"\brestes?\b|\bbouillon.repas\b", re.IGNORECASE)
 _SANS_RESTE = frozenset("steak cote poisson crevette sardine brochette tartare plancha crepe".split())
 
 EXCLUS_REPAS = frozenset({"Dessert", "Boisson", "Apéro", "Goûter", "Petit dej"})
@@ -78,9 +96,10 @@ def meme_plat(a: str, b: str) -> bool:
     return bool(ma and mb) and (ma <= mb or mb <= ma)
 
 
-def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: int = 0) -> dict:
+def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: int = 0,
+           proteines: float | None = None) -> dict:
     """Profil d'un plat. `ingredients` : noms en minuscules (cache local),
-    `duree` : minutes (0 si inconnue)."""
+    `duree` : minutes (0 si inconnue), `proteines` : g par part (None si inconnues)."""
     r = recette or {}
     if not recette and (connue := famille(nom)):
         nom = "Soupe" if connue == SOUPE else connue
@@ -95,6 +114,12 @@ def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: 
     # Pièce simple (steak, filet) : ni légume ni féculent dans l'assiette.
     piece = recipe_nature(r) == "Ingrédient"
     long = duree > 40 or bool(tags & {"Mijoté", "Copieux"})
+    genre = next((g for g, m in _GENRES.items() if m & titre), "")
+    soupe = "Soupe" in tags or bool({"soupe", "veloute", "potage"} & titre)
+    plaisir = bool(tags & {"Pizza", "Burger", "Fun"}) or bool(_PLAISIR & titre)
+    moment = {"Midi": "midi", "Soir": "soir"}.get(r.get("moment") or "", "")
+    reste = (bool(recette) and not piece and not (tags & {"Pizza", "Burger", "Sandwich", "Tartines", "Soupe"})
+             and not (titre & (_PLAISIR | _SIMPLES | _SANS_RESTE)) and "Poisson" not in bases)
     return {
         "cle": cle(nom), "nom": clean_recipe_title(nom), "notion_id": r.get("id", ""),
         "nature": recipe_nature(r) if recette else "Libre",
@@ -103,15 +128,18 @@ def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: 
         "feculent": "Féculent" in base or bool(_FECULENTS & (titre if brique else contenu)),
         "vide": not ingredients,          # rien ne dit ce que contient l'assiette
         "garniture": piece and not bases,
-        "soupe": "Soupe" in tags or bool({"soupe", "veloute", "potage"} & titre),
-        "plaisir": bool(tags & {"Pizza", "Burger", "Fun"}) or bool(_PLAISIR & titre),
+        "soupe": soupe, "plaisir": plaisir, "genre": genre, "proteines": proteines,
+        # Petit plat, crédible après une soupe.
+        "leger": not (long or plaisir or soupe or genre in ("pates", "burger", "pizza")),
         "simple": not long and (0 < duree <= 30 or bool(tags & {"Rapide", "Sur le pouce", "Tartines"})
                                 or bool(_SIMPLES & titre)),
         "long": long, "froid": bool(tags & {"Plat froid", "Salade"}) or "salade" in titre,
-        "reste": (bool(recette) and not piece and not (tags & {"Pizza", "Burger", "Sandwich", "Tartines", "Soupe"})
-                  and not (titre & (_PLAISIR | _SIMPLES | _SANS_RESTE)) and "Poisson" not in bases),
+        "reste": reste, "lot": reste and (bool(tags & {"Mijoté", "Gratin"}) or bool(_LOTS & titre)),
+        # Recette qui cuisine un reste (« Quesadillas au reste de poulet ») : lequel.
+        "cuisine_reste": VIANDES & titre if _CUISINE_RESTES.search(nom) else frozenset(),
         "repas": not (types := set(recipe_types(r))) or bool(types - EXCLUS_REPAS - {"Entrée"}),
-        "moment": {"Midi": "midi", "Soir": "soir"}.get(r.get("moment") or "", ""),
+        # Choisie pour ce moment et pas encore faite (l'état seul est mis par défaut).
+        "moment": moment, "a_essayer": r.get("etat") == "À essayer" and bool(moment),
         "saisons": frozenset(tags & set(SAISON_TAGS)),
     }
 
@@ -129,9 +157,9 @@ class Catalogue:
     """Recettes du livre retrouvées par identifiant ou par nom, avec leur profil."""
 
     def __init__(self, recettes: list[dict], ingredients: dict[str, str] | None = None,
-                 durees: dict[str, int] | None = None):
+                 durees: dict[str, int] | None = None, proteines: dict[str, float | None] | None = None):
         self.recettes = {r["id"]: r for r in recettes}
-        self._ings, self._durees = ingredients or {}, durees or {}
+        self._ings, self._durees, self._proteines = ingredients or {}, durees or {}, proteines or {}
         self._par_cle: dict[str, str] = {}
         for r in sorted(recettes, key=lambda r: (recipe_nature(r) != "Ingrédient", r["nom"], r["id"])):
             self._par_cle.setdefault(cle(r["nom"]), r["id"])
@@ -142,7 +170,8 @@ class Catalogue:
             return None
         if rid not in self._profils:
             r = self.recettes[rid]
-            self._profils[rid] = profil(r["nom"], r, self._ings.get(rid, ""), self._durees.get(rid, 0))
+            self._profils[rid] = profil(r["nom"], r, self._ings.get(rid, ""), self._durees.get(rid, 0),
+                                       self._proteines.get(rid))
         return self._profils[rid]
 
     def trouver(self, nom: str, rid: str = "") -> dict:

@@ -30,7 +30,8 @@ async def lire_catalogue() -> tuple[Catalogue, dict[str, dict]]:
     recettes = await notion.get_all_recipes()
     cache = await db.get_all_enriched()
     durees = sous_recettes.durees_totales(await db.get_all_enriched_durations(), cache)
-    return Catalogue(recettes, await db.get_all_enriched_ingredients(), durees), cache
+    proteines = {r["id"]: v["g"] if v["fiable"] else None for r in recettes for v in (par_part(r, cache),)}
+    return Catalogue(recettes, await db.get_all_enriched_ingredients(), durees, proteines), cache
 
 
 # ── Grille → cases ──────────────────────────────────────────────────────

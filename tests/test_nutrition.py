@@ -264,6 +264,13 @@ def test_gnocchis_viande_maigre_thon_et_soja_sucre():
     assert _match_food("sauce soja sucrée") == (250, 3, 58, 0)
 
 
+def test_sardines_egouttees():
+    assert _match_food("sardines à l'huile d'olive") == _match_food("sardines") == (200, 25, 0, 11)
+    assert _to_grams("1", "boîte de sardines à l'huile", "") == _to_grams("1", "sardines", "boîte") == 95
+    assert _to_grams("4", "sardines", "") == 100
+    assert estimate_nutrition(_ings([("sardines", "95", "g")]), 1)["proteines"] == pytest.approx(23.8, abs=0.1)
+
+
 def test_graines_de_sesame_en_decor_ne_font_pas_douter():
     r = estimate_nutrition(_ings([("poulet", "400", "g"), ("graines de sésame", "", "")]), 4)
     assert r["doutes"] == [] and r["non_chiffres"] == ["graines de sésame : sans quantité"]

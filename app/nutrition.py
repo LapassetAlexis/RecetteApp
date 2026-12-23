@@ -37,6 +37,8 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"^epices?\b|jus de pois chiches?|aquafaba", _ZERO, 0),
     (r"cannele|preparation|faconnage|pour la farce|os a moelle|\beau\b|bouillon|fond de volaille"
      r"|fumet|vinaigre(?!tte)|fleur d'oranger|extrait|^cafe|^sel et poivre", _ZERO, 0),
+    # Avant « huile » : « sardines à l'huile », pesées égouttées.
+    (r"sardines?", (200, 25, 0, 11), 25),
     (r"huile", (900, 0, 0, 100), 10),
     (r"beurre (allege|leger)", (400, 0.5, 0.5, 41), 10),
     (r"beurre de cacahuete", (600, 25, 15, 50), 0),
@@ -317,6 +319,7 @@ _POIDS_UNITE: dict[str, list[tuple[re.Pattern, float]]] = {
     "tranche": [(re.compile(r"baguette"), 15), (re.compile(r"pain complet"), 40)],
     "feuille": [(re.compile(r"loni"), 10), (re.compile(r"lasagne"), 18), (re.compile(r"brick"), 17)],
     "carre": [(re.compile(r"chocolat"), 8)],
+    "boite": [(re.compile(r"sardine"), 95)],
 }
 
 _GRAMMES = {"g": 1, "kg": 1000, "mg": 0.001}
