@@ -149,5 +149,5 @@ def test_liste_filtres_dans_une_feuille(client, monkeypatch):
     assert 'id="recipe-sort"' in feuille and 'id="filtres-effacer"' in feuille and 'id="filtres-voir"' in feuille
     raccourcis = html.split('class="rl-raccourcis"', 1)[1].split("</div>", 1)[0]
     assert raccourcis.index('id="btn-filtres"') < raccourcis.index('id="chip-rapide"')   # toujours visible
-    assert re.findall(r'data-tri="(\w+)"', raccourcis) == ["oubliees", "notees"]
+    assert re.findall(r'data-tri="(\w+)"', raccourcis) == ["proteines", "oubliees", "notees"]
     assert 'id="chip-rapide"' in raccourcis and 'id="btn-filtres"' in raccourcis

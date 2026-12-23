@@ -57,10 +57,12 @@
         const season = seasonOf(new Date());
         EXTRA_FILTERS.forEach(f => {
             const lbl = f.id === 'saison' ? `${SEASON_ICONS[season] || ''} ${season}`.trim() : f.label;
-            ex.appendChild(chip(lbl, pkExtra.has(f.id), () => {
+            const b = chip(lbl, pkExtra.has(f.id), () => {
                 if (pkExtra.has(f.id)) pkExtra.delete(f.id); else pkExtra.add(f.id);
                 refilter();
-            }));
+            });
+            if (f.title) b.title = f.title;
+            ex.appendChild(b);
         });
     }
 
@@ -70,6 +72,8 @@
             ? `<img class="pk-img" src="${esc(it.image)}" alt="" loading="lazy">`
             : `<span class="pk-img pk-img-ph" aria-hidden="true">🍽️</span>`;
         const faits = [];
+        const prot = it.proteines;
+        if (prot) faits.push(`<span class="prot${prot.fiable ? '' : ' prot-doute'}">${esc(prot.libelle)}</span>`);
         const recent = recencyLabel(it.usage && it.usage.last, today);
         if (recent) faits.push(`<span class="pk-recent">🕒 ${esc(recent)}</span>`);
         if (it.nature === 'Ingrédient') faits.push('🧱 Ingrédient');

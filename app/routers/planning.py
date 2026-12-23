@@ -36,6 +36,7 @@ from app.services.planning_construire import (
     planning_from_builder,
 )
 from app.services.planning_vues import data_lisible, jours_vue, nav_planning, titre_court, vue_demandee
+from app.services.recette_edition import lire_cache
 from app.services.shopping import refresh_shopping_and_save, repas_libres
 from app.services.shopping_list import load_shopping_view
 
@@ -299,7 +300,7 @@ async def api_alternatives(planning_id: int, tous: int = 0):
     except Exception:
         logger.exception("Erreur récupération alternatives")
         return erreur(ERREUR_NOTION, 502)
-    return {"alternatives": alternatives(recettes, used_names)}
+    return {"alternatives": alternatives(recettes, used_names, await lire_cache())}
 
 
 @router.post("/api/free-meal/{planning_id}")

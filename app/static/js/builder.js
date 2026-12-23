@@ -434,8 +434,12 @@
         return n === null || n >= STALE_DAYS;
     }
     // Filtres supplémentaires du picker (cumulables).
+    // Riche en protéines : 25 g par part ou plus, valeur fiable seulement.
+    const PROT_RICHE = 25;
+    const isProtein = it => !!(it.proteines && it.proteines.fiable && it.proteines.g >= PROT_RICHE);
     const EXTRA_FILTERS = [
         { id: 'rapide', label: '⏱️ Rapide', test: it => isQuick(it) },
+        { id: 'proteines', label: '💪 Protéines', title: `${PROT_RICHE} g de protéines ou plus par part`, test: isProtein },
         { id: 'saison', label: 'De saison', test: (it, ctx) => isInSeason(it, ctx.season) },
         { id: 'essayer', label: '🧪 À essayer', test: it => isToTry(it) },
         { id: 'ancienne', label: '🕰️ Pas faite depuis 4 sem.', test: (it, ctx) => isStale(it, ctx.today) },

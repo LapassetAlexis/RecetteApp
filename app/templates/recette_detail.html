@@ -10,7 +10,7 @@
         {% set faits = [] %}
         {% if duree_label %}{% set _ = faits.append('⏱ ' ~ duree_label) %}{% elif duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
         {% if nutrition and nutrition.calories %}{% set _ = faits.append(nutrition.calories | round | int ~ ' kcal') %}{% endif %}
-        {% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines') %}{% endif %}
+        {% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines' ~ (' (peu fiable)' if nutrition.doutes)) %}{% endif %}
         {% if faits %}<p class="detail-faits">{{ faits | join(' · ') }}{% if nutrition and (nutrition.calories or nutrition.proteines) %} par part{% endif %}</p>{% endif %}
         <div class="detail-chips">
             {% for t in recette.repas %}<span class="chip chip-repas">{{ t }}</span>{% endfor %}
@@ -126,6 +126,9 @@
         <small class="muted-sm">Estimation ({{ nutrition.matched }}/{{ nutrition.total }} ingrédients reconnus) — indicative, pas une valeur diététique exacte.</small>
         {% if nutrition.non_chiffres %}
         <small class="muted-sm nutri-non-chiffres">Non comptés (à préciser dans la fiche) : {{ nutrition.non_chiffres|join(' · ') }}.</small>
+        {% endif %}
+        {% if nutrition.doutes %}
+        <small class="muted-sm nutri-doutes">Protéines peu fiables : {{ nutrition.doutes|join(' · ') }}.</small>
         {% endif %}
         {% if nutrition.hypotheses %}
         <small class="muted-sm nutri-hypotheses">Poids supposés : {{ nutrition.hypotheses|join(' · ') }}.</small>
