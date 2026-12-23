@@ -144,7 +144,7 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     parser = argparse.ArgumentParser(description="Crée des recettes dans Notion depuis un JSON.")
     parser.add_argument("fichier", help="JSON des recettes")
-    parser.add_argument("--numeros", type=_numeros, help="recettes choisies (_info.numero), ex. 1-20,22-25 ; toutes sinon")
+    parser.add_argument("--numeros", type=_numeros, help="_info.numero choisis, ex. 1-20,22-25 ; tous sinon")
     parser.add_argument("--apply", action="store_true", help="crée les recettes (sinon à blanc)")
     args = parser.parse_args()
     try:
