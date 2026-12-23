@@ -6,7 +6,7 @@
    `meta` : libellé du créneau (« Lun–Mer », « Midi »…) ; `cuisiner` : bouton
    « Cuisiner » (repas du jour). #}
 {% macro portions(p) -%}
-    {{ (p.unites * (p.parts_unite or 1)) if p.unite else (p.persons or '') }}
+    {{ ((p.unites * (p.parts_unite or 1)) if p.unite else (p.persons or 0)) + (p.parts_restes or 0) or '' }}
 {%- endmacro %}
 {# Plat d'une recette à l'unité : « 1 pizza », « 2 pizzas ». #}
 {% macro unite_label(p) -%}
@@ -23,6 +23,8 @@
     {% set a_unites = plats | selectattr('unite') | list | length > 0 %}
     {% set nom = plat.nom_recette | clean_title %}
     {% set link = plat_link(plat) %}
+    {% set entrees = plat.accompagnements | default([], true) | selectattr('entree', 'defined') | selectattr('entree') | list %}
+    {% set cotes = plat.accompagnements | default([], true) | reject('in', entrees) | list %}
     <div class="meal-head">
         <label class="meal-cb"><input type="checkbox" class="ck" data-jours="{{ jours }}" data-moment="{{ moment }}" aria-label="Sélectionner {{ nom }}"></label>
         <span class="meal-meta">
@@ -50,14 +52,21 @@
             {% for p in plats %}
             <button type="button" class="menu-item plat-rm" role="menuitem" data-i="{{ loop.index0 }}">✕ Retirer « {{ p.nom_recette | clean_title }} »</button>
             {% endfor %}{% endif %}
+            {% if moment == 'soir' and not entrees %}<button type="button" class="menu-item soupe-add" role="menuitem">🥣 Ajouter une soupe</button>{% endif %}
             <button type="button" class="menu-item side-add" role="menuitem">＋ Ajouter un accompagnement</button>
             {% for acc in plat.accompagnements %}
-            <button type="button" class="menu-item side-ch" role="menuitem" data-nom="{{ acc.nom_recette }}">↻ Changer « {{ acc.nom_recette | clean_title }} »</button>
+            <button type="button" class="menu-item side-ch" role="menuitem" data-nom="{{ acc.nom_recette }}"{% if acc.entree %} data-entree="1"{% endif %}>↻ Changer « {{ acc.nom_recette | clean_title }} »</button>
             <button type="button" class="menu-item side-rm" role="menuitem" data-nom="{{ acc.nom_recette }}">✕ Retirer « {{ acc.nom_recette | clean_title }} »</button>
             {% endfor %}
             {% if link and not multi %}<a class="menu-item" role="menuitem" href="{{ link }}"{% if not plat.notion_id %} target="_blank" rel="noopener"{% endif %}>📖 Ouvrir la recette</a>{% endif %}
         </div>
     </div>
+    {# Repas en deux temps : la soupe, puis le plat ou les restes. #}
+    {% for e in entrees %}
+    <div class="meal-entree">🥣 {% if e.notion_id %}<a href="/recette/{{ e.notion_id }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}
+        {%- if e.libre or not e.notion_id %} <span class="side-warn" title="Soupe sans recette : pense à acheter les ingrédients (voir la liste de courses).">📝</span>
+        {%- elif e.non_enrichi %} <span class="side-warn" title="Recette pas terminée : aucun ingrédient enregistré.">⚠</span>{% endif %}</div>
+    {% endfor %}
     {% if multi %}
     {# Plusieurs plats : un par ligne, avec ses parts (réglées par le menu « ⋯ »). #}
     <ul class="meal-plats" data-jours="{{ jours }}" data-moment="{{ moment }}">
@@ -78,7 +87,7 @@
     <a class="meal-name" href="{{ link }}"{% if not plat.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ nom }}</a>
     {%- if plat.unite %} <span class="meal-plat meal-parts meal-unites" data-nom="{{ nom }}" data-parts="{{ plat.persons }}" data-unite="{{ plat.unite }}" data-unites="{{ plat.unites }}" title="Recette pour une {{ plat.unite }} entière ({{ plat.parts_unite }} parts chacune)">· {{ unite_label(plat) }}</span>{% endif %}
     {% else %}
-    <div class="meal-name">{{ nom }}</div>
+    <div class="meal-name"{% if plat.reste_de %} title="Aucun plat en plus à cuisiner"{% endif %}>{{ nom }}</div>
     {% endif %}
     {% if multi %}
     {% elif plat.libre %}
@@ -87,9 +96,10 @@
     {% if plat.notion_id %}<a class="meal-warn badge badge-warn" href="/recette/{{ plat.notion_id }}/enrichir" title="Recette pas terminée : aucun ingrédient enregistré. Touche pour l'enrichir.">⚠ À compléter</a>
     {% else %}<span class="meal-warn badge badge-warn" title="Recette pas terminée : aucun ingrédient enregistré.">⚠ À compléter</span>{% endif %}
     {% endif %}
-    {% if plat.accompagnements %}
+    {% if plat.parts_restes %}<span class="meal-restes" title="Comptées dans la liste de courses">🍱 + {{ run.restes }} part{{ 's' if run.restes > 1 }} pour les restes</span>{% endif %}
+    {% if cotes %}
     <div class="meal-side" data-jours="{{ jours }}" data-moment="{{ moment }}">
-        <span class="side-txt">+ {% for acc in plat.accompagnements %}
+        <span class="side-txt">+ {% for acc in cotes %}
             {%- set acclink = ('/recette/' ~ acc.notion_id) if acc.notion_id else acc.url %}
             {%- if not loop.first %} · {% endif %}<span class="side-item">
             {%- if acclink %}<a href="{{ acclink }}"{% if not acc.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ acc.nom_recette | clean_title }}</a>

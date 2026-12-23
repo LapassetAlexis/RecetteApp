@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Construire un planning{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/builder.css?v={{ asset_version }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/builder.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
 <div class="b-head">
     <h1>Planifier la semaine</h1>
@@ -42,6 +43,7 @@
         <small class="hint">Par repas : touche « 👤 » sur la case. Absent : menu « ⋯ ».</small>
     </div>
 
+    <div class="prop-barre" id="props-barre" hidden></div>
     <div class="build-wrap">
         <div class="build-grid" id="grid">
             <div></div>
@@ -80,4 +82,6 @@
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder-picker.js?v={{ asset_version }}"></script>
+<script src="/static/js/propositions.js?v={{ asset_version }}"></script>
+<script src="/static/js/builder-propositions.js?v={{ asset_version }}"></script>
 {% endblock %}

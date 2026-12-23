@@ -12,6 +12,7 @@ from app.services.planning import (
     plat_accompagnements,
     set_main,
 )
+from app.services.profils import Catalogue
 from app.services.proteines import par_part
 from app.services.repas import convives_du_repas, repartir, repas_par_creneau
 from app.services.unites import UNITES_MAX
@@ -67,7 +68,7 @@ def parse_meal_body(body: dict) -> dict | None:
     if not isinstance(nb, list) or not all(type(v) is int and 0 <= v <= UNITES_MAX for v in nb):
         return None
     return {"slots": slots, "action": action, "nom": nom, "index": index, "parts": parts,
-            "unites": nb,
+            "unites": nb, "entree": body.get("entree") is True,
             "remplace": str(body.get("remplace") or "").strip()}
 
 
@@ -83,27 +84,32 @@ def _new_plat(planning: dict, data: dict, slot: dict, nom: str,
     return build_plat(item, slot["jour"], slot["moment"], persons, by_id)
 
 
-async def resolve_side(nom: str) -> dict:
+async def resolve_side(nom: str, entree: bool = False) -> dict:
     """Construit le dict accompagnement pour un nom de recette, en reliant à
-    Notion si la recette y existe (sinon accompagnement « libre » sans id)."""
+    Notion si la recette y existe (sinon accompagnement « libre » sans id).
+    Une entrée « Soupe » est la fiche de la soupe maison, si elle existe."""
     acc = {"nom_recette": nom, "notion_id": "", "url": "", "notion_url": "",
            # Nom inconnu au catalogue → accompagnement LIBRE (rappel courses).
            "libre": True}
-    r = index_by_name(await notion.get_all_recipes()).get(nom.lower().strip())
+    recettes = await notion.get_all_recipes()
+    r = index_by_name(recettes).get(nom.lower().strip())
+    if not r and entree and (fiche := Catalogue(recettes).trouver(nom))["notion_id"]:
+        r = next(x for x in recettes if x["id"] == fiche["notion_id"])
+        acc["nom_recette"] = r["nom"]
     if r:
         acc.update(libre=False, notion_id=r["id"], url=r.get("url", ""),
                    notion_url=r.get("notion_url", ""))
     return acc
 
 
-async def resolve_meal_action(action: str, nom: str) -> dict | None:
+async def resolve_meal_action(action: str, nom: str, entree: bool = False) -> dict | None:
     """Ce que l'action place, lu dans Notion AVANT d'écrire (hors verrou) :
     la recette du catalogue pour set_main (None : repas libre), l'accompagnement
     résolu pour add_side, rien pour remove_side."""
     if action in ("set_main", "add_plat"):
         return index_by_name(await notion.get_all_recipes()).get(nom.lower().strip())
     if action == "add_side":
-        return await resolve_side(nom)
+        return await resolve_side(nom, entree)
     return None
 
 
@@ -115,7 +121,7 @@ def _position(plats: list[dict], plat: dict) -> int:
 def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str,
                       nom: str, remplace: str = "", resolved: dict | None = None,
                       index: int = 0, parts: list[int] | None = None,
-                      unites: list[int] | None = None) -> str | None:
+                      unites: list[int] | None = None, entree: bool = False) -> str | None:
     """Applique UNE action à plusieurs créneaux, EN MÉMOIRE (`data["plats"]`).
 
     `resolved` : résultat de `resolve_meal_action` (recette ou accompagnement).
@@ -135,7 +141,8 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
       parts par défaut si `parts` est vide ; `unites` (une valeur par plat,
       0 = plat en portions) : nombre de pizzas des plats à l'unité ;
     - add_side : ajoute l'accompagnement `nom` (doublon ignoré) ; si `remplace`
-      est fourni, retire d'abord cet accompagnement (« ↻ Changer ») ;
+      est fourni, retire d'abord cet accompagnement (« ↻ Changer ») ; avec
+      `entree`, il devient l'entrée du repas (soupe), en tête et seule ;
     - remove_side : retire l'accompagnement `nom`.
     Toutes les actions sauf set_main exigent un repas existant dans chaque
     créneau."""
@@ -214,7 +221,10 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
         retire = cle if action == "remove_side" else ancien
         if retire:
             accs = [a for a in accs if a.get("nom_recette", "").lower().strip() != retire]
-        if side and not any(a.get("nom_recette", "").lower().strip() == cle for a in accs):
+        if side and entree:
+            accs = [{**side, "entree": True}] + [a for a in accs if not a.get("entree")
+                                                 and a.get("nom_recette", "").lower().strip() != cle]
+        elif side and not any(a.get("nom_recette", "").lower().strip() == cle for a in accs):
             accs.append(dict(side))
         target["accompagnements"] = accs
         target.pop("accompagnement", None)

@@ -47,6 +47,7 @@
         <div class="meal-empty {{ moment }}" style="grid-column:{{ d + 1 }} / span 1;grid-row:{{ row }};">
             <button type="button" class="meal-add" data-jour="{{ d }}" data-moment="{{ moment }}"
                     aria-label="Ajouter un repas {{ day_labels[d-1].long }} {{ day_labels[d-1].date }} {{ moment }}">＋ Ajouter un repas</button>
+            <div class="prop-acts" hidden></div>
         </div>
         {% endif %}
         {% endfor %}

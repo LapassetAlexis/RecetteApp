@@ -8,6 +8,7 @@ from app.deps import db, notion
 from app.services.planning import build_plat, build_side, nb_jours_periode
 from app.services.planning_builder import builder_from_plats, parse_builder_meals
 from app.services.repas import repartir
+from app.services.restes import relier
 from app.services.shopping import collect_shopping
 from app.services.shopping_list import finalize_items, purge_orphans
 from app.text_utils import merge_ingredients
@@ -132,6 +133,7 @@ async def planning_from_builder(meals: str, nb_jours: str) -> tuple[dict, int] |
     actives = [c for c in cases if c["persons"] > 0]
     by_id = {r["id"]: r for r in await notion.get_all_recipes()}
     plats = plats_from_cases(actives, by_id)
+    relier(plats)
     if not plats:
         return None
 

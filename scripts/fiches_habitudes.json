@@ -1,0 +1,202 @@
+[
+ {
+  "nom": "Soupe de légumes maison",
+  "nature": "Recette",
+  "repas": [
+   "Entrée"
+  ],
+  "base": [
+   "Légume"
+  ],
+  "tags": [
+   "Soupe",
+   "Végétarien",
+   "Léger",
+   "Automne",
+   "Hiver"
+  ],
+  "moment": "Soir",
+  "base_servings": 4,
+  "rendement": "portions",
+  "ingredients_manual": "400 g carottes\n300 g poireaux\n200 g navets\n150 g céleri\n200 g pommes de terre\n1 cube bouillon de légumes",
+  "steps": [
+   "Laver et couper les légumes en morceaux.",
+   "Les couvrir d'eau dans une grande casserole avec le cube de bouillon et cuire 25 min à petits bouillons.",
+   "Mixer, saler et poivrer."
+  ],
+  "duree_minutes": 35,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "La soupe du soir, servie en entrée : un bol de 300 g par personne."
+  }
+ },
+ {
+  "nom": "Côte de porc",
+  "nature": "Ingrédient",
+  "repas": [],
+  "base": [
+   "Viande"
+  ],
+  "tags": [
+   "Rapide"
+  ],
+  "moment": "Midi",
+  "base_servings": 1,
+  "rendement": "portions",
+  "ingredients_manual": "180 g côte de porc",
+  "steps": [
+   "Poêler 5 à 6 min de chaque côté à feu moyen, puis laisser reposer 3 min."
+  ],
+  "duree_minutes": 15,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Une côte par personne."
+  }
+ },
+ {
+  "nom": "Poulet rôti",
+  "nature": "Ingrédient",
+  "repas": [],
+  "base": [
+   "Viande"
+  ],
+  "tags": [
+   "Rapide"
+  ],
+  "moment": "Midi",
+  "base_servings": 1,
+  "rendement": "portions",
+  "ingredients_manual": "180 g poulet rôti",
+  "steps": [
+   "Réchauffer 10 min au four à 160 °C si besoin."
+  ],
+  "duree_minutes": 10,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Poulet rôti déjà cuit : 180 g de chair par personne."
+  }
+ },
+ {
+  "nom": "Steak haché",
+  "nature": "Ingrédient",
+  "repas": [],
+  "base": [
+   "Viande"
+  ],
+  "tags": [
+   "Rapide"
+  ],
+  "moment": "Midi",
+  "base_servings": 1,
+  "rendement": "portions",
+  "ingredients_manual": "125 g steak haché",
+  "steps": [
+   "Poêler 3 à 4 min de chaque côté à feu vif, jusqu'à ce qu'il soit cuit à cœur."
+  ],
+  "duree_minutes": 10,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Un steak de 125 g par personne : passer à deux parts pour un gros mangeur."
+  }
+ },
+ {
+  "nom": "Croque-monsieur",
+  "nature": "Recette",
+  "repas": [
+   "Plat"
+  ],
+  "base": [
+   "Viande"
+  ],
+  "tags": [
+   "Rapide",
+   "Sandwich",
+   "Fun"
+  ],
+  "moment": "Soir",
+  "base_servings": 4,
+  "rendement": "portions",
+  "ingredients_manual": "400 g pain de mie\n320 g jambon blanc\n200 g emmental râpé\n40 g beurre",
+  "steps": [
+   "Beurrer les tranches de pain sur une face.",
+   "Garnir de jambon et d'emmental, refermer face beurrée vers l'extérieur.",
+   "Cuire 5 min à l'appareil à croque-monsieur, ou 10 min au four à 200 °C."
+  ],
+  "duree_minutes": 15,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Deux croques par personne."
+  }
+ },
+ {
+  "nom": "Crêpes",
+  "nature": "Recette",
+  "repas": [
+   "Plat"
+  ],
+  "base": [
+   "Féculent",
+   "Viande"
+  ],
+  "tags": [
+   "Fun"
+  ],
+  "moment": "Soir",
+  "base_servings": 4,
+  "rendement": "portions",
+  "ingredients_manual": "250 g farine\n4 œufs\n50 cl lait\n30 g beurre\n200 g jambon blanc\n150 g emmental râpé",
+  "steps": [
+   "Mélanger la farine et les œufs, puis verser le lait petit à petit. Ajouter le beurre fondu.",
+   "Laisser reposer 20 min.",
+   "Cuire les crêpes 1 à 2 min par face dans une poêle chaude.",
+   "Garnir de jambon et d'emmental."
+  ],
+  "duree_minutes": 50,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Trois crêpes par personne, garnies en salé."
+  }
+ },
+ {
+  "nom": "Sardines",
+  "nature": "Recette",
+  "repas": [
+   "Plat"
+  ],
+  "base": [
+   "Poisson"
+  ],
+  "tags": [
+   "Rapide",
+   "Tartines",
+   "Sur le pouce"
+  ],
+  "moment": "Soir",
+  "base_servings": 1,
+  "rendement": "portions",
+  "ingredients_manual": "95 g sardines\n60 g pain complet\n15 g pesto rosso",
+  "steps": [
+   "Griller le pain.",
+   "Tartiner de pesto rosso et poser les sardines égouttées."
+  ],
+  "duree_minutes": 5,
+  "url": "",
+  "image_url": "",
+  "nutrition_json": "",
+  "_info": {
+   "phrase": "Sardines sur pain grillé, une boîte par personne."
+  }
+ }
+]

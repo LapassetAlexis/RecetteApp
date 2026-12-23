@@ -21,6 +21,7 @@
         <span class="meal-tag">{{ labels[moment] }}</span>
         <button type="button" class="meal-add" data-jour="{{ j.jour }}" data-moment="{{ moment }}"
                 aria-label="Ajouter un repas {{ j.long }} {{ j.date }} {{ moment }}">＋ Ajouter un repas</button>
+        <div class="prop-acts" hidden></div>
     </div>
     {% endif %}
     {% endfor %}

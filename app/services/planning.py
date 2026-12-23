@@ -1,5 +1,5 @@
 """Plats d'un planning : accompagnements, infos des recettes, repas identiques
-regroupés, libellés des jours et de la semaine, période (jours 1..nb_jours), aperçu.
+regroupés, libellés des jours et de la semaine, période (jours 1..nb_jours).
 
 Le reste du planning vit dans des modules dédiés :
 - `planning_builder` : grille du constructeur reconstruite depuis les plats ;
@@ -12,7 +12,6 @@ from datetime import date, timedelta
 
 from app.config import recipe_base, recipe_nature, recipe_types
 from app.services.repas import convives_du_repas, entier, repas_par_creneau
-from app.text_utils import clean_recipe_title
 
 
 def index_by_name(recettes: list[dict]) -> dict[str, dict]:
@@ -67,13 +66,15 @@ def group_week(plats: list[dict]) -> dict[str, list[dict]]:
                 tuple(a.get("nom_recette", "") for a in plat_accompagnements(meal[0])),
             )
             parts = sum(entier(p.get("persons")) for p in meal)
+            restes = sum(entier(p.get("parts_restes")) for p in meal)   # cf. restes.annoter
             if run and run["key"] == key and run["start"] + run["span"] == jour:
                 run["span"] += 1
                 run["jours"].append(jour)
                 run["parts"] += parts
+                run["restes"] += restes
             else:
                 run = {"key": key, "start": jour, "span": 1, "jours": [jour],
-                       "plat": meal[0], "plats": meal, "parts": parts,
+                       "plat": meal[0], "plats": meal, "parts": parts, "restes": restes,
                        "convives": convives_du_repas(meal)}
                 rows[moment].append(run)
     return rows
@@ -192,6 +193,8 @@ def build_plat(item: dict, jour: int, moment: str, persons: int,
         # rappel « ingrédients à acheter » dans la liste de courses.
         "libre": bool(item.get("libre")),
     }
+    if item.get("reste_de"):   # « Restes de… » lié à son repas d'origine (cf. restes)
+        plat["reste_de"] = item["reste_de"]
     r = by_id.get(item.get("notion_id", ""))
     if r:
         _apply_recipe_info(plat, r)
@@ -209,6 +212,8 @@ def build_side(item: dict, by_id: dict[str, dict]) -> dict:
         # aucun ingrédient en cache, rappel dans la liste de courses.
         "libre": bool(item.get("libre")) or not item.get("notion_id"),
     }
+    if item.get("entree"):   # entrée du soir (soupe), servie avant le plat
+        side["entree"] = True
     r = by_id.get(item.get("notion_id", ""))
     if r:
         side.update(
@@ -225,12 +230,15 @@ def build_side(item: dict, by_id: dict[str, dict]) -> dict:
 def _set_main(target: dict, nom: str, recette: dict | None) -> None:
     """Remplace le plat principal d'un repas : nouveau nom, infos Notion de
     `recette` si elle existe, et assiette vide (les accompagnements de l'ancien
-    plat ne le concernent plus ; l'utilisateur les recompose ensuite)."""
+    plat ne le concernent plus ; l'utilisateur les recompose ensuite). L'entrée
+    (soupe) reste : elle ne dépend pas du plat."""
+    entrees = [a for a in plat_accompagnements(target) if a.get("entree")]
+    target.pop("reste_de", None)
     target["nom_recette"] = nom
     target["notion_id"] = target["url"] = target["notion_url"] = ""
     if recette:
         _apply_recipe_info(target, recette)
-    target["accompagnements"] = []
+    target["accompagnements"] = entrees
     target.pop("accompagnement", None)
 
 
@@ -241,16 +249,14 @@ def set_main(target: dict, nom: str, recette: dict | None) -> None:
 
 
 def recipe_rows(plats: list[dict]) -> list[dict]:
-    """Lignes `planning_recipes` (une par plat) à enregistrer avec le planning."""
+    """Lignes `planning_recipes` à enregistrer avec le planning : une par plat,
+    et une par entrée (la soupe compte dans l'usage des recettes)."""
+    lignes = [(p, p, p.get("type_repas", "")) for p in plats]
+    lignes += [(p, a, "Entrée") for p in plats for a in plat_accompagnements(p) if a.get("entree")]
     return [
-        {
-            "notion_id": p.get("notion_id", ""),
-            "recipe_name": p["nom_recette"],
-            "repas_type": p.get("type_repas", ""),
-            "jour": p["jour"],
-            "moment": p["moment"],
-        }
-        for p in plats
+        {"notion_id": src.get("notion_id", ""), "recipe_name": src["nom_recette"],
+         "repas_type": type_repas, "jour": p["jour"], "moment": p["moment"]}
+        for p, src, type_repas in lignes
     ]
 
 
@@ -263,7 +269,7 @@ def mark_non_enrichis(plats: list[dict], enriched_ids: set[str]) -> None:
         # string avant le passage au multi-valeurs) pour l'affichage en chips.
         p["repas"] = recipe_types(p)
         nid = p.get("notion_id")
-        p["non_enrichi"] = not (nid and nid in enriched_ids)
+        p["non_enrichi"] = not (nid and nid in enriched_ids) and not p.get("reste_de")
         # Normalise vers le modèle liste (tolère les anciens plannings en
         # `accompagnement` singulier) et marque chaque accompagnement non enrichi.
         accs = plat_accompagnements(p)
@@ -312,33 +318,3 @@ def parse_week_start(raw) -> str | None:
         return date.fromisoformat(str(raw or "").strip()).isoformat()
     except ValueError:
         return None
-
-
-# ── Aperçu d'un planning ─────────────────────────────────────────────────
-
-
-def _meal_label(repas: list[dict]) -> str:
-    """Nom court d'un repas : plats puis accompagnements (« Poulet + Riz »,
-    « Pizza 4 fromages & Pizza reine »)."""
-    nom = " & ".join(clean_recipe_title(p.get("nom_recette", "")) for p in repas)
-    accs = plat_accompagnements(repas[0])
-    if accs:
-        nom += " + " + " + ".join(clean_recipe_title(a.get("nom_recette", "")) for a in accs)
-    return nom
-
-
-def apercu_jours(plats: list[dict], week_start: str) -> list[dict]:
-    """Aperçu compact d'une semaine : par jour portant un repas, son libellé
-    court (dérivé de la date du jour 1) et le nom des repas midi et soir."""
-    labels = day_labels(week_start)
-    by = repas_par_creneau(plats)
-    jours = []
-    for d in range(1, 8):
-        midi, soir = by.get((d, "midi")), by.get((d, "soir"))
-        if midi or soir:
-            jours.append({
-                "jour": labels[d - 1]["court"],
-                "midi": _meal_label(midi) if midi else "",
-                "soir": _meal_label(soir) if soir else "",
-            })
-    return jours

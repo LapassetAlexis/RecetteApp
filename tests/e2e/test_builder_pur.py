@@ -103,7 +103,7 @@ def test_copier_deplacer_restes(B):
                 dimanche: (s['7:soir'].main = meal('D'), B.leftoversTarget(s, all, '7:soir'))};
     """)
     assert r["cible"] == "2:midi"
-    assert r["restes"] == ["Curry", "Lundi", True]
+    assert r["restes"] == ["Restes de Curry", "Lundi", True]
     assert r["independant"]
     assert r["copie"] and r["deplace"]
     assert r["quatre"] is None and r["six"] == "Curry"

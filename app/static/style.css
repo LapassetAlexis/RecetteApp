@@ -369,6 +369,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 /* ── Toasts ──────────────────────────────────── */
 .toast-zone { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:3000; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:max-content; max-width:90vw; }
 .toast { background:var(--text); color:#fff; padding:10px 18px; border-radius:10px; font-size:0.88rem; font-weight:500; box-shadow:0 4px 16px rgba(0,0,0,0.2); opacity:0; transform:translateY(10px); transition:opacity 0.25s, transform 0.25s; }
+.toast-act { pointer-events:auto; margin-left:12px; min-height:40px; padding:0 12px; border:1px solid currentColor; border-radius:var(--r-sm); background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
 .toast.show { opacity:1; transform:translateY(0); }
 .toast-success { background:var(--sc); color:var(--on-sc); }
 .toast-error { background:#c0392b; }

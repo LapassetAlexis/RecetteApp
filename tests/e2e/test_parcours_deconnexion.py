@@ -27,6 +27,7 @@ def test_deconnexion_par_le_menu(browser: Browser, server_auth, largeur):
         expect(bouton).to_contain_text("Déconnexion")
         assert page.locator('a[href="/logout"]').count() == 0
         pas_de_defilement_horizontal(page)
+        page.mouse.move(2, 2)   # la feuille s'ouvre sous le pointeur : pas de couleur de survol
         # Même présentation que les autres entrées du menu (pas de bouton natif gris).
         styles = page.evaluate("""() => {
             const b = getComputedStyle(document.querySelector('.nav-logout button'));

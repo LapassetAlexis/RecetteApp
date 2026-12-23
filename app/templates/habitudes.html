@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Mes habitudes{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">{% endblock %}
+{% macro ou(noms) %}{% for n in noms %}{% if not loop.first %}{{ ' ou ' if loop.last else ', ' }}{% endif %}{{ n }}{% endfor %}{% endmacro %}
+{% macro ligne(h) %}
+<details class="hab" data-nom="{{ h.nom }}" data-moment="{{ h.moment }}">
+    <summary>
+        <span class="hab-nom">{{ h.nom }}</span>
+        <small>{% if h.fois %}{{ h.fois }} fois · {{ h.dernier }}{% else %}{{ 'ajouté' if h.ajoute else 'pas encore prévu' }}{% endif %}</small>
+        {% set avec = [ou(h.legumes), ou(h.feculents), h.accompagnements | join(', ')] | select | list %}
+        {% if avec %}<small class="hab-avec">avec {{ avec | join(' · ') }}</small>{% endif %}
+    </summary>
+    <form class="hab-form">
+        <label>Toujours servi avec
+            <input type="text" class="inp" name="accompagnements" list="hab-noms" value="{{ h.accompagnements | join(', ') }}" placeholder="Haricots verts, Riz">
+        </label>
+        <small class="hint">Sépare par des virgules. Vide : l'app complète avec un légume et un féculent.</small>
+        <div class="hab-acts">
+            <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
+            {% if h.ajoute and not h.fois %}<button type="button" class="btn btn-sm btn-quiet" data-hab="retirer">Retirer</button>
+            {% else %}<button type="button" class="btn btn-sm btn-quiet" data-hab="masquer">Ne plus proposer</button>{% endif %}
+        </div>
+    </form>
+</details>
+{% endmacro %}
+{% block content %}
+<div class="hab-page">
+<h1>Mes habitudes</h1>
+<p class="hab-intro">Les plats qui reviennent dans tes semaines validées. L'app y pioche pour remplir tes cases vides.</p>
+
+<section class="card hab-soir">
+    {% for k, lib, aide in [('soupe', '🥣 Soupe avant le plat du soir', "en automne et en hiver"), ('restes', '🍱 Restes du midi le soir', "deux soirs par semaine au plus")] %}
+    <label class="hab-bascule">
+        <input type="checkbox" data-bascule="{{ k }}"{% if reglages[k] %} checked{% endif %}>
+        <span>{{ lib }}<small>{{ aide }}{% if fois[k] %} · {{ fois[k] }} fois jusqu'ici{% endif %}</small></span>
+    </label>
+    {% endfor %}
+</section>
+
+{% for m, lib, plats in moments %}
+{% set vus = plats | rejectattr('masque') | list %}
+<section class="card" data-hab-moment="{{ m }}">
+    <h2>{{ lib }}</h2>
+    {% for h in vus[:8] %}{{ ligne(h) }}{% endfor %}
+    {% if vus | length > 8 %}
+    <details class="hab-plus"><summary>Voir les {{ vus | length - 8 }} autres</summary>{% for h in vus[8:] %}{{ ligne(h) }}{% endfor %}</details>
+    {% endif %}
+    <form class="hab-ajout" data-moment="{{ m }}">
+        <input type="text" class="inp" name="nom" list="hab-noms" required maxlength="120" placeholder="Ajouter un plat…" aria-label="Ajouter un plat du {{ m }}">
+        <button type="submit" class="btn btn-sm btn-secondary">Ajouter</button>
+    </form>
+</section>
+{% endfor %}
+
+{% set masques = [] %}
+{% for m, lib, plats in moments %}{% for h in plats if h.masque %}{% set _ = masques.append(h) %}{% endfor %}{% endfor %}
+{% if masques %}
+<details class="card hab-plus hab-masques">
+    <summary>Plats que l'app ne propose plus ({{ masques | length }})</summary>
+    {% for h in masques %}
+    <div class="hab-masque" data-nom="{{ h.nom }}" data-moment="{{ h.moment }}"><span>{{ h.nom }} <small>{{ h.moment }}</small></span>
+        <button type="button" class="btn btn-sm btn-quiet" data-hab="reproposer" aria-label="Reproposer {{ h.nom }} le {{ h.moment }}">Reproposer</button></div>
+    {% endfor %}
+</details>
+{% endif %}
+<datalist id="hab-noms">{% for n in noms %}<option value="{{ n }}"></option>{% endfor %}</datalist>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/habitudes.js?v={{ asset_version }}"></script>
+{% endblock %}

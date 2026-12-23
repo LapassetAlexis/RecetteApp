@@ -12,6 +12,10 @@
 }
 
 
+.meal-entree { font-size: var(--fs-sm); color: var(--text-2); margin: 0 0 2px; }
+.meal-entree a { color: inherit; }
+.meal-restes { display: block; font-size: var(--fs-xs); color: var(--text-2); margin: 0 0 2px; }
+
 /* Créneau vide de la période (ni plat ni « absent ») : bouton « Ajouter ». */
 .meal-empty { display: flex; flex-direction: column; align-items: stretch; justify-content: center;
     gap: 6px; padding: 7px 8px; min-height: 146px; border: 1.5px dashed var(--bo);

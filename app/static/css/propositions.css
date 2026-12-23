@@ -1,0 +1,45 @@
+/* Repas proposés dans les cases vides (constructeur et page planning), et page
+   « Mes habitudes ». Une idée reste plus discrète qu'un repas choisi : texte
+   gris sans fond, boutons légers. */
+.prop-barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin: var(--sp-3) 0;
+    font-size: var(--fs-sm); color: var(--text-2); }
+.prop-barre[hidden] { display: none; }
+.prop-barre-t { flex: 1 1 auto; }
+.prop-hab { white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; color: var(--accent-text); }
+.b-add.prop, .meal-add.prop { border: 0; background: transparent; color: var(--text-2); text-align: left;
+    padding: 4px 0; min-height: 44px; font-size: var(--fs-sm); font-weight: 400; line-height: 1.35; }
+.b-add.prop:hover, .meal-add.prop:hover { background: transparent; text-decoration: underline; }
+.prop-prot { display: block; font-size: var(--fs-xs); }
+.prop-barre .btn { padding: 0 10px; }
+.prop-acts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+.prop-acts[hidden] { display: none; }
+.prop-acts button { min-height: 40px; padding: 0 var(--sp-2) 0 0; border: 0;
+    background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.prop-acts .prop-garder { color: var(--ok); }
+.prop-acts button:hover { text-decoration: underline; }
+@media (max-width: 767px) { .prop-acts button, .prop-hab { min-height: 44px; } }
+.week-list .meal-empty.a-prop { flex-wrap: wrap; }
+.week-list .meal-empty.a-prop .prop-acts { flex-basis: 100%; }
+
+/* Page « Mes habitudes » : un plat par ligne, le détail au toucher. */
+.hab-page { max-width: 640px; margin: 0 auto; }
+.hab-page h1 { font-size: var(--fs-xl); margin: var(--sp-4) 0 var(--sp-1); }
+.hab-page h2 { font-size: var(--fs-lg); margin: 0 0 var(--sp-2); }
+.hab-intro { color: var(--text-2); font-size: var(--fs-sm); margin: 0 0 var(--sp-3); }
+.hab-page small { font-size: var(--fs-xs); color: var(--text-2); font-weight: 400; }
+.hab-bascule { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); cursor: pointer; }
+.hab-bascule input { width: 22px; height: 22px; flex: 0 0 auto; }
+.hab-bascule small { display: block; }
+.hab { border-top: 1px solid var(--line); }
+.hab > summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--sp-3); min-height: var(--tap);
+    padding: 6px 0; cursor: pointer; list-style: none; }
+.hab > summary::-webkit-details-marker { display: none; }
+.hab-nom { font-weight: 600; min-width: 0; }
+.hab-avec { grid-column: 1 / -1; }
+.hab-form { padding: 0 0 var(--sp-3); }
+.hab-form label { font-size: var(--fs-sm); }
+.hab-acts, .hab-ajout, .hab-masque { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.hab-ajout { flex-wrap: nowrap; border-top: 1px solid var(--line); padding-top: var(--sp-3); margin-top: 0; }
+.hab-ajout input { flex: 1; min-width: 0; }
+.hab-masque { justify-content: space-between; }
+.hab-plus > summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; color: var(--accent-text); font-weight: 600; }
