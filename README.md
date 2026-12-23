@@ -8,6 +8,7 @@ il ne choisit pas les repas.
 
 **Fonctionnalités :**
 - 📅 Constructeur manuel : grille midi/soir sur la période choisie, nombre de personnes par repas, midis groupés (même couleur = même plat cuisiné une fois)
+- 💡 Cases vides : un repas complet proposé d'après les habitudes du foyer, à garder ou à changer ; 🥣 soupe et 🍱 restes du midi le soir
 - 📝 Brouillons : plusieurs semaines en préparation en parallèle, réouvrables et modifiables jusqu'à validation
 - 🧱 Briques (steak, riz, œuf…) et ➕ repas libres, créés à la volée depuis le planning
 - 🥗 Accompagnements multiples par repas
@@ -112,13 +113,32 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 3. Régler le nombre de personnes de chaque repas (0 = absent, la case est ignorée).
 4. Les midis d'un même groupe (G1, G2…, même couleur) partagent le plat du
    premier midi rempli : on cuisine une fois pour plusieurs jours.
-5. Finir avec :
+5. **Le soir en deux temps** : **+ soupe** pose une soupe avant le plat (**⋯ → 🥣
+   Choisir la soupe…** pour une autre). **⋯ → 🍱 Restes → ce soir** ou **→ midi
+   suivant** prévoit les restes d'un repas : pas de second plat dans les courses,
+   les quantités du repas d'origine augmentent. Le nom des restes suit ce repas.
+6. **Cases vides** : l'app y propose un repas complet (💡, protéines par part).
+   **✓ Garder** le pose dans la grille, **↻ Autre** passe au suivant, toucher le
+   texte ouvre le sélecteur, **✓ Tout garder** remplit la semaine ; **Annuler**
+   revient en arrière. Rien n'est enregistré avant l'étape suivante.
+7. Finir avec :
    - **💾 Enregistrer le brouillon** : la semaine reste modifiable, on y revient
      depuis l'historique ;
    - **✅ Valider ma semaine** : ouvre la page du planning.
 
+**⚙️ Habitudes** (`/habitudes`) liste les plats où l'app pioche : ceux des
+semaines validées (au moins deux fois, « Soupe » et « Restes » en texte libre
+compris) et quelques assemblages de départ. On y ajoute un plat, on règle ses
+accompagnements, on en écarte un, on coupe la soupe ou les restes. Règles des
+propositions : `app/services/propositions.py` (jamais deux fois le même plat, pas
+la même base qu'au repas voisin, saison, plats récents derrière, soirs rapides).
+
 ### 2. Ajuster le planning (`/planning/{id}`)
 
+- **💡 Cases vides** : mêmes propositions que dans le constructeur, pour les jours
+  à venir. **✓ Garder** enregistre le repas et met à jour les courses ;
+  **↶ Annuler** le retire.
+- **⋯ → 🥣 Ajouter une soupe** avant le plat du soir.
 - **↻ Changer** un repas pour une autre recette.
 - **➕ accompagnement** / **✕** pour composer les accompagnements.
 - **⋯ → ＋ Ajouter un plat**, **👤 Parts par plat…**, **✕ Retirer** : plusieurs
@@ -324,6 +344,10 @@ $E scripts.importer_recettes /data/recettes.json --numeros 1,2,5
 - `importer_recettes` crée les recettes par la même fonction que le formulaire
   **Ajouter** et saute les titres déjà présents. Une page restée sans
   ingrédients après une coupure est signalée « à compléter », jamais recréée.
+- `scripts/fiches_habitudes.json` contient les 7 fiches d'habitude (soupe de
+  légumes, côte de porc, poulet rôti, steak haché, croque-monsieur, crêpes,
+  sardines) : `$E scripts.importer_recettes scripts/fiches_habitudes.json`.
+  Sans elles, ces plats restent proposés, en repas libres.
 
 ### Nettoyage des étapes
 
@@ -521,6 +545,7 @@ RecetteApp/
 │   ├── routers/             # Routes HTTP par domaine
 │   │   ├── pages.py             # Constructeur, historique, /sw.js, /health
 │   │   ├── planning.py          # Construction, page planning, changements de repas
+│   │   ├── propositions.py      # Repas proposés, « Garder », « Mes habitudes »
 │   │   ├── courses.py           # Liste de courses, coches, lien public, articles manuels, placard
 │   │   ├── recettes.py          # Livre de recettes, fiche, enrichissement, ajout, import
 │   │   ├── cuisine.py           # Mode cuisine
@@ -530,6 +555,11 @@ RecetteApp/
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
 │   │   ├── planning.py          # Construction et modification des plannings
+│   │   ├── restes.py            # Restes liés à leur repas d'origine
+│   │   ├── profils.py           # Profil d'un plat (base, légume, simple…) et noms libres
+│   │   ├── habitudes.py         # Plats qui reviennent, réglages du foyer
+│   │   ├── propositions.py      # Règles des propositions (fonction pure)
+│   │   ├── propositions_semaine.py  # Propositions d'une semaine réelle, « Garder »
 │   │   ├── creations.py         # Briques et repas libres
 │   │   ├── shopping.py          # Calcul de la liste, coches, masques, placard
 │   │   ├── recettes.py          # Recettes : détail, enrichissement, import
@@ -549,6 +579,7 @@ RecetteApp/
 │   │   ├── base.html            # Layout commun
 │   │   ├── index.html           # Constructeur de semaine
 │   │   ├── planning.html        # Planning + liste de courses
+│   │   ├── habitudes.html       # « Mes habitudes »
 │   │   ├── courses_public.html  # Liste partagée (coches)
 │   │   ├── cuisine.html         # Mode cuisine
 │   │   ├── historique.html      # Brouillons et semaines validées

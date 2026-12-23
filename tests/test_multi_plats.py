@@ -12,8 +12,9 @@ import app.main as main
 from app.database import Database
 from app.services import backup
 from app.services.nutrition_week import _week_nutrition
-from app.services.planning import apercu_jours, group_week
+from app.services.planning import group_week
 from app.services.planning_builder import builder_from_plats, parse_builder_meals
+from app.services.planning_vues import apercu_jours
 from app.services.recette_planifier import draft_choices
 from app.services.repas import parts_par_defaut, repartir, repas_par_creneau
 from tests.aides import _recipe

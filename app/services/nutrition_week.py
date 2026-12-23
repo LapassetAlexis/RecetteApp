@@ -4,7 +4,7 @@ import json
 
 from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
-from app.services import sous_recettes, unites
+from app.services import restes, sous_recettes, unites
 from app.services.planning import plat_accompagnements
 from app.services.repas import convives_du_repas, repas_par_creneau
 
@@ -63,16 +63,23 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
 
     _KEYS = ("calories", "proteines", "glucides", "lipides")
 
-    def _meal_nut(repas: list[dict]) -> dict | None:
+    creneaux = repas_par_creneau(plats)
+
+    def _plat_nut(p: dict) -> dict | None:
+        """Nutrition d'une part d'un plat ; des restes valent une part du
+        repas d'origine (sans son entrée)."""
+        source = restes.origine(p, creneaux) if p.get("reste_de") else None
+        return _meal_nut(source, entree=False) if source else per_recipe.get(p.get("notion_id") or "")
+
+    def _meal_nut(repas: list[dict], entree: bool = True) -> dict | None:
         """Nutrition d'une part du repas, ou None si non estimable : moyenne
         des plats pondérée par leurs parts (deux pizzas pour quatre = une
         demi-pizza de chaque par convive), plus une part de chaque
         accompagnement. Avec un plat à l'unité, ce sont les unités prévues
         qui se partagent entre les convives."""
-        plats_est = [(per_recipe[p["notion_id"]], max(1, unites.parts_mangees(p))) for p in repas
-                     if p.get("notion_id") in per_recipe]
+        plats_est = [(nut, max(1, unites.parts_mangees(p))) for p in repas if (nut := _plat_nut(p))]
         sides = [per_recipe[a["notion_id"]] for a in plat_accompagnements(repas[0])
-                 if a.get("notion_id") in per_recipe]
+                 if a.get("notion_id") in per_recipe and (entree or not a.get("entree"))]
         if not plats_est and not sides:
             return None
         poids = sum(w for _n, w in plats_est) or 1
@@ -88,7 +95,7 @@ async def _week_nutrition(plats: list[dict], day_labels: list[dict] | None = Non
     days: set[int] = set()
     # Détail par jour : {jour: {"midi": nut|None, "soir": nut|None}}
     by_day: dict[int, dict[str, dict | None]] = {}
-    for (jour, moment), repas in repas_par_creneau(plats).items():
+    for (jour, moment), repas in creneaux.items():
         days.add(jour)
         meals_total += 1
         nut = _meal_nut(repas)

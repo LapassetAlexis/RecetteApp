@@ -8,6 +8,7 @@ import json
 from app.services import unites
 from app.services.planning import plat_accompagnements
 from app.services.repas import convives_du_repas, repas_par_creneau
+from app.services.restes import lien
 
 
 def parse_builder_meals(raw: str) -> list[dict]:
@@ -43,6 +44,10 @@ def parse_builder_meals(raw: str) -> list[dict]:
             # (ex. « Pizzas »). Pas d'ingrédients en base → rappel dans les courses.
             "libre": bool(v.get("libre")) or not nid,
         }
+        if lien(v.get("reste_de")):   # « Restes de… » : lié, donc pas un repas libre
+            it.update(reste_de=v["reste_de"], libre=False)
+        if v.get("entree") is True:
+            it["entree"] = True
         try:
             parts = int(v.get("parts") or 0)
         except (TypeError, ValueError):
@@ -70,7 +75,7 @@ def parse_builder_meals(raw: str) -> list[dict]:
             persons = max(0, int(c.get("persons", 0)))
         except (TypeError, ValueError):
             persons = 0
-        accs = [{k: v for k, v in a.items() if k not in ("parts", "unite", "unites")}
+        accs = [{k: v for k, v in a.items() if k not in ("parts", "unite", "unites", "reste_de")}
                 for a in _items(c.get("accompagnements"))]
         main = _item(c.get("main"))
         autres = _items(c.get("autres"))
@@ -99,6 +104,10 @@ def _builder_item(src: dict) -> dict:
         "nature": src.get("nature") or "Recette",
         "libre": bool(src.get("libre")) or not nid,
     }
+    if src.get("reste_de"):
+        it.update(reste_de=src["reste_de"], libre=False)
+    if src.get("entree"):
+        it["entree"] = True
     try:
         parts = int(src.get("parts") or 0)
     except (TypeError, ValueError):

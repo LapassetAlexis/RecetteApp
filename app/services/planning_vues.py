@@ -4,6 +4,10 @@ la semaine et repas rangés par jour pour la vue mobile. Fonctions pures."""
 import json
 from datetime import date, timedelta
 
+from app.services.planning import day_labels, plat_accompagnements
+from app.services.repas import repas_par_creneau
+from app.text_utils import clean_recipe_title
+
 _MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 VUES = ("repas", "courses", "nutrition")
 
@@ -85,3 +89,33 @@ def data_lisible(raw) -> dict | None:
         return None
     ok = isinstance(data, dict) and isinstance(data.setdefault("plats", []), list)
     return data if ok and all(_repas_lisible(p) for p in data["plats"]) else None
+
+
+# ── Aperçu d'un planning ─────────────────────────────────────────────────
+
+
+def _meal_label(repas: list[dict]) -> str:
+    """Nom court d'un repas : entrée, plats, accompagnements (« Poulet + Riz »,
+    « Soupe puis Quiche », « Pizza 4 fromages & Pizza reine »)."""
+    nom = " & ".join(clean_recipe_title(p.get("nom_recette", "")) for p in repas)
+    accs = plat_accompagnements(repas[0])
+    entrees = [clean_recipe_title(a.get("nom_recette", "")) for a in accs if a.get("entree")]
+    cotes = [clean_recipe_title(a.get("nom_recette", "")) for a in accs if not a.get("entree")]
+    return " puis ".join([*entrees, " + ".join([nom, *cotes])])
+
+
+def apercu_jours(plats: list[dict], week_start: str) -> list[dict]:
+    """Aperçu compact d'une semaine : par jour portant un repas, son libellé
+    court (dérivé de la date du jour 1) et le nom des repas midi et soir."""
+    labels = day_labels(week_start)
+    by = repas_par_creneau(plats)
+    jours = []
+    for d in range(1, 8):
+        midi, soir = by.get((d, "midi")), by.get((d, "soir"))
+        if midi or soir:
+            jours.append({
+                "jour": labels[d - 1]["court"],
+                "midi": _meal_label(midi) if midi else "",
+                "soir": _meal_label(soir) if soir else "",
+            })
+    return jours

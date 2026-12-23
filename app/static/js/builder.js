@@ -56,6 +56,10 @@
         return repas.some(r => !NON_REPAS.includes(r));        // au moins un type « repas »
     }
 
+    // Entrée : recette classée « Entrée » ou soupe.
+    const isEntreeItem = it => (it.repas || []).includes('Entrée') || (it.tags || []).includes('Soupe')
+        || /soupe|velout|potage/i.test(it.nom || '');
+
     // État : 14 cases indexées "jour:moment".
     function initialState() {
         const state = {};
@@ -114,12 +118,24 @@
             cell.autres = Array.isArray(c.autres) ? c.autres.filter(a => a && a.nom).map(platItem) : [];
             if (!cell.main && cell.autres.length) cell.main = cell.autres.shift();
             cell.accompagnements = Array.isArray(c.accompagnements)
-                ? c.accompagnements.filter(a => a && a.nom)
-                    .map(a => ({ notion_id: a.notion_id || '', nom: a.nom, nature: a.nature || 'Recette',
-                                 libre: !!a.libre || !a.notion_id }))
+                ? c.accompagnements.filter(a => a && a.nom).map(sideItem)
                 : [];
         }
         return state;
+    }
+
+    // Accompagnement d'une case ; `entree` : servi avant le plat (soupe).
+    function sideItem(a) {
+        const it = { notion_id: a.notion_id || '', nom: a.nom, nature: a.nature || 'Recette',
+                     libre: !!a.libre || !a.notion_id };
+        if (a.entree) it.entree = true;
+        return it;
+    }
+    // Pose l'entrée du repas (une seule, en tête des accompagnements).
+    function setEntree(c, item) {
+        c.accompagnements = [{ ...sideItem(item), entree: true },
+                             ...c.accompagnements.filter(a => !a.entree && a.nom !== item.nom)];
+        return c;
     }
 
     // Plat à l'unité : « 1 pizza », « 2 pizzas ».
@@ -132,6 +148,8 @@
     function platItem(m) {
         const it = { notion_id: m.notion_id || '', nom: m.nom, nature: m.nature || 'Recette',
                      libre: !!m.libre || !m.notion_id };
+        // Restes d'un autre repas (« 3:midi ») : ni recette, ni repas libre.
+        if (m.reste_de) return { notion_id: '', nom: m.nom, nature: 'Restes', libre: false, reste_de: String(m.reste_de) };
         const p = parseInt(m.parts);
         if (Number.isFinite(p) && p > 0) it.parts = Math.min(99, p);
         // Recette à l'unité (« pizza ») : le plat se compte en unités (1 par défaut).
@@ -244,6 +262,7 @@
     // Grille → liste de cases envoyée au serveur (champ `meals`).
     function serialize(state, activeDays) {
         consolidateGroups(state, activeDays);  // 1 repas par groupe (sur le jour éditeur) avant envoi
+        syncRestes(state, activeDays);
         return Object.values(state).map(c => {
             // Jour non sélectionné : émis « absent » (persons 0, sans repas) → il
             // atterrit dans off_meals côté serveur. L'état mémoire n'est pas muté :
@@ -254,6 +273,7 @@
             const plats = on ? platsOf(c) : [];
             const ser = (it, multi) => {
                 const x = { notion_id: it.notion_id, nom: it.nom, nature: it.nature, libre: !!it.libre };
+                if (it.reste_de) x.reste_de = it.reste_de;
                 if (multi && it.parts > 0) x.parts = it.parts;
                 if (it.unite) { x.unite = it.unite; x.unites = it.unites || 1; }
                 return x;
@@ -261,8 +281,7 @@
             if (plats.length) o.main = ser(plats[0], plats.length > 1);
             if (plats.length > 1) o.autres = plats.slice(1).map(it => ser(it, true));
             o.accompagnements = on
-                ? c.accompagnements.map(a => ({ notion_id: a.notion_id, nom: a.nom,
-                                                nature: a.nature, libre: !!a.libre || !a.notion_id }))
+                ? c.accompagnements.map(sideItem)
                 : [];
             return o;
         });
@@ -360,33 +379,66 @@
         return true;
     }
 
-    // Déplace : copie puis vide la source.
+    // Déplace : copie puis vide la source ; les restes prévus suivent le repas.
     function moveMeal(state, activeDays, fromKey, toKey) {
+        const suivent = Object.values(state).filter(c => c.main && c.main.reste_de
+            && mealSource(state, activeDays, c.main.reste_de) === state[fromKey]);
         if (!copyMeal(state, activeDays, fromKey, toKey)) return false;
+        suivent.forEach(c => { if (c.main && c.main.reste_de) c.main.reste_de = toKey; });
         clearMeal(state[fromKey]);
         return true;
     }
 
-    // Midi du lendemain de la case `fromKey` (cible des restes), ou null s'il
-    // sort de la période ou est absent (0 convive).
-    function leftoversTarget(state, activeDays, fromKey) {
-        const src = state[fromKey];
+    // ── Restes : un repas lié à celui dont il finit les restes ─────────
+    // Case qui porte le repas de `key` (un midi suiveur renvoie au jour éditeur).
+    function mealSource(state, activeDays, key) {
+        const c = state[key];
+        if (!c || !isActiveCell(c, activeDays)) return null;
+        const ed = c.moment === 'midi' ? midiEditorDay(state, activeDays, c.group) : null;
+        return ed ? state[ed + ':midi'] : c;
+    }
+    // « Restes de Couscous », « Restes d'Enchiladas » (même règle que le serveur).
+    function nomRestes(noms) {
+        const nom = noms.filter(Boolean).join(' & ');
+        if (!nom) return 'Restes';
+        return `Restes ${/^[aâàeéèêiîoôuyœ]/i.test(nom) ? "d'" : 'de '}${nom}`;
+    }
+    const rang = key => parseInt(key) * 2 + (key.endsWith('soir') ? 1 : 0);
+    // Nom des restes = celui du repas d'origine ; « Restes » s'il n'existe plus
+    // (le lien est gardé : choisir un autre plat suffit à le retrouver).
+    function syncRestes(state, activeDays) {
+        Object.keys(state).forEach(key => {
+            const it = state[key].main;
+            if (!it || !it.reste_de) return;
+            const src = rang(it.reste_de) < rang(key) ? mealSource(state, activeDays, it.reste_de) : null;
+            it.nom = nomRestes(src && src.main && !src.main.reste_de ? platsOf(src).map(p => p.nom) : []);
+        });
+        return state;
+    }
+
+    // Case qui peut finir les restes de `fromKey` : le midi du lendemain, ou
+    // `quand` = 'soir' le soir même. null hors période, absent ou repas vide.
+    function leftoversTarget(state, activeDays, fromKey, quand) {
+        const src = mealSource(state, activeDays, fromKey);
         if (!src || !src.main) return null;
-        const key = (src.jour + 1) + ':midi';
+        const [d, m] = fromKey.split(':');
+        if (quand === 'soir' && m !== 'midi') return null;
+        const key = quand === 'soir' ? d + ':soir' : (parseInt(d) + 1) + ':midi';
         return isActiveCell(state[key], activeDays) ? key : null;
     }
 
-    // Restes → midi suivant : le midi du lendemain passe dans un groupe propre
-    // puis reçoit le même plat et les mêmes accompagnements.
-    function applyLeftovers(state, activeDays, fromKey) {
-        const toKey = leftoversTarget(state, activeDays, fromKey);
+    // Prévoit les restes de `fromKey` : un midi cible passe dans un groupe
+    // propre, un soir garde sa soupe. Restes de restes : lien vers l'origine.
+    function applyLeftovers(state, activeDays, fromKey, quand) {
+        const toKey = leftoversTarget(state, activeDays, fromKey, quand);
         if (!toKey) return null;
-        const src = state[fromKey];
+        const lien = mealSource(state, activeDays, fromKey).main.reste_de || fromKey;
         const dst = state[toKey];
-        // Source midi du même groupe que la cible : on la détache d'abord, sinon
-        // la cible ne quitterait pas le repas partagé.
-        detachMidi(state, activeDays, dst.jour);
-        copyMealInto(dst, src);
+        if (dst.moment === 'midi') detachMidi(state, activeDays, dst.jour);
+        dst.main = platItem({ nom: 'Restes', reste_de: lien });
+        dst.autres = [];
+        dst.accompagnements = dst.accompagnements.filter(a => a.entree);
+        syncRestes(state, activeDays);
         return toKey;
     }
 
@@ -454,7 +506,7 @@
         const q = (o.q || '').trim().toLowerCase();
         const extra = EXTRA_FILTERS.filter(f => o.extra && o.extra.has(f.id));
         return (items || []).filter(it =>
-            (o.mode === 'side' ? isSideItem(it) : isMainItem(it))
+            (o.mode === 'side' ? isSideItem(it) : o.mode === 'entree' ? isEntreeItem(it) : isMainItem(it))
             && (!o.nature || it.nature === o.nature)
             && (!o.base || (it.base || []).includes(o.base))
             && (!q || it.nom.toLowerCase().includes(q))
@@ -533,7 +585,8 @@
         return Math.min(...activeDays);
     }
     // Résumé d'un jour replié : « Midi : Poulet rôti +2 · Soir : Soupe ».
-    function daySummary(state, activeDays, d) {
+    // `props` ({clé: proposition}) : une case vide montre son idée, « 💡 … ».
+    function daySummary(state, activeDays, d, props) {
         return ['midi', 'soir'].map(m => {
             let c = state[d + ':' + m];
             const lbl = m === 'midi' ? 'Midi' : 'Soir';
@@ -542,9 +595,10 @@
                 const ed = midiEditorDay(state, activeDays, c.group);
                 if (ed && ed !== d) c = state[ed + ':midi'];
             }
-            if (!c.main) return `${lbl} : —`;
-            const n = c.accompagnements.length;
-            return `${lbl} : ${platsOf(c).map(p => p.nom).join(' & ')}${n ? ' +' + n : ''}`;
+            const idee = props && props[c.jour + ':' + m];
+            if (!c.main) return `${lbl} : ${idee ? '💡 ' + idee.main.nom : '—'}`;
+            const n = c.accompagnements.filter(a => !a.entree).length;
+            return `${lbl} : ${c.accompagnements.some(a => a.entree) ? '🥣 ' : ''}${platsOf(c).map(p => p.nom).join(' & ')}${n ? ' +' + n : ''}`;
         }).join(' · ');
     }
 
@@ -570,7 +624,7 @@
     }
 
     window.Builder = {
-        platItem, platsOf, defaultParts, partsFor, stepParts, stepUnites, uniteLabel, addPlat, removePlat, clearMeal, copyMealInto,
+        platItem, sideItem, setEntree, nomRestes, syncRestes, mealSource, platsOf, defaultParts, partsFor, stepParts, stepUnites, uniteLabel, addPlat, removePlat, clearMeal, copyMealInto,
         legendGroups, defaultStart, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
         GROUP_COLORS, BASES, NON_REPAS, parseDate, isoDate, dayInfo, isSideItem, isMainItem,
         initialState, nbDaysInitial, activeDaysFor, hydrateBuilder, midiEditorDay,
@@ -613,6 +667,7 @@
     // Libellé du repas principal : lien (nouvel onglet) vers la recette, ou simple
     // texte pour une brique (Nature=Ingrédient, pas de fiche recette dédiée).
     function mainLabel(m) {
+        if (m.reste_de) return `<span title="Aucun plat en plus à cuisiner : les quantités du repas d'origine augmentent">🍱 ${esc(m.nom)}</span>`;
         // Repas libre : titre saisi à la main, non lié à une recette.
         if (m.libre || !m.notion_id) {
             return `<span title="Repas libre (pense à acheter les ingrédients)">📝 ${esc(m.nom)}</span>`;
@@ -625,7 +680,7 @@
     }
     // Accompagnement libre (saisi à la main, sans recette) : même pictogramme que
     // le repas libre pour rappeler qu'il n'apporte aucun ingrédient en base.
-    function sideIcon(a) { return (a.libre || !a.notion_id) ? '📝' : '🥗'; }
+    function sideIcon(a) { return a.entree ? '🥣' : (a.libre || !a.notion_id) ? '📝' : '🥗'; }
 
     // ── Rendu de la grille ─────────────────────────────────────────────
     // Case allégée : moment, pastille « 👤 2 » (ouvre le compteur de la case),
@@ -670,12 +725,13 @@
             if (ed && ed !== c.jour) {
                 const src = state[ed + ':midi'];
                 if (src.main) {
+                    src.accompagnements.filter(a => a.entree).forEach(a => { h += `<div class="b-side ro"><span>🥣 ${esc(a.nom)}</span></div>`; });
                     platsOf(src).forEach((p, i) => {
                         const parts = p.unite ? ` <small class="b-parts-ro">· ${esc(uniteLabel(p))}</small>`
                             : platsOf(src).length > 1 ? ` <small class="b-parts-ro">· ${partsFor(src, i)} parts</small>` : '';
                         h += `<div class="b-main ro">${mainLabel(p)}${parts}</div>`;
                     });
-                    src.accompagnements.forEach(a => { h += `<div class="b-side ro"><span>${sideIcon(a)} ${esc(a.nom)}</span></div>`; });
+                    src.accompagnements.filter(a => !a.entree).forEach(a => { h += `<div class="b-side ro"><span>${sideIcon(a)} ${esc(a.nom)}</span></div>`; });
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court}</small>`;
                 } else {
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court} <em>(à définir)</em></small>`;
@@ -684,6 +740,9 @@
             }
         }
         if (c.main) {
+            const sideHtml = (a, i) => `<div class="b-side${a.entree ? ' b-entree' : ''}"><span>${sideIcon(a)} ${esc(a.nom)}</span><button type="button" class="b-x" data-act="rm-side" data-i="${i}" title="Retirer" aria-label="Retirer ${a.entree ? "l'entrée" : "l'accompagnement"} ${esc(a.nom)}">✕</button></div>`;
+            // Le soir en deux temps : la soupe, puis le plat ou les restes.
+            c.accompagnements.forEach((a, i) => { if (a.entree) h += sideHtml(a, i); });
             // Un plat par ligne ; à partir de deux plats, ses parts (− n +).
             const plats = platsOf(c);
             plats.forEach((p, i) => {
@@ -710,13 +769,14 @@
                 }
                 h += `<div class="b-main${plats.length > 1 ? ' b-plat' : ''}">${mainLabel(p)}${parts}<button type="button" class="b-x" data-act="${i ? 'rm-plat' : 'clear-main'}" data-i="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">✕</button></div>`;
             });
-            for (let i = 0; i < c.accompagnements.length; i++) {
-                const a = c.accompagnements[i];
-                h += `<div class="b-side"><span>${sideIcon(a)} ${esc(a.nom)}</span><button type="button" class="b-x" data-act="rm-side" data-i="${i}" title="Retirer" aria-label="Retirer l'accompagnement ${esc(a.nom)}">✕</button></div>`;
-            }
-            h += `<button type="button" class="b-add" data-act="add-side">+ accompagnement</button>`;
+            c.accompagnements.forEach((a, i) => { if (!a.entree) h += sideHtml(a, i); });
+            const soupe = c.moment === 'soir' && !c.accompagnements.some(a => a.entree)
+                && !platsOf(c).some(p => /soupe|velout|potage/i.test(p.nom));
+            h += '<div class="b-adds"><button type="button" class="b-add" data-act="add-side">+ accompagnement</button>'
+                + (soupe ? '<button type="button" class="b-add" data-act="add-soupe" title="Une soupe avant le plat">+ soupe</button>' : '') + '</div>';
         } else {
-            h += `<button type="button" class="b-add" data-act="pick-main">+ choisir un repas</button>`;
+            // Proposition de repas : posée ici par builder-propositions.js.
+            h += `<button type="button" class="b-add" data-act="pick-main">+ choisir un repas</button><div class="prop-acts" hidden></div>`;
         }
         return h + '</div>';
     }
@@ -772,6 +832,7 @@
     let openDay = null;
     function renderGridOnce() {
         consolidateGroups(state, activeDays);  // un seul repas par groupe (sur le 1er jour actif)
+        syncRestes(state, activeDays);
         syncEndInput();
         if (openDay === null || (openDay !== 0 && !activeDays.has(openDay))) openDay = openDayFor(state, activeDays, todayIdx());
         const grid = $('grid');
@@ -791,6 +852,7 @@
         }
         $('conv-n').textContent = globalPersons(state, activeDays);
         bindCells();
+        if (window.BuilderPropositions) window.BuilderPropositions.apresRendu();
     }
 
     // ── Interactions des cases ─────────────────────────────────────────
@@ -849,6 +911,12 @@
                         if (again && !again.disabled) again.focus();
                     }
                     else if (act === 'add-side') window.BuilderPicker.open('side', c, renderGrid);
+                    else if (act === 'add-soupe') {
+                        // La soupe habituelle (sa fiche si elle existe), sinon « Soupe » libre.
+                        const s = window.BuilderPropositions && window.BuilderPropositions.soupe();
+                        setEntree(c, s || { nom: 'Soupe', nature: 'Libre', libre: true });
+                        renderGrid();
+                    }
                     else if (act === 'rm-side') { c.accompagnements.splice(parseInt(btn.dataset.i), 1); renderGrid(); }
                 });
             });
@@ -945,20 +1013,33 @@
         } else {
             const c = state[fromKey];
             if (c.main && c.persons > 0 && !isFollowerMidi(state, activeDays, c)) {
-                const lt = leftoversTarget(state, activeDays, fromKey);
                 // Un plat de plus sur ce repas (deux pizzas, même recette deux fois…).
                 pop.appendChild(menuItem('➕ Ajouter un plat', () => {
                     closeMealMenu(false);
                     window.BuilderPicker.open('plat', c, renderGrid);
                 }));
+                if (c.moment === 'soir') {
+                    pop.appendChild(menuItem('🥣 Choisir la soupe…', () => {
+                        closeMealMenu(false);
+                        window.BuilderPicker.open('entree', c, renderGrid);
+                    }));
+                }
                 pop.appendChild(menuItem('📋 Copier vers…', () => fillMealMenu(fromKey, 'copy')));
                 pop.appendChild(menuItem('➡️ Déplacer vers…', () => fillMealMenu(fromKey, 'move')));
-                pop.appendChild(menuItem(
-                    lt ? `🍱 Restes → ${esc(cellLabel(lt))}` : '🍱 Restes → midi suivant <small>(hors période)</small>',
-                    () => {
-                        const to = applyLeftovers(state, activeDays, fromKey);
-                        if (to) done('Restes prévus ' + cellLabel(to), to);
-                    }, !lt));
+            }
+            // Restes : aussi depuis un midi qui suit le repas d'un autre jour.
+            const porteur = mealSource(state, activeDays, fromKey);
+            if (porteur && porteur.main) {
+                const restes = (quand, libelle) => {
+                    const to = leftoversTarget(state, activeDays, fromKey, quand);
+                    const deja = to && state[to].main && !isFollowerMidi(state, activeDays, state[to])
+                        ? ` <small>(remplace ${esc(state[to].main.nom)})</small>` : '';
+                    pop.appendChild(menuItem(to ? `🍱 Restes → ${libelle}${deja}` : `🍱 Restes → ${libelle} <small>(hors période)</small>`, () => {
+                        if (applyLeftovers(state, activeDays, fromKey, quand)) done('Restes prévus ' + cellLabel(to), to);
+                    }, !to));
+                };
+                if (c.moment === 'midi') restes('soir', 'ce soir');
+                restes('', 'midi suivant');
             }
             if (c.moment === 'midi' && c.persons > 0) {
                 pop.appendChild(menuItem('🔗 Même repas que…', () => fillMealMenu(fromKey, 'join')));
@@ -1044,6 +1125,8 @@
         renderGrid();
     }));
 
+    // Pour builder-propositions.js (chargé ensuite).
+    window.BuilderPage = { state, activeDays, renderGrid, weekStart: () => $('week_start').value };
     renderGrid();
 
     // ── Alerte « modifications non enregistrées » ──────────────────────

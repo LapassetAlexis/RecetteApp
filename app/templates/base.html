@@ -115,20 +115,29 @@
         if (b) b.classList.remove('active');
     });
 
-    // Toast global : remplace les alert() natifs.
-    window.toast = function(msg, type) {
+    // Toast global : remplace les alert() natifs. `action` {label, onClick} :
+    // un bouton (« Annuler »), le message reste alors plus longtemps.
+    window.toast = function(msg, type, action) {
         const zone = document.getElementById('toast-zone');
         if (!zone) { return; }
         const t = document.createElement('div');
         t.className = 'toast toast-' + (type || 'info');
         t.textContent = msg;
+        if (action) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'toast-act';
+            b.textContent = action.label;
+            b.addEventListener('click', () => { t.remove(); action.onClick(); });
+            t.appendChild(b);
+        }
         zone.appendChild(t);
         // Forcer le reflow pour l'animation d'entrée
         requestAnimationFrame(() => t.classList.add('show'));
         setTimeout(() => {
             t.classList.remove('show');
             setTimeout(() => t.remove(), 250);
-        }, type === 'error' ? 4500 : 2800);
+        }, action ? 7000 : type === 'error' ? 4500 : 2800);
     };
     // Menu « Plus » (feuille en mobile, menu sous « ⋯ » sur ordinateur) :
     // Échap, clic à l'extérieur ou ✕ ferment ; le focus revient au bouton.

@@ -12,11 +12,10 @@ from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
 from app.routers.pages import aujourdhui, id_semaine_courante
-from app.services import store, unites
+from app.services import restes, store, unites
 from app.services.creations import place_brique, place_free_meal
 from app.services.nutrition_week import _week_nutrition
 from app.services.planning import (
-    apercu_jours,
     day_labels,
     group_week,
     mark_non_enrichis,
@@ -35,7 +34,7 @@ from app.services.planning_construire import (
     periode_saisie,
     planning_from_builder,
 )
-from app.services.planning_vues import data_lisible, jours_vue, nav_planning, titre_court, vue_demandee
+from app.services.planning_vues import apercu_jours, data_lisible, jours_vue, nav_planning, titre_court, vue_demandee
 from app.services.recette_edition import lire_cache
 from app.services.shopping import refresh_shopping_and_save, repas_libres
 from app.services.shopping_list import load_shopping_view
@@ -153,6 +152,7 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
     # Plats à l'unité (« 1 pizza ») : rendement lu dans le cache, pour
     # l'affichage et la nutrition (en mémoire, rien n'est écrit).
     unites.annoter(plats, await db.get_all_enriched())
+    restes.annoter(plats)   # « + 2 parts pour les restes » (en mémoire aussi)
 
     jours = day_labels(planning.get("week_start", ""))  # libellés des 7 jours (depuis le jour 1)
     # Période affichée : jours 1..nb_jours (les jours hors période sont masqués).
@@ -254,7 +254,8 @@ async def api_planning_meals(planning_id: int, request: Request):
        "index": int?,         # plat visé du repas (0 = principal, défaut)
        "parts": [int]?,       # set_parts : parts de chaque plat (1..99), [] = défaut
        "unites": [int]?,      # set_parts : unités des plats à l'unité (1..20, 0 = plat en portions)
-       "remplace": str?}      # add_side : accompagnement à retirer d'abord
+       "remplace": str?,      # add_side : accompagnement à retirer d'abord
+       "entree": true?}       # add_side : entrée du repas (soupe)
 
     - set_main : remplace le plat principal de chaque créneau (accompagnements
       remis à zéro). Un créneau ENCORE VIDE (y compris « absent ») est créé :
@@ -277,7 +278,7 @@ async def api_planning_meals(planning_id: int, request: Request):
 
     try:
         # Lecture Notion hors verrou, puis relecture + mutation + écriture sous verrou.
-        resolved = await resolve_meal_action(q["action"], q["nom"])
+        resolved = await resolve_meal_action(q["action"], q["nom"], q["entree"])
         res = await refresh_shopping_and_save(
             planning_id, lambda planning, data: apply_meals_batch(planning, data, resolved=resolved, **q))
         return depuis_service(res, 404)
@@ -293,7 +294,8 @@ async def api_alternatives(planning_id: int, tous: int = 0):
     planning = await db.get_planning_with_recipes(planning_id)
     if not planning:
         return erreur("Planning introuvable", 404)
-    used_names = set() if tous else {r["recipe_name"] for r in planning.get("recipes", [])}
+    used_names = set() if tous else {r["recipe_name"] for r in planning.get("recipes", [])
+                                    if r.get("repas_type") != "Entrée"}   # une soupe revient chaque soir
     try:
         # Toutes les recettes Notion (briques comprises), hors celles déjà prises.
         recettes = await notion.get_all_recipes()

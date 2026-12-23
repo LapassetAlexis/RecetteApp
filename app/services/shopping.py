@@ -9,9 +9,10 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db
-from app.services import sous_recettes, store, unites
+from app.services import restes, sous_recettes, store, unites
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
+from app.services.repas import entier, parts_par_defaut, repas_par_creneau
 from app.services.shopping_list import finalize_items, purge_orphans
 from app.text_utils import (
     clean_recipe_title,
@@ -59,12 +60,17 @@ async def collect_shopping(
     # Rendement de chaque plat (à l'unité ou en portions), lu dans le cache.
     cache: dict | None = await db.get_all_enriched()
     unites.annoter(plats, cache)
+    # Restes : leurs parts s'ajoutent au repas d'origine (plats et
+    # accompagnements, pas l'entrée) au lieu de compter un second plat.
+    en_plus = restes.parts_en_plus(plats)
     sources: list[dict] = []
-    for p in plats:
-        sources.append(p)
-        for acc in plat_accompagnements(p):
-            sources.append({**acc, "jour": p.get("jour"),
-                            "persons": p.get("convives") or p.get("persons")})
+    for creneau, repas in repas_par_creneau(plats).items():
+        plus = en_plus.get(creneau, 0)
+        for p in repas:
+            sources.append({**p, "plus": parts_par_defaut(plus, len(repas)) if plus else 0})
+            for acc in plat_accompagnements(p):
+                sources.append({**acc, "jour": p.get("jour"), "plus": 0 if acc.get("entree") else plus,
+                                "persons": p.get("convives") or p.get("persons")})
 
     collected: list[dict] = []
     non_enrichis: list[str] = []
@@ -107,9 +113,9 @@ async def collect_shopping(
         if src.get("unite"):
             # Recette à l'unité : une unité = la recette entière (2 pizzas =
             # 2 × ses ingrédients), quel que soit le nombre de convives.
-            factor = float(unites.nb_unites(src))
+            factor = float(unites.nb_unites(src) - (-src["plus"] // (entier(src.get("parts_unite")) or 1)))
         else:
-            factor = _persons_for(src) / (base or BASE_SERVINGS)
+            factor = (_persons_for(src) + src["plus"]) / (base or BASE_SERVINGS)
         for ing in scale_ingredients(clean, factor):
             via = ing.pop("via", "")
             ing["recette"] = f"{title}{sous_recettes.SEP}{via}" if via else title
@@ -126,6 +132,7 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     /api/brique, ajout depuis une fiche) : pas d'extraction LLM à l'aveugle,
     mise à l'échelle par repas, titre de recette par ingrédient, rayon."""
     plats = planning_data.setdefault("plats", [])
+    restes.relier(plats)   # le repas d'origine a pu changer ou disparaître
     per_day = per_day_list(planning, planning_data)
     collected, _ = await collect_shopping(
         plats, per_day, planning.get("nb_personnes", 4),

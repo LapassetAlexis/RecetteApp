@@ -63,7 +63,7 @@
     // (mode ↻) ou null (mode ➕ ajout).
     // addMode : créneau encore vide (pas de repas libre avec ingrédients ni de
     // brique : ces deux créations ne visent que des créneaux déjà remplis).
-    let sideMode = false, sideSlot = null, sideReplace = null, addMode = false;
+    let sideMode = false, sideSlot = null, sideReplace = null, sideEntree = false, addMode = false;
     // platMode : « Ajouter un plat » (un plat de plus sur le repas, même une
     // recette déjà au planning) ; changeIndex : plat visé par « Changer ».
     let platMode = false, changeIndex = 0;
@@ -81,8 +81,8 @@
     async function platAction(slot, action, extra) {
         if (await batchMeals([slot], action, '', extra)) window.location.reload();
     }
-    function openSidePicker(slot, replace) {
-        sideMode = true; addMode = false; platMode = false; sideSlot = slot; sideReplace = replace || null;
+    function openSidePicker(slot, replace, entree) {
+        sideMode = true; sideEntree = !!entree; addMode = false; platMode = false; sideSlot = slot; sideReplace = replace || null;
         $('modal-ctx').textContent = slotLabel(slot) + ' — accompagnement';
         document.querySelector('#modal h3').textContent = replace ? '🥦 Changer l\'accompagnement' : '🥦 Ajouter un accompagnement';
         openModal();
@@ -103,7 +103,7 @@
     }
     // Depuis le picker : ➕ append ; ↻ remplace (retire l'ancien puis ajoute).
     async function setSide(slot, nom) {
-        const extra = sideReplace ? {remplace: sideReplace} : null;
+        const extra = sideReplace ? {remplace: sideReplace, entree: sideEntree} : null;
         if (await batchMeals([slot], 'add_side', nom, extra)) window.location.reload();
     }
     async function removeSide(slot, nom) {
@@ -309,6 +309,8 @@
             const jours = (cell.dataset.jours || '').split(',').filter(Boolean).map(Number);
             // Plusieurs plats : « Pizza 4 fromages & Pizza reine ».
             let txt = [...cell.querySelectorAll('.meal-name')].map(n => n.textContent.trim()).join(' & ');
+            const entree = cell.querySelector('.meal-entree');   // « Soupe puis Quiche »
+            if (entree) txt = entree.textContent.replace(/[🥣📝⚠]/gu, '').trim() + ' puis ' + txt;
             cell.querySelectorAll('.meal-side .side-txt').forEach(side => {
                 txt += ' ' + side.textContent.trim().replace(/\s+/g, ' ');
             });
@@ -362,7 +364,11 @@
     // Entrées du menu « ⋯ » d'un repas : le créneau vient du menu (data-jours, data-moment).
     const slotOf = el => { const s = el.closest('[data-moment]'); return {jours: parseJours(s), m: s.dataset.moment}; };
     document.querySelectorAll('.side-add').forEach(b => b.onclick = function () { openSidePicker(slotOf(this)); });
-    document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () { openSidePicker(slotOf(this), this.dataset.nom); });
+    document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () { openSidePicker(slotOf(this), this.dataset.nom, this.dataset.entree); });
+    // Soupe avant le plat : la fiche habituelle si elle existe (serveur).
+    document.querySelectorAll('.soupe-add').forEach(b => b.onclick = async function () {
+        if (await batchMeals([slotOf(this)], 'add_side', 'Soupe', {entree: true})) window.location.reload();
+    });
     document.querySelectorAll('.side-rm').forEach(b => b.onclick = function () { removeSide(slotOf(this), this.dataset.nom); });
     // Plusieurs plats : ajouter, retirer, parts d'un plat (− / +).
     document.querySelectorAll('.plat-add').forEach(b => b.onclick = function () { openPlatPicker(slotOf(this)); });

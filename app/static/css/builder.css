@@ -48,6 +48,8 @@
 .b-x:hover { color: #c0392b; }
 .b-add { cursor: pointer; border: 1px dashed var(--bd, #bbb); border-radius: 8px;
     padding: 6px 8px; font-size: .9rem; background: transparent; color: var(--t1, #333); }
+.b-adds { display: flex; flex-wrap: wrap; gap: 6px; }
+.b-adds .b-add { flex: 1 1 auto; }
 .b-add:hover { border-color: var(--t1, #333); }
 .b-main.ro, .b-side.ro { opacity: .7; }
 .b-main-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

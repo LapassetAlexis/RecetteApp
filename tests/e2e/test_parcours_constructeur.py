@@ -115,8 +115,8 @@ def test_refaire_puis_reprendre(page: Page, server):
 
 
 def test_restes_vers_le_midi_suivant(page: Page, server):
-    """Menu « ⋯ » → « Restes » : le soir du jour 1 passe au midi du jour 2, qui
-    sort du groupe du jour 1 (le midi du jour 1 garde son plat)."""
+    """Menu « ⋯ » → « Restes » : le midi du jour 2 finit les restes du soir du
+    jour 1 (repas lié, pas un second plat) et sort du groupe du jour 1 (le midi du jour 1 garde son plat)."""
     debut = prochain(0)
     page.goto(server + "/")
     periode(page, debut.isoformat(), (debut + timedelta(days=2)).isoformat())
@@ -127,7 +127,7 @@ def test_restes_vers_le_midi_suivant(page: Page, server):
 
     cellule(page, "1:soir").locator(".b-more").click()
     page.get_by_role("menuitem", name=re.compile("Restes")).click()
-    expect(cellule(page, "2:midi").locator(".b-main")).to_contain_text("Curry de lentilles")
+    expect(cellule(page, "2:midi").locator(".b-main")).to_contain_text("🍱 Restes de Curry de lentilles")
     expect(cellule(page, "2:midi").locator(".b-main.ro")).to_have_count(0)
     expect(cellule(page, "1:midi").locator(".b-main")).to_contain_text("Poulet rôti")
     expect(cellule(page, "1:soir").locator(".b-main")).to_contain_text("Curry de lentilles")
@@ -135,7 +135,9 @@ def test_restes_vers_le_midi_suivant(page: Page, server):
     page.click("#btn-b")
     page.wait_for_url(re.compile(r"/planning/\d+$"))
     expect(page.locator('.week-grid .meal.midi[data-jours="1"] .meal-name')).to_have_text("Poulet rôti")
-    expect(page.locator('.week-grid .meal.midi[data-jours="2"] .meal-name')).to_have_text("Curry de lentilles")
+    lendemain = page.locator('.week-grid .meal.midi[data-jours="2"] .meal-name')
+    expect(lendemain).to_have_text("Restes de Curry de lentilles")
+    expect(page.locator('.week-grid .meal.soir[data-jours="1"] .meal-restes')).to_contain_text("pour les restes")
 
 
 def _semaine_validee_ouverte(page: Page, server) -> int:
