@@ -232,3 +232,38 @@ def test_galette_raclette_proche_du_coach():
     r = estimate_nutrition(galette, 1)
     assert abs(r["calories"] - 399) <= 399 * 0.15
     assert abs(r["proteines"] - 26.9) <= 26.9 * 0.15
+
+
+def test_aliments_des_recettes_sans_ingredients():
+    # Reconnus et pesés, unité dans le champ ou dans le libellé.
+    assert _to_grams("8", "feuilles de brick", "") == 136 == _to_grams("8", "brick", "feuilles")
+    assert _to_grams("20", "noix de cajou", "") == 30           # « noix » : l'aliment, pas l'unité
+    assert _to_grams("2", "noix de cajou", "poignées") == 60
+    assert _to_grams("16", "cerneaux de noix", "") == 40
+    assert _to_grams("2", "chocolat noir", "carrés") == 16 == _to_grams("2", "carrés de chocolat noir", "")
+    assert _to_grams("1", "noix de beurre", "") == 10            # l'unité « noix » marche toujours
+    assert _match_food("poulpe")[1] == 15
+    assert _match_food("mélange de légumes surgelés")[1] == 2
+    assert _match_food("bouillon de légumes") == _match_food("jus de pois chiches") == (0, 0, 0, 0)
+    assert _match_food("épices guacamole") == (0, 0, 0, 0)
+    assert _match_food("graines de courge")[1] == 30 and _match_food("courge")[1] == 1
+
+
+def test_une_tranche_n_est_pas_le_pain_entier():
+    assert _to_grams("2", "pain complet", "tranche") == 80 == _to_grams("2", "pain complet", "tranche(s)")
+    assert _to_grams("1", "pain complet", "") == 200
+    assert _to_grams("3", "baguette", "tranches") == 45 and _to_grams("1", "baguette", "") == 250
+    assert _to_grams("2", "jambon", "tranche") == 80
+
+
+def test_gnocchis_viande_maigre_thon_et_soja_sucre():
+    assert _match_food("gnocchis")[1] == 4.5                     # pas des pâtes sèches (12,5)
+    assert _match_food("viande hachée 5%") == _match_food("boeuf 5 % MG") == (130, 21, 0, 5)
+    assert _match_food("viande hachée 15%") == _match_food("viande hachée")
+    assert _match_food("steaks de thon") == _match_food("thon")
+    assert _match_food("sauce soja sucrée") == (250, 3, 58, 0)
+
+
+def test_graines_de_sesame_en_decor_ne_font_pas_douter():
+    r = estimate_nutrition(_ings([("poulet", "400", "g"), ("graines de sésame", "", "")]), 4)
+    assert r["doutes"] == [] and r["non_chiffres"] == ["graines de sésame : sans quantité"]
