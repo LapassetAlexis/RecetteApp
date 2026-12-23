@@ -16,10 +16,10 @@ _MODULES = (
     "app.services.recettes", "app.services.recette_edition", "app.services.recette_copie",
     "app.services.enrichissement",
     "app.services.recette_planifier", "app.services.creations", "app.services.pont", "app.services.fusions",
-    "app.services.pont_ingredients",
+    "app.services.pont_ingredients", "app.services.habitudes", "app.services.propositions_semaine",
     "app.routers.pages", "app.routers.planning", "app.routers.courses",
     "app.routers.recettes", "app.routers.catalogue", "app.routers.auth", "app.routers.pont",
-    "app.main",
+    "app.routers.propositions", "app.main",
 )
 
 
