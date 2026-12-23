@@ -34,6 +34,7 @@ _ZERO = (0, 0, 0, 0)
 # Ordre = priorité : le premier motif trouvé dans le libellé normalisé gagne.
 _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"fanta|soda", (40, 0, 10, 0), 0),
+    (r"^epices?\b|jus de pois chiches?|aquafaba", _ZERO, 0),
     (r"cannele|preparation|faconnage|pour la farce|os a moelle|\beau\b|bouillon|fond de volaille"
      r"|fumet|vinaigre(?!tte)|fleur d'oranger|extrait|^cafe|^sel et poivre", _ZERO, 0),
     (r"huile", (900, 0, 0, 100), 10),
@@ -48,6 +49,7 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"miel", (320, 0.4, 80, 0), 0),
     (r"sucre vanille", (400, 0, 100, 0), 7.5),
     (r"petit sucre", (400, 0, 100, 0), 5),
+    (r"sauce soja sucree", (250, 3, 58, 0), 0),
     (r"sucre|cassonade|vergeoise", (400, 0, 100, 0), 5),
     (r"nutella|pate a tartiner", (540, 6, 57, 31), 0),
     (r"jaunes?\b.*oe?uf|jaune d", (320, 16, 0.5, 28), 18),
@@ -100,7 +102,8 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"canard", (200, 19, 0, 13), 0),
     (r"boeuf effiloche", (180, 26, 2, 8), 0),
     (r"braiser|macreuse|pot-au-feu", (185, 20, 0, 11.5), 0),
-    (r"steak", (190, 20, 0, 12), 125),
+    (r"(steak|boeuf|viande|hache).*\b5 ?%", (130, 21, 0, 5), 125),
+    (r"steaks?\b(?! de (thon|saumon|espadon|soja))", (190, 20, 0, 12), 125),
     (r"agneau", (230, 18, 0, 17), 0),
     (r"filet mignon", (120, 22, 0, 3.5), 0),
     (r"porc", (180, 19, 0, 11), 0),
@@ -123,6 +126,7 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"thon aux tomates", (140, 18, 4, 6), 120),
     (r"grosse boite de thon", (110, 25, 0, 1), 280),
     (r"thon", (110, 25, 0, 1), 140),
+    (r"poulpe", (82, 15, 2, 1), 0),
     (r"crevettes?", (95, 20, 0.5, 1), 10),
     (r"fruits de mer", (80, 15, 2, 1.5), 0),
     (r"tofu", (150, 16, 2, 9), 0),
@@ -134,7 +138,9 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"pate brisee", (420, 6, 45, 24), 230),
     (r"pate sablee", (450, 6, 55, 23), 230),
     (r"fond de tarte", (380, 6, 45, 19), 200),
-    (r"pates|petes|spaghetti|tagliatelle|penne|macaroni|lasagne|crozets|nouilles|gnocchi", (355, 12.5, 71, 1.5), 0),
+    (r"gnocchi", (170, 4.5, 35, 1), 0),  # pâte fraîche de pomme de terre, pas des pâtes sèches
+    (r"feuilles? de brick|^bricks?\b", (310, 9, 62, 2.5), 17),
+    (r"pates|petes|spaghetti|tagliatelle|penne|macaroni|lasagne|crozets|nouilles", (355, 12.5, 71, 1.5), 0),
     (r"\briz\b", (350, 7, 78, 0.8), 0),
     (r"quinoa", (360, 13, 62, 6), 0),
     (r"semoule", (355, 12, 72, 1.5), 0),
@@ -179,7 +185,6 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"mayonnaise", (700, 1, 1, 77), 0),
     (r"moutarde", (150, 7, 4, 11), 10),
     (r"vinaigrette", (450, 0, 2, 50), 0),
-    (r"sauce soja sucree", (250, 3, 58, 0), 0),
     (r"sauce soja", (60, 8, 6, 0), 0),
     (r"sauce nems", (100, 1, 23, 0), 0),
     (r"guacamole", (150, 2, 4, 14), 0),
@@ -190,9 +195,11 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"cacao", (350, 20, 12, 21), 0),
     (r"noisettes?", (650, 15, 7, 62), 0),
     (r"poudre d'amandes?|amandes?", (620, 21, 7, 54), 0),
-    (r"noix de cajou", (590, 18, 27, 46), 30),
+    (r"noix de cajou", (590, 18, 27, 46), 1.5),
     (r"noix de coco", (650, 7, 7, 64), 0),
-    (r"cerneaux|noix$|^noix de (?!beurre|muscade)", (680, 15, 7, 65), 0),
+    (r"cerneaux?\b", (680, 15, 7, 65), 2.5),  # un cerneau = une moitié de noix
+    (r"noix$|^noix de (?!beurre|muscade)", (680, 15, 7, 65), 0),
+    (r"graines? de courge", (560, 30, 11, 49), 0),
     (r"graines de sesame", (590, 18, 10, 50), 0),
     (r"pralines", (480, 6, 70, 20), 0),
     (r"compote", (60, 0.3, 13, 0.2), 0),
@@ -240,6 +247,7 @@ _ALIMENTS: list[tuple[str, tuple[float, float, float, float], float]] = [
     (r"germes de soja", (25, 2.5, 2.5, 0.2), 200),
     (r"edamame|feves?\b", (120, 11, 9, 5), 0),
     (r"ratatouille", (60, 1.2, 6, 3), 0),
+    (r"(melange|poelee) de legumes(?! secs)|legumes surgeles", (40, 2, 6, 0.4), 0),
     (r"laitue|salade|roquette|mache|mesclun", (15, 1.3, 1.5, 0.2), 300),
     (r"\bsel\b|saler|poivre|baies|epice|herbe|thym|laurier|persil|basilic|ciboulette|coriandre"
      r"|menthe|aneth|estragon|romarin|marjolaine|origan|cumin|curry|curcuma|paprika|piment"
@@ -276,8 +284,8 @@ _UNITES = {
     "verre": "verre", "verres": "verre", "tasse": "tasse", "tasses": "tasse",
     "poignee": "poignee", "poignees": "poignee", "noix": "noix", "noisette": "noix",
     "bouquet": "herbe", "bouquets": "herbe", "brin": "herbe", "brins": "herbe",
-    "branche": "herbe", "branches": "herbe", "feuille": "herbe", "feuilles": "herbe",
-    "feuilles(s)": "herbe", "tige": "herbe", "tiges": "herbe", "baton": "herbe",
+    "branche": "herbe", "branches": "herbe", "feuille": "feuille", "feuilles": "feuille",
+    "feuilles(s)": "feuille", "tige": "herbe", "tiges": "herbe", "baton": "herbe",
     "batons": "herbe", "sp": "herbe", "zeste": "herbe", "jus": "herbe",
 }
 # Unités qui comptent des pièces (poids d'une pièce de l'aliment).
@@ -303,6 +311,14 @@ _PIECE_DEFAUT = {"tranche": 20, "tranches": 20, "tranche(s)": 20, "boite": 400, 
                  "boite(s)": 400, "pot": 125, "pots": 125, "pot(s)": 125,
                  "morceau": 30, "morceaux": 30}
 
+# Unités qui pèsent selon l'aliment, avant toute règle générale : une tranche
+# de pain n'est pas le pain entier, une feuille de pâte n'est pas une herbe.
+_POIDS_UNITE: dict[str, list[tuple[re.Pattern, float]]] = {
+    "tranche": [(re.compile(r"baguette"), 15), (re.compile(r"pain complet"), 40)],
+    "feuille": [(re.compile(r"loni"), 10), (re.compile(r"lasagne"), 18), (re.compile(r"brick"), 17)],
+    "carre": [(re.compile(r"chocolat"), 8)],
+}
+
 _GRAMMES = {"g": 1, "kg": 1000, "mg": 0.001}
 _VOLUMES = {"ml": 1, "cl": 10, "dl": 100, "l": 1000}
 
@@ -311,7 +327,8 @@ _VOLUMES = {"ml": 1, "cl": 10, "dl": 100, "l": 1000}
 _UNITE_EN_TETE = re.compile(
     r"^(cuill?e?r[eé]e?s? a (?:soupe|cafe)|cuil\. a (?:soupe|cafe)|c\.? ?a\.? ?(?:soupe|cafe|s|c)\.?|cs|cc|kg|g|gr|mg"
     r"|ml|cl|dl|l|litres?|unites?|pieces?|pincees?|gousses?|tranches?|sachets?|boites?|pots?|verres?|tasses?"
-    r"|poignees?|noix|noisette|brins?|feuilles?|bouquets?|morceaux?)(?=\s|$)\s*(?:de |d')?")
+    r"|poignees?|noix(?! de (?:cajou|coco|muscade))|noisette|brins?|feuilles?|bouquets?|morceaux?"
+    r"|carres?(?= de chocolat))(?=\s|$)\s*(?:de |d')?")
 
 _MAX_GRAMS = 5000  # garde-fou : au-delà, c'est une erreur de saisie → on ignore
 
@@ -425,7 +442,10 @@ def _convertir(quantite, label: str, unite: str = "") -> tuple[float | None, str
     grams: float | None = None
     hypothese = ""
 
-    if u in _GRAMMES or u in _VOLUMES:
+    poids_unite = next((g for rx, g in _POIDS_UNITE.get(re.sub(r"(\(s\)|s)$", "", u), []) if rx.search(nom)), None)
+    if poids_unite is not None and qty is not None:
+        grams = qty * poids_unite
+    elif u in _GRAMMES or u in _VOLUMES:
         if qty is None:
             return None, "", "sans quantité"  # « g de farine » sans nombre
         grams = qty * _GRAMMES[u] if u in _GRAMMES else qty * _VOLUMES[u] * (0.92 if "huile" in nom else 1)
@@ -446,15 +466,13 @@ def _convertir(quantite, label: str, unite: str = "") -> tuple[float | None, str
         grams = q * 30
     elif u == "noix":
         grams = q * 10
-    elif u in ("herbe", "zero"):
+    elif u in ("herbe", "feuille", "zero"):
         if "salade" in nom or "laitue" in nom:
             grams = q * 10
         elif "celeri" in nom:
             grams = q * 40
         elif "huile" in nom or "beurre" in nom:
             grams = q * 10
-        elif "loni" in nom or "lasagne" in nom:  # une « feuille » de pâte, pas une herbe
-            grams = q * (10 if "loni" in nom else 18)
         else:
             grams = 0
     elif re.search(r"(\d+)\s*g\b", u):  # « environ 300 g sans les extrémités »
@@ -533,7 +551,7 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
         grams, hypothese, raison = _convertir(ing.get("quantite", ""), label, ing.get("unite", "") or "")
         if grams is None:
             non_chiffres.append(f"{str(label).strip()} : {raison}")
-            if macros[1] >= _PROT_NEGLIGEABLE:
+            if macros[1] >= _PROT_NEGLIGEABLE and "sesame" not in nom:  # pincée de décor
                 doutes.append(non_chiffres[-1])
             continue
         if hypothese:

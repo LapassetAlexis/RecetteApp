@@ -308,6 +308,23 @@ Exemple de crontab sur l'hôte, chaque nuit à 3 h :
 0 3 * * * docker exec -u appuser menu-planner python -m scripts.backup /data/backups
 ```
 
+### Remplir les ingrédients manquants, importer des recettes
+
+Deux scripts ponctuels, à blanc par défaut (`--apply` pour écrire) et relançables :
+
+```bash
+E="docker exec -u appuser -w /app -e PYTHONPATH=/app menu-planner python -m"
+$E scripts.remplir_ingredients /data/ingredients.json          # [{notion_id, base, ingredients}]
+$E scripts.importer_recettes /data/recettes.json --numeros 1,2,5
+```
+
+- `remplir_ingredients` écrit dans le cache local des seules recettes sans
+  ingrédients, après un export complet dans `/data/backups/avant-ingredients-<date>.json`
+  (réimportable depuis la page **Données**). Ni Notion ni l'IA ne sont appelés.
+- `importer_recettes` crée les recettes par la même fonction que le formulaire
+  **Ajouter** et saute les titres déjà présents. Une page restée sans
+  ingrédients après une coupure est signalée « à compléter », jamais recréée.
+
 ### Nettoyage des étapes
 
 Les étapes sont le corps des pages Notion (paragraphes et liste numérotée).
