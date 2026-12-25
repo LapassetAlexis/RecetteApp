@@ -107,7 +107,7 @@ def test_planning_ajouter_regler_retirer_et_cuisiner(mobile: Page, server):
     expect(mobile.locator("#alt-list .alt").first).to_be_visible()
     mobile.fill("#flt", "pizza")
     expect(mobile.locator("#alt-list .alt:visible .alt-nom")).to_have_text(
-        ["Pâte à pizza", "Pizza 4 fromages", "Pizza reine"])
+        ["Pizza 4 fromages", "Pizza reine", "Pâte à pizza"])
     with mobile.expect_navigation():
         mobile.locator("#alt-list .alt", has_text="Pizza reine").locator(".selt").click()
     soir = mobile.locator(sel)

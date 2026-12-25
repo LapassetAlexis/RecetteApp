@@ -40,9 +40,10 @@ button.stat-chip:focus-visible { outline: 2px solid var(--pr); outline-offset: 2
 
 /* ── Livre de recettes (lot 6) : recherche collante, raccourcis, feuille
    « Filtres », cartes compactes en mobile, note en lecture seule. ── */
-.rl-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0 var(--sp-3); }
+.rl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0 var(--sp-3); }
 .rl-head h1 { margin: 0; font-size: var(--fs-xl); }
-.rl-total { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.rl-total { font-weight: 400; margin-left: 4px; font-size: var(--fs-sm); color: var(--text-2); }
+.rl-vide-acts { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .rl-bar { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 0; margin-bottom: var(--sp-3); background: var(--bg); }
 .rl-raccourcis { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .rl-raccourcis::-webkit-scrollbar { display: none; }
@@ -65,6 +66,7 @@ button.stat-chip:focus-visible { outline: 2px solid var(--pr); outline-offset: 2
 
 @media (max-width: 767px) {
     /* Bord à bord : annule le retrait de .container (12 px en mobile). */
+    .a-minuteurs .rl-bar { position: static; }
     .rl-bar { position: sticky; top: 0; z-index: 30; margin: 0 -12px var(--sp-3); padding: var(--sp-2) 12px; }
     .recettes-grid { grid-template-columns: 1fr; gap: var(--sp-2); }
     /* Carte en ligne : vignette 72 px, titre sur deux lignes, une ligne de faits. */

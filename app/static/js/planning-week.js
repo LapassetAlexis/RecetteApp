@@ -142,7 +142,6 @@
         el.replaceChildren(...alts.map(a => {
             const row = document.createElement('div');
             row.className = 'alt';
-            row.dataset.n = String(a.nom).toLowerCase();
             const name = document.createElement('span');
             name.className = 'alt-nom';
             name.textContent=a.nom;
@@ -177,7 +176,21 @@
             row.appendChild(btn);
             return row;
         }));
-        $('flt').oninput = function () { const q = this.value.toLowerCase(); document.querySelectorAll('.alt').forEach(e => e.style.display = e.dataset.n.includes(q) ? 'flex' : 'none'); };
+        const lignes = [...el.children];
+        const ixs = alts.map(a => window.Recherche.index(a.nom));
+        const vide = document.createElement('p');
+        vide.className = 'empty';
+        vide.hidden = true;
+        el.appendChild(vide);
+        const filtrer = () => {
+            const q = $('flt').value.trim(), rangs = window.Recherche.classer(ixs, q);
+            lignes.map((l, i) => [l, rangs[i], i]).sort((a, b) => b[1] - a[1] || a[2] - b[2])
+                .forEach(([l, r]) => { l.style.display = r ? 'flex' : 'none'; el.insertBefore(l, vide); });
+            vide.hidden = rangs.some(Boolean);
+            vide.textContent = `Aucune recette pour « ${q} ».`;
+        };
+        $('flt').oninput = filtrer;
+        if ($('flt').value) filtrer();   // tapé pendant le chargement
     }
     async function replaceMeals(n) {
         $('alt-list').innerHTML = '<p class="empty">⏳ Mise à jour...</p>';

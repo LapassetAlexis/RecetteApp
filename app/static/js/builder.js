@@ -503,14 +503,13 @@
         const o = opts || {};
         const today = o.today || new Date();
         const ctx = { today, season: o.season || seasonOf(today) };
-        const q = (o.q || '').trim().toLowerCase();
         const extra = EXTRA_FILTERS.filter(f => o.extra && o.extra.has(f.id));
-        return (items || []).filter(it =>
+        const retenus = (items || []).filter(it =>
             (o.mode === 'side' ? isSideItem(it) : o.mode === 'entree' ? isEntreeItem(it) : isMainItem(it))
             && (!o.nature || it.nature === o.nature)
             && (!o.base || (it.base || []).includes(o.base))
-            && (!q || it.nom.toLowerCase().includes(q))
             && extra.every(f => f.test(it, ctx)));
+        return window.Recherche.filtrer(retenus, o.q, it => it.nom);
     }
     // Tri par défaut : jamais planifiées, puis planifiées il y a le plus
     // longtemps, puis meilleure note, puis nom. Renvoie une nouvelle liste.

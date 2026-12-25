@@ -122,9 +122,10 @@
             return;
         }
         const today = new Date();
-        const items = sortCatalogue(filterCatalogue(CATALOGUE, {
+        const trouves = sortCatalogue(filterCatalogue(CATALOGUE, {
             mode: pkMode === 'plat' ? 'main' : pkMode, nature: pkNature, base: pkBase, q: rawQ, extra: pkExtra, today,
         }));
+        const items = window.Recherche.filtrer(trouves, rawQ, it => it.nom);   // le plus proche d'abord
         if (!items.length) {
             const msg = list.childElementCount ? 'Aucune recette existante.' : 'Aucun résultat.';
             list.insertAdjacentHTML('beforeend', `<div class="pk-empty">${msg}</div>`);

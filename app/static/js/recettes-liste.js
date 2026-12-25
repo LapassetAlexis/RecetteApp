@@ -18,9 +18,11 @@
     let tri = '';
 
     // ── Filtrage ────────────────────────────────────────────────────────
-    function correspond(card, terms) {
-        const hay = card.dataset.name + ' ' + (card.dataset.ings || '');
-        if (terms.length && !terms.every(t => hay.includes(t))) return false;
+    const cartes = [...grid.querySelectorAll('.recipe-card')];
+    // Texte cherché, préparé une fois : le nom, puis les ingrédients.
+    const ixs = cartes.map(c => window.Recherche.index(c.dataset.name, c.dataset.ings));
+    let rangs = new Map();
+    function correspond(card) {
         if (active.nature && (card.dataset.nature || 'Recette') !== active.nature) return false;
         if (active.type && !(card.dataset.type || '').split('|').includes(active.type)) return false;
         if (active.base && !(card.dataset.base || '').split('|').includes(active.base)) return false;
@@ -30,15 +32,28 @@
         return !active.rapide || (duree > 0 && duree <= 30);
     }
     function applyFilters() {
-        // Recherche multi-termes : chaque mot doit matcher le nom OU les ingrédients.
-        const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        // Chaque mot doit se trouver dans le nom OU les ingrédients (accents,
+        // pluriels et petites fautes tolérés, cf. recherche.js). Le tri de la
+        // recherche porte sur les cartes que les filtres laissent passer.
+        const q = search.value.trim();
+        const passent = cartes.map((c, i) => [c, ixs[i]]).filter(([c]) => correspond(c));
+        const notes = window.Recherche.classer(passent.map(x => x[1]), q);
+        rangs = new Map(passent.map(([c], i) => [c, notes[i]]));
         let visible = 0;
-        grid.querySelectorAll('.recipe-card').forEach(card => {
-            const show = correspond(card, terms);
+        cartes.forEach(card => {
+            const show = !!rangs.get(card);
             card.classList.toggle('hidden', !show);
             if (show) visible++;
         });
-        noResult.hidden = visible > 0;
+        if (!tri) ranger();
+        noResult.hidden = visible > 0 || !cartes.length;
+        if (!noResult.hidden) {
+            const filtres = active.rapide || GROUPES.some(g => active[g] !== DEFAUT[g]);
+            $('no-result-t').textContent = q ? `Aucune recette pour « ${q} »${filtres ? ' avec ces filtres' : ''}.`
+                : 'Aucune recette avec ces filtres.';
+            $('vide-filtres').hidden = !filtres;
+            $('vide-recherche').hidden = !q;
+        }
         $('filtres-compte').textContent = visible;
         // « Filtres (n) » : groupes de la feuille qui s'écartent du défaut.
         const n = GROUPES.filter(g => active[g] !== DEFAUT[g]).length + (tri && !document.querySelector(`[data-tri="${tri}"]`) ? 1 : 0);
@@ -111,9 +126,13 @@
             b.classList.toggle('active', on);
             b.setAttribute('aria-pressed', String(on));
         });
-        const cards = Array.from(grid.querySelectorAll('.recipe-card'));
-        cards.sort(SORTS[tri]);
-        cards.forEach(c => grid.insertBefore(c, noResult));
+        ranger();
+    }
+    // Sans tri choisi, la recherche met les noms avant les ingrédients.
+    function ranger() {
+        const ordre = SORTS[tri];
+        cartes.slice().sort((a, b) => (tri ? 0 : (rangs.get(b) || 0) - (rangs.get(a) || 0)) || ordre(a, b))
+            .forEach(c => grid.insertBefore(c, noResult));
     }
 
     // ── Feuille « Filtres » ─────────────────────────────────────────────
@@ -126,12 +145,15 @@
         });
     });
     feuille.addEventListener('click', e => { if (e.target.closest('[data-filtres-close]') && handle) handle.close(); });
-    $('filtres-effacer').addEventListener('click', () => {
+    function effacerFiltres() {
         GROUPES.forEach(g => choisir(g, DEFAUT[g]));
         basculerRapide(false);
         trier('');
         applyFilters();
-    });
+    }
+    $('filtres-effacer').addEventListener('click', effacerFiltres);
+    $('vide-filtres').addEventListener('click', effacerFiltres);
+    $('vide-recherche').addEventListener('click', () => { search.value = ''; applyFilters(); search.focus(); });
 
     // ── Branchements ────────────────────────────────────────────────────
     $('chip-rapide').addEventListener('click', () => { basculerRapide(!active.rapide); applyFilters(); });

@@ -3,7 +3,11 @@
 {% block content %}
 <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
 <div class="detail">
-    <a class="detail-back" href="/recettes">← Recettes</a>
+    <a class="detail-back" id="detail-back" href="/recettes">← Recettes</a>
+    {# Retour là d'où l'on vient ; exécuté avant l'affichage. Si cette page est
+       juste derrière dans l'historique, on y revient vraiment : filtres et
+       défilement sont gardés. #}
+    <script src="/static/js/retour.js?v={{ asset_version }}"></script>
     {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="{{ recette.nom | clean_title }}">{% else %}<div class="detail-img detail-img-ph" aria-hidden="true">🍽️</div>{% endif %}
     <header class="detail-head">
         <h1>{{ recette.nom | clean_title }}</h1>
