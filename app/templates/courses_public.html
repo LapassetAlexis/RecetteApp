@@ -36,12 +36,13 @@
         <div class="pub-h">
             <h1>🛒 Liste de courses</h1>
             {% if shop.nb_total %}
-            <span class="pub-count"><span id="pub-n">{{ shop.nb_restants }}</span> / {{ shop.nb_total }} restant(s)</span>
+            <span class="pub-count"><span id="pub-n">{{ shop.nb_restants }}</span> / {{ shop.nb_total }} à prendre</span>
             {% endif %}
             {% if shop.articles or repas_libres %}
             <button type="button" class="pub-copy" id="pub-copy">📋 Copier</button>
             {% endif %}
         </div>
+        {% if shop.articles %}<div class="shop-ranger-l"><button type="button" class="btn btn-quiet invisible" id="pub-ranger">Ranger les articles pris</button></div>{% endif %}
         <p class="pub-status pub-offline" id="pub-offline" role="status" hidden>📶 Hors ligne — tes coches seront envoyées au retour du réseau.</p>
         <p class="pub-status" id="pub-status" role="status" hidden></p>
 

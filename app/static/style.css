@@ -43,7 +43,6 @@ body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; back
     .tab[aria-current="page"] .tab-l, .tab.tab-on .tab-l { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
     .footer { display:none; }
     /* Ce qui collait en bas de l'écran passe au-dessus des onglets. */
-    .toast-zone { bottom:calc(var(--tabbar-h) + 12px); }
 }
 
 /* ── Minuteurs de cuisine (bandeau hors mode cuisine) ─ */
@@ -171,7 +170,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 /* ── Barre de validation (brouillon) ─────────── */
 .validate-bar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; border-left:4px solid var(--pr); }
 .validate-bar span { font-size:0.9rem; color:var(--t2); }
-.validated-badge { text-align:center; color:var(--sc-text); font-weight:700; font-size:0.9rem; margin-bottom:16px; }
+.validated-badge { text-align:center; color:var(--sc-text); font-weight:700; font-size:0.9rem; }
 
 /* ── Bulk bar ────────────────────────────────── */
 .bulk { position:sticky; bottom:var(--tabbar-h); background:var(--surface); border-top:2px solid var(--pr); padding:10px 16px; display:flex; align-items:center; gap:10px; box-shadow:0 -4px 12px rgba(0,0,0,0.1); z-index:50; margin-bottom:16px; border-radius:12px 12px 0 0; font-weight:600; font-size:0.9rem; }
@@ -378,8 +377,9 @@ a.meal-warn:hover { background:#f9e0c4; }
 /* étoiles en cours d'enregistrement */
 .recipe-stars.saving { opacity:0.5; pointer-events:none; }
 
-/* ── Toasts ──────────────────────────────────── */
-.toast-zone { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:3000; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:max-content; max-width:90vw; }
+/* ── Toasts (au-dessus des onglets du bas quand il y en a) ─ */
+.toast-zone { bottom:calc(var(--tabbar-h, 0px) + 16px); }
+.toast-zone { position:fixed; left:50%; transform:translateX(-50%); z-index:3000; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:max-content; max-width:90vw; }
 .toast { background:var(--text); color:#fff; padding:10px 18px; border-radius:10px; font-size:0.88rem; font-weight:500; box-shadow:0 4px 16px rgba(0,0,0,0.2); opacity:0; transform:translateY(10px); transition:opacity 0.25s, transform 0.25s; }
 .toast-act { pointer-events:auto; margin-left:12px; min-height:40px; padding:0 12px; border:1px solid currentColor; border-radius:var(--r-sm); background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
 .toast.show { opacity:1; transform:translateY(0); }

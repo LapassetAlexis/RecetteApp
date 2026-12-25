@@ -47,15 +47,19 @@
     function checkbox(item) {
         return document.querySelector(`.shop-i[data-item="${CSS.escape(item)}"] .shop-c`);
     }
-    // ── Rangement : article coché → « Déjà pris », sinon dans son rayon ──
+    // ── Rangement ──
+    // Un article coché reste À SA PLACE, barré : rien ne bouge sous le doigt.
+    // Il descend dans « Déjà pris » quand on le demande (« Ranger ») ou au
+    // prochain chargement. Décoché, il retrouve son rayon.
     function insertSorted(grid, el) {
         const ord = Number(el.dataset.ord);
         const next = [...grid.children].find(c => Number(c.dataset.ord) > ord);
         grid.insertBefore(el, next || null);
     }
-    function place(el) {
+    function place(el, ranger) {
         const cb = el.querySelector('.shop-c');
         let grid = $('shop-pris-g');
+        if (cb.checked && !ranger) return;
         if (!cb.checked) {
             const sec = [...document.querySelectorAll('#shop-g .shop-rayon')].find(r => r.dataset.rayon === el.dataset.rayon);
             grid = sec && sec.querySelector('.shop-grid');
@@ -65,35 +69,45 @@
     // Compteurs « n restants sur N », onglet « Courses (n) », rayons vides masqués.
     function refreshCounts() {
         if (!$('shop-g')) return;
-        let restants = 0;
+        let restants = 0, enPlace = 0;
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
-            const n = sec.querySelectorAll('.shop-i').length;
+            const tous = sec.querySelectorAll('.shop-i').length;
+            const n = tous - sec.querySelectorAll('.shop-c:checked').length;
             restants += n;
-            sec.hidden = n === 0;
+            enPlace += tous - n;
+            sec.hidden = tous === 0;
             const badge = sec.querySelector('.rayon-n');
-            if (badge) badge.textContent = n;
+            if (badge) badge.textContent = n || '✓';
         });
         const pris = document.querySelectorAll('#shop-pris-g .shop-i').length;
+        const total = restants + enPlace + pris;
         if ($('shop-rest')) $('shop-rest').textContent = restants;
-        if ($('shop-n')) $('shop-n').textContent = restants + pris;
+        if ($('shop-n')) $('shop-n').textContent = total;
         if ($('shop-n-tab')) $('shop-n-tab').textContent = restants;
         if ($('shop-pris-n')) $('shop-pris-n').textContent = pris;
         if ($('shop-pris')) $('shop-pris').hidden = pris === 0;
         if ($('shop-fini')) $('shop-fini').hidden = restants > 0;
+        if ($('shop-ranger')) $('shop-ranger').classList.toggle('invisible', enPlace === 0);
         const compte = document.querySelector('.shop-compte');
-        if (compte) compte.hidden = restants + pris === 0;
+        if (compte) compte.hidden = total === 0;
         if ($('shop-rest-l')) $('shop-rest-l').textContent = restants > 1 ? 'restants' : 'restant';
         if ($('btn-coursesu')) $('btn-coursesu').hidden = restants === 0;
     }
-    function rangerTout() {
-        document.querySelectorAll('#shop-g .shop-i').forEach(place);
+    // Remet à leur place les articles dont l'état a changé ; `ranger` : descend
+    // aussi les articles cochés.
+    function rangerTout(ranger) {
+        document.querySelectorAll('#shop-g .shop-i').forEach(el => place(el, ranger));
         refreshCounts();
+    }
+    // Pas de réseau : on le dit, et on dit que rien n'est perdu.
+    function horsLigne(oui) {
+        if ($('shop-offline')) $('shop-offline').hidden = !oui;
     }
 
     async function flushQueue() {
         const q = loadQueue();
         const items = Object.keys(q);
-        if (!items.length) return;
+        if (!items.length) { horsLigne(navigator.onLine === false); return; }
         // Affiche d'abord l'état en attente (le serveur ne l'a pas encore).
         items.forEach(item => { const cb = checkbox(item); if (cb) cb.checked = !!q[item]; });
         rangerTout();
@@ -104,11 +118,12 @@
                 if (cur[item] === q[item]) { delete cur[item]; saveQueue(cur); }
             } catch (err) { /* on garde ceux qui échouent encore */ }
         }
+        horsLigne(Object.keys(loadQueue()).length > 0);
     }
     async function onToggle(item, checked) {
         pending.add(item);
         try { await postCheck(item, checked); }
-        catch (err) { enqueue(item, checked); }  // réseau HS : on rejouera
+        catch (err) { enqueue(item, checked); horsLigne(true); }  // réseau HS : on rejouera
         finally { pending.delete(item); }
     }
 
@@ -138,7 +153,15 @@
         if (typeof d.html !== 'string') return;
         const body = $('shop-body');
         const wasOpen = $('shop-masques')?.open;
+        // Le serveur range les articles cochés ; ceux cochés sur place y restent.
+        const surPlace = new Set([...document.querySelectorAll('#shop-g .shop-rayon .shop-c:checked')]
+            .map(c => c.closest('.shop-i').dataset.item));
         body.innerHTML = d.html;
+        document.querySelectorAll('#shop-pris-g .shop-i').forEach(el => {
+            if (!surPlace.has(el.dataset.item)) return;
+            const sec = [...document.querySelectorAll('#shop-g .shop-rayon')].find(r => r.dataset.rayon === el.dataset.rayon);
+            if (sec) insertSorted(sec.querySelector('.shop-grid'), el);
+        });
         if (wasOpen && $('shop-masques')) $('shop-masques').open = true;
         rangerTout();
         if ($('placard-n') && typeof d.nb_placard === 'number') $('placard-n').textContent = d.nb_placard;
@@ -149,18 +172,27 @@
     async function listAction(url, body, method) {
         try {
             const d = await requestJson(url, {method: method || 'POST', body});
-            if (d.success) { renderList(d); return true; }
+            if (d.success) { renderList(d); return d; }
             toast(d.error || 'Erreur', 'error');
-        } catch (e) { toast('Erreur réseau', 'error'); }
+        } catch (e) { toast('Pas de réseau : réessaie dans un instant', 'error'); }
         return false;
     }
+    const masquer = (key, masque) => listAction(`/api/courses/${pid}/masquer`, {key, masque});
+    const auPlacard = (key, present) => listAction(`/api/courses/${pid}/placard`, {key, present});
+    const changerRayon = (key, rayon) => listAction(`/api/courses/${pid}/extra/${encodeURIComponent(key)}/rayon`, {rayon});
+    // Un article retiré se rattrape : « Annuler » le remet comme il était.
+    const annulable = (msg, annuler) => ok => ok && toast(msg, 'success', {label: 'Annuler', onClick: annuler});
     const ACTIONS = {
-        suppr: key => listAction(`/api/courses/${pid}/extra/${encodeURIComponent(key)}`, undefined, 'DELETE'),
-        masquer: key => listAction(`/api/courses/${pid}/masquer`, {key, masque: true}),
-        restaurer: key => listAction(`/api/courses/${pid}/masquer`, {key, masque: false}),
-        placard: key => listAction(`/api/courses/${pid}/placard`, {key, present: true})
-            .then(ok => ok && toast('Rangé dans « Toujours à la maison » ✓', 'success')),
-        deplacard: key => listAction(`/api/courses/${pid}/placard`, {key, present: false}),
+        suppr: (key, l) => listAction(`/api/courses/${pid}/extra/${encodeURIComponent(key)}`, undefined, 'DELETE')
+            .then(annulable(`${l.nom} retiré`, async () => {
+                const d = await listAction(`/api/courses/${pid}/extra`, {texte: `${l.qte} ${l.nom}`.trim()});
+                if (d && d.item && l.rayon && d.item.rayon !== l.rayon) changerRayon(d.item.key, l.rayon);
+            })),
+        masquer: (key, l) => masquer(key, true).then(annulable(`${l.nom} retiré de la liste`, () => masquer(key, false))),
+        restaurer: key => masquer(key, false),
+        placard: (key, l) => auPlacard(key, true)
+            .then(annulable(`${l.nom} : toujours à la maison`, () => auPlacard(key, false))),
+        deplacard: key => auPlacard(key, false),
     };
 
     async function addExtra(e) {
@@ -178,7 +210,7 @@
     function setRayon(sel) {
         const key = sel.closest('[data-item]').dataset.item;
         sel.disabled = true;
-        listAction(`/api/courses/${pid}/extra/${encodeURIComponent(key)}/rayon`, {rayon: sel.value})
+        changerRayon(key, sel.value)
             .then(ok => { if (!ok) sel.disabled = false; });
     }
 
@@ -351,7 +383,10 @@
             b.setAttribute('aria-expanded', String(open));
         } else if (ACTIONS[b.dataset.act]) {
             b.disabled = true;
-            ACTIONS[b.dataset.act](line.dataset.item);
+            ACTIONS[b.dataset.act](line.dataset.item, {
+                nom: line.querySelector('.shop-nom')?.textContent.trim() || '',
+                qte: line.querySelector('small')?.textContent.trim() || '', rayon: line.dataset.rayon,
+            });
         }
     });
     flushQueue();  // rejoue les changements offline en attente
@@ -365,6 +400,16 @@
         const b = e.target.closest('[data-placard-del]');
         if (b) retirerPlacard(b);
     });
+    $('shop-ranger')?.addEventListener('click', () => rangerTout(true));
+    window.addEventListener('offline', () => horsLigne(true));
+    window.addEventListener('online', () => flushQueue());
+    // Liste partagée : on en garde une copie sur ce téléphone, lisible sans
+    // réseau (la page privée, elle, n'est jamais mise en cache).
+    const partage = pageData().partage;
+    if (partage && 'serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.ready.then(reg => reg.active?.postMessage(
+            {type: 'cache-urls', urls: [`/courses/${partage}`, `/courses/${partage}/etat`]})).catch(() => {});
+    }
     setInterval(poll, REFRESH_MS);
     document.addEventListener('visibilitychange', poll);
     $('btn-print')?.addEventListener('click', () => window.print());

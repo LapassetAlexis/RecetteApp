@@ -2,7 +2,7 @@
 Courses · Nutrition piloté par ?vue=, repas rangés par jour en mobile (jour
 courant en premier, jours passés repliés), un seul « ⋯ » par case, bouton
 « Cuisiner » du jour, liste de courses en une colonne avec « Déjà pris »,
-deux actions visibles et le pont « Commander sur Courses U »."""
+deux actions visibles et le pont « Courses U »."""
 
 import re
 from datetime import date, timedelta
@@ -146,9 +146,15 @@ def test_vue_courses_une_colonne_deja_pris_et_compteur(mobile: Page, server):
 
     premiere = lignes.first
     cle = premiere.get_attribute("data-item")
+    hauteurs = [b["y"] for b in boites]
     with mobile.expect_response(lambda r: "/api/shopping-check/" in r.url):
         premiere.locator(".shop-c").check()
+    # Rien ne bouge sous le doigt : l'article reste à sa place, barré.
+    expect(mobile.locator("#shop-ranger")).to_be_visible()
+    assert [lignes.nth(i).bounding_box()["y"] for i in range(n)] == hauteurs
     pris = mobile.locator(f'#shop-pris-g .shop-i[data-item="{cle}"]')
+    expect(pris).to_have_count(0)
+    mobile.locator("#shop-ranger").click()
     expect(pris).to_have_count(1)
     expect(mobile.locator("#shop-pris")).to_contain_text("Déjà pris (1)")
     expect(pris).to_be_hidden()                                  # replié
@@ -201,3 +207,18 @@ def test_impression_de_la_liste(page: Page, server):
     expect(page.locator(".shop-tools")).to_be_hidden()
     expect(page.locator(f'.shop-i[data-item="{cle}"]')).to_be_hidden()   # déjà pris : pas imprimé
     expect(page.locator("#shop-g .shop-rayon .shop-i").first).to_be_visible()
+
+
+@pytest.mark.parametrize("largeur", [360, 390])
+def test_courses_mobile_message_au_dessus_des_onglets(mobile: Page, server, largeur):
+    """Le message (« Annuler ») ne recouvre pas les onglets ; les outils tiennent sur une ligne."""
+    mobile.set_viewport_size({"width": largeur, "height": 760})
+    _semaine_avec_liste(mobile, server, date.today() - timedelta(days=1))
+    mobile.goto(f"{server}/semaine?vue=courses")
+    mobile.evaluate("toast('Article retiré', 'info', {label: 'Annuler', onClick() {}})")
+    mobile.wait_for_timeout(350)
+    toast, onglets = mobile.locator(".toast").bounding_box(), mobile.locator(".tabbar").bounding_box()
+    assert toast["y"] + toast["height"] <= onglets["y"]
+    hauteurs = [mobile.locator(s).bounding_box() for s in ("#btn-share", "#btn-coursesu", "#shop-menu-btn")]
+    assert max(h["y"] for h in hauteurs) < min(h["y"] + h["height"] for h in hauteurs)
+    assert max(h["height"] for h in hauteurs) <= 52

@@ -300,6 +300,7 @@ def shopping_view(data: dict, placard: list[str] | None = None) -> dict:
         # Page planning : lien de partage actif, taille du placard, rayons
         # proposés pour un article manuel.
         "partage": bool(data.get("share_token")),
+        "jeton": data.get("share_token") or "",
         "nb_placard": len(placard or []),
         "rayons": RAYON_ORDER,
     }

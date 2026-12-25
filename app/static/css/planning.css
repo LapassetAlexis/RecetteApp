@@ -35,7 +35,7 @@
 .pl-titre { flex: 1; min-width: 0; }
 .pl-titre h1 { font-size: var(--fs-xl); line-height: 1.3; }
 .pl-sous { color: var(--text-2); font-size: var(--fs-sm); }
-.pl-head > .badge { margin-top: 6px; }
+.pl-sous .badge { margin-left: 6px; }
 .pl-head .btn-icon { margin-top: -4px; }
 .validate-bar { align-items: center; }
 

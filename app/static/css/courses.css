@@ -56,12 +56,15 @@
 /* ── Vue « Courses » du planning : une colonne, lignes de 52 px ── */
 #vue-courses { max-width: 760px; }
 .shop-card { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--sh-1); padding: var(--sp-4); }
-.shop-card .shop-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.shop-titre { font-size: var(--fs-lg); }
+.shop-card .shop-h { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: var(--sp-2); }
+/* Place toujours réservée : le bouton n'écarte pas la liste en apparaissant. */
+.invisible { visibility: hidden; }
+.shop-ranger-l { display: flex; justify-content: flex-end; margin: -12px 0 4px; }
 .shop-compte { color: var(--text-2); font-size: var(--fs-sm); }
 .shop-compte strong { color: var(--text); font-size: var(--fs-md); }
-.shop-card .shop-tools { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); width: 100%; }
+.shop-card .shop-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); width: 100%; }
 .shop-card .shop-tools > .btn, .shop-card .shop-share { flex: 1 1 auto; }
+.shop-card .shop-tools .btn:not(.btn-icon) { white-space: nowrap; padding-inline: 10px; }
 .shop-card .shop-share .btn { width: 100%; }
 .shop-menu-w { flex: 0 0 auto; }
 #vue-courses .shop-grid { grid-template-columns: 1fr; gap: 0; }
@@ -107,6 +110,8 @@
 .pub-i .shop-srcs { padding-left:34px; }
 .pub-empty { text-align:center; padding:32px 16px; color:var(--t2); }
 .pub-empty p:first-child { font-size:1.4rem; margin-bottom:8px; }
+/* Article pris : barré et pâli, toujours à sa place. */
+.pub-i:has(.shop-c:checked) { opacity:1; }
 .pub-pris { margin-top:16px; }
 .pub-pris summary { cursor:pointer; min-height:48px; display:flex; align-items:center;
     font-weight:600; color:var(--t2); }

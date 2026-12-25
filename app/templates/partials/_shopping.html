@@ -1,21 +1,23 @@
 <!-- Liste de courses (vue « Courses » du planning) -->
 <div class="shop-card" id="shop-card">
     <div class="shop-h">
-        <h2 class="shop-titre">🛒 Liste de courses</h2>
+        <h2 class="sr-only">Liste de courses</h2>
         <p class="shop-compte"{% if not shop.nb_total %} hidden{% endif %}><strong id="shop-rest">{{ shop.nb_restants }}</strong> <span id="shop-rest-l">restant{{ 's' if shop.nb_restants > 1 else '' }}</span> sur <span id="shop-n">{{ shop.nb_total }}</span></p>
+        <button type="button" class="btn btn-quiet invisible" id="shop-ranger" title="Descendre les articles pris en bas de la liste">Ranger les pris</button>
     </div>
+    <p class="pub-status pub-offline" id="shop-offline" role="status" hidden>📶 Pas de réseau. Tes coches sont gardées et partiront toutes seules.</p>
     <form class="shop-add" id="shop-add" autocomplete="off">
         <input type="text" id="shop-add-t" maxlength="120" enterkeyhint="done"
                placeholder="Ajouter un article : 2 l lait, café…" aria-label="Ajouter un article à la liste">
         <button type="submit" class="btn btn-secondary">＋ Ajouter</button>
     </form>
-    {# Deux actions visibles : Partager, Commander sur Courses U ; le reste dans « ⋯ ». #}
+    {# Deux actions visibles : Partager, Courses U ; le reste dans « ⋯ ». #}
     <div class="shop-tools">
         {# Partage possible dès qu'il y a une liste, même faite seulement d'articles manuels. #}
         <span class="shop-share" id="shop-share"{% if not (shop.genere or shop.articles) %} hidden{% endif %}>
             <button type="button" class="btn btn-secondary" id="btn-share" title="Lien de partage public : la personne qui le reçoit peut cocher les articles">🔗 Partager</button>
         </span>
-        <button type="button" class="btn btn-primary" id="btn-coursesu"{% if not shop.articles %} hidden{% endif %} title="Ouvre Courses U avec les articles pas encore cochés">🛒 Commander sur Courses U</button>
+        <button type="button" class="btn btn-primary" id="btn-coursesu"{% if not shop.articles %} hidden{% endif %} title="Ouvre Courses U avec les articles pas encore cochés">🛒 Courses U</button>
         <div class="shop-menu-w">
             <button type="button" class="btn btn-icon" id="shop-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="shop-menu" aria-label="Autres actions sur la liste">⋯</button>
             <div class="menu" id="shop-menu" role="menu" hidden>

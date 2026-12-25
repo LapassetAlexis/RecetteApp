@@ -32,9 +32,12 @@
         grid.insertBefore(el, next || null);
     }
 
-    // Range une ligne : cochée → « Déjà pris », sinon dans son rayon.
-    function place(el) {
+    // Un article coché reste à sa place, barré (rien ne bouge sous le doigt) ; il
+    // descend dans « Déjà pris » sur demande (« Ranger ») ou au prochain
+    // chargement. Décoché, il retrouve son rayon.
+    function place(el, ranger) {
         const checked = el.querySelector('.shop-c').checked;
+        if (checked && !ranger) return;
         let grid = $('pub-pris-g');
         if (!checked) {
             const sec = [...document.querySelectorAll('#shop-g .shop-rayon')]
@@ -46,19 +49,28 @@
 
     // Compteurs, rayons vides masqués, section « Déjà pris » et message final.
     function refreshCounts() {
-        let restants = 0;
+        let restants = 0, enPlace = 0;
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
-            const n = sec.querySelectorAll('.shop-i').length;
+            const tous = sec.querySelectorAll('.shop-i').length;
+            const n = tous - sec.querySelectorAll('.shop-c:checked').length;
             restants += n;
-            sec.hidden = n === 0;
+            enPlace += tous - n;
+            sec.hidden = tous === 0;
             const badge = sec.querySelector('.rayon-n');
-            if (badge) badge.textContent = n;
+            if (badge) badge.textContent = n || '✓';
         });
+        if ($('pub-ranger')) $('pub-ranger').classList.toggle('invisible', enPlace === 0);
         const pris = document.querySelectorAll('#pub-pris-g .shop-i').length;
         if ($('pub-n')) $('pub-n').textContent = restants;
         if ($('pub-pris-n')) $('pub-pris-n').textContent = pris;
         if ($('pub-pris')) $('pub-pris').hidden = pris === 0;
         if ($('pub-done')) $('pub-done').hidden = restants > 0;
+    }
+
+    // Descend tous les articles cochés dans « Déjà pris ».
+    function ranger() {
+        document.querySelectorAll('#shop-g .pub-i').forEach(el => place(el, true));
+        refreshCounts();
     }
 
     // Applique un état {clé: coché} aux cases concernées (sans rien envoyer).
@@ -244,6 +256,7 @@
     // mémorisé ; puis coches en attente par-dessus ; puis envoi de la file.
     async function init() {
         applyState(readQueue());
+        ranger();
         const fresh = await poll(true);
         if (!fresh) {
             const snap = lsGet(SKEY);
@@ -284,7 +297,7 @@
             lines.push('');
         }
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
-            const items = [...sec.querySelectorAll('.shop-i')].map(l => {
+            const items = [...sec.querySelectorAll('.shop-i')].filter(l => !l.querySelector('.shop-c').checked).map(l => {
                 const nom = l.querySelector('span').textContent.trim();
                 const q = l.querySelector('small')?.textContent.trim();
                 return `- ${nom}${q ? ` (${q})` : ''}`;
@@ -309,6 +322,7 @@
     // Lien révoqué dès l'ouverture (page 404) : on oublie, rien d'autre.
     if (pageData().revoque) { revoked(); return; }
     document.addEventListener('change', onChange);
+    $('pub-ranger')?.addEventListener('click', ranger);
     $('pub-copy')?.addEventListener('click', copyList);
     setInterval(() => poll(false), REFRESH_MS);
     document.addEventListener('visibilitychange', () => poll(false));

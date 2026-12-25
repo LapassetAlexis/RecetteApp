@@ -1,5 +1,5 @@
 // Page Courses U : assistant en trois étapes, une seule visible.
-//  1 Liste    : saisie (préremplie par « Commander sur Courses U »), réglages repliés.
+//  1 Liste    : saisie (préremplie par « Courses U »), réglages repliés.
 //  2 Vérifier : lignes rangées À choisir, Promo, Repris ; candidats en cartes
 //               radio ; barre collante « Remplir le panier (n) ».
 //  3 Panier   : échecs d'abord, jauge du minimum, « Ouvrir mon panier Courses U ».
@@ -455,7 +455,7 @@
     $('cu-nouvelle').addEventListener('click', nouvelleListe);
     $('cu-nouvelle-2').addEventListener('click', nouvelleListe);
 
-    // Liste envoyée par « Commander sur Courses U » (page planning) : articles
+    // Liste envoyée par « Courses U » (page planning) : articles
     // non cochés, lue une seule fois, sans écraser une saisie en cours.
     try {
         const recue = sessionStorage.getItem('cu-liste');
