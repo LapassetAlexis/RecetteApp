@@ -4,10 +4,10 @@
    Une colonne, une ligne par article ; un article coché descend dans
    « Déjà pris (n) », replié. #}
 {% macro ligne(item) -%}
-<label class="shop-i{% if item.extra %} shop-extra{% endif %}" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
-    <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span class="shop-nom">{{ item.nom|capitalize }}</span>
+<label class="shop-i{% if item.extra %} shop-extra{% endif %}{% if item.libre %} shop-libre{% endif %}" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
+    <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span class="shop-nom">{{ item.nom|capitalize }}</span>{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}
     {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
-    <button type="button" class="shop-more row-more" aria-expanded="false" aria-label="Autres actions pour {{ item.nom }}" title="Recettes liées, je l'ai déjà…">⋯</button>
+    {% if not item.libre %}<button type="button" class="shop-more row-more" aria-expanded="false" aria-label="Autres actions pour {{ item.nom }}" title="Recettes liées, je l'ai déjà…">⋯</button>
     <span class="shop-acts">
         {% if item.recettes %}<span class="shop-srcs">🍽 {{ item.recettes | join(' · ') }}</span>{% endif %}
         {% if item.extra %}
@@ -19,7 +19,7 @@
         <button type="button" class="shop-act" data-act="masquer">Je l'ai déjà</button>
         <button type="button" class="shop-act" data-act="placard">🏠 Toujours à la maison</button>
         {% endif %}
-    </span>
+    </span>{% endif %}
 </label>
 {%- endmacro %}
 {% if shop.articles %}

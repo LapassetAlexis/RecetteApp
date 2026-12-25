@@ -228,11 +228,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 .shop-srcs { display:none; flex-basis:100%; font-size:var(--fs-xs); color:var(--t2);
     text-decoration:none; padding:2px 0 0 26px; }
 .shop-i.src-open .shop-srcs { display:block; }
-.shop-libre { background:#fff8ec; border:1px solid #f0c675; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.88rem; }
-.shop-libre strong { display:block; margin-bottom:4px; color:var(--pr-text); }
-.shop-libre ul { margin:0; padding-left:20px; }
-.shop-libre li { margin:2px 0; }
-.shop-libre-when { color:var(--t2); font-size:0.82rem; }
+.sans-recette { display:inline-block; padding:1px 8px; border-radius:var(--r-sm); background:var(--warn-soft, #fff8ec); color:var(--pr-text); font-size:var(--fs-xs); white-space:nowrap; text-decoration:none; }
 .or-sep { display:flex; align-items:center; text-align:center; color:var(--t2); font-size:var(--fs-xs); margin:14px 0; }
 .or-sep::before, .or-sep::after { content:""; flex:1; border-top:1px solid var(--bo); }
 .or-sep::before { margin-right:10px; }
@@ -651,3 +647,5 @@ a.meal-warn:hover { background:#f9e0c4; }
 .rendement .rd-opt input { width:20px; height:20px; flex:none; accent-color:var(--pr); }
 .rendement .rd-opt small { display:inline; }
 .hist-actions > .btn { margin-top:0; }
+/* Barre d'actions collée en bas : le message passe au-dessus d'elle aussi. */
+body:has(.build-actions, .detail-actions, .actionbar, .rf-actions, .cu-barre-action:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 84px); }

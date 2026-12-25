@@ -283,15 +283,17 @@
     // ── Copie de la liste (non cochés uniquement, hors masqués) ─────────
     function copyShop() {
         const lines = [];
-        // Repas libres (rappel « ingrédients à acheter ») en tête de liste.
-        const libres = document.querySelectorAll('.shop-libre li');
-        if (libres.length) {
-            lines.push('📝 Repas libres (ingrédients à acheter) :');
-            libres.forEach(li => lines.push(`- ${li.textContent.trim().replace(/\s+/g, ' ')}`));
-            lines.push('');
-        }
-        lines.push(...lignesParRayon());
+        lines.push(...repasSansRecette(), ...lignesParRayon());
         copyText(lines.join('\n').trim()).then(ok => toast(ok ? 'Liste copiée ✓' : 'Copie impossible', ok ? 'success' : 'error'));
+    }
+    const ligneTexte = l => {
+        const q = l.querySelector('small')?.textContent.trim();
+        return `- ${l.querySelector('.shop-nom').textContent.trim()}${q ? ` (${q})` : ''}`;
+    };
+    // Repas sans recette à part, en tête : Courses U les montre sans les chercher.
+    function repasSansRecette() {
+        const l = [...document.querySelectorAll('#shop-g .shop-rayon .shop-libre')].filter(x => !x.querySelector('.shop-c').checked);
+        return l.length ? ['📝 Repas sans recette (à acheter) :', ...l.map(ligneTexte), ''] : [];
     }
     // Articles NON cochés, rangés par rayon (« — Rayon — » puis « - Nom (qté) »).
     // Sans titres (titres=false) : format remis à Courses U, « - nom (quantité
@@ -301,10 +303,8 @@
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
             const items = [];
             sec.querySelectorAll('.shop-i').forEach(l => {
-                if (l.querySelector('.shop-c')?.checked) return;
-                const nom = l.querySelector('.shop-nom').textContent.trim();
-                const q = l.querySelector('small')?.textContent.trim();
-                items.push(`- ${nom}${q ? ` (${q})` : ''}`);
+                if (l.querySelector('.shop-c')?.checked || l.classList.contains('shop-libre')) return;
+                items.push(ligneTexte(l));
             });
             if (!items.length) return;   // rayon entièrement coché → omis
             if (titres) lines.push(`\n— ${sec.dataset.rayon} —`);
@@ -313,9 +313,9 @@
         return lines;
     }
 
-    // ── Vers Courses U : articles non cochés, sans les repas libres ─────
+    // ── Vers Courses U : articles non cochés, repas sans recette à part ─────
     function commanderCoursesU() {
-        const texte = lignesParRayon(false).join('\n').trim();
+        const texte = [...repasSansRecette(), ...lignesParRayon(false)].join('\n').trim();
         if (!texte) { toast('Plus rien à acheter : tout est coché', 'info'); return; }
         try { sessionStorage.setItem('cu-liste', texte); }
         catch (e) { toast('Impossible de préparer la liste', 'error'); return; }

@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
-from app.routers.pages import aujourdhui, id_semaine_courante
+from app.routers.pages import aujourdhui, autour, id_semaine_courante
 from app.services import planning_vues as vues
 from app.services import restes, store, unites
 from app.services.creations import place_brique, place_free_meal
@@ -37,7 +37,7 @@ from app.services.planning_construire import (
 )
 from app.services.planning_vues import apercu_jours, data_lisible, jours_vue, titre_court, vue_demandee
 from app.services.recette_edition import lire_cache
-from app.services.shopping import refresh_shopping_and_save, repas_libres
+from app.services.shopping import refresh_shopping_and_save
 from app.services.shopping_list import load_shopping_view
 
 logger = logging.getLogger(__name__)
@@ -160,12 +160,13 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
     nb_jours = nb_jours_periode(data)
     week_rows, vue = group_week(plats), vue_demandee(vue)
     en_cours = await id_semaine_courante() == planning_id
+    cadre = await autour(planning, nb_jours, en_cours)
 
     return templates.TemplateResponse(
         request,
         "planning.html",
-        {   # Onglet actif : « Semaine » (ou « Courses ») pour la semaine en cours, sinon « Historique ».
-            "nav_actif": vues.nav_planning(en_cours, vue),
+        {   # Onglet actif : « Semaine » (ou « Courses ») en cours ou à venir, sinon « Historique ».
+            **cadre, "nav_actif": vues.nav_planning(cadre["actuelle"], vue),
             "perimee": en_cours and vues.terminee(planning.get("week_start", ""), nb_jours, aujourdhui()),
             "vue": vue, "titre_court": titre_court(planning.get("week_start", ""), nb_jours),
             "jours_vue": jours_vue(week_rows, jours, nb_jours, data.get("off_meals", []),
@@ -177,7 +178,6 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
             "day_labels": jours,
             "week_rows": week_rows,
             "week_nutrition": await _week_nutrition(plats, jours),
-            "repas_libres": repas_libres(plats, jours),
             "shop": await load_shopping_view(data),
             "per_day": per_day_list(planning, data),
             "off_meals": data.get("off_meals", []),

@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app.config import settings
 from app.deps import BASE_DIR, db, templates
-from app.services import restes, sous_recettes, unites
+from app.services import restes, semaines, sous_recettes, unites
 from app.services.accueil import date_longue, jour_vue, suite_a_prevoir
 from app.services.planning import attach_label, nb_jours_periode
 from app.services.planning_builder import builder_from_plats
@@ -41,20 +41,22 @@ async def accueil(request: Request, draft: str = "", planning: str = "", saved: 
 
     today = aujourdhui()
     valides = await db.list_plannings(limit=SEMAINE_FENETRE)
-    periodes = [p for p in map(_periode, valides) if p]
-    courant = next((p for p in valides if (per := _periode(p)) and per[0] <= today <= per[1]), None)
+    periodes = [p for p in map(semaines.periode, valides) if p]
+    courant = next((p for p in valides if (per := semaines.periode(p)) and per[0] <= today <= per[1]), None)
     ctx: dict = {"libelle": date_longue(today), "planning_id": None, "jour": None, "demain": None,
-                 "restants": 0, "durees": {}, "suite": None, "brouillon": None}
+                 "restants": 0, "durees": {}, "suite": None, "brouillon": None, "prochaine": None}
     data = data_lisible(courant["data_json"]) if courant else None
     if courant and data:
         cache = await db.get_all_enriched()
         unites.annoter(data["plats"], cache)
         restes.annoter(data["plats"])
-        debut, nb = _periode(courant)[0], nb_jours_periode(data)
+        debut, nb = semaines.periode(courant)[0], nb_jours_periode(data)
         ctx |= {"planning_id": courant["id"], "jour": jour_vue(data, debut, nb, today),
                 "demain": jour_vue(data, debut, nb, today + timedelta(days=1)),
                 "restants": (await load_shopping_view(data))["nb_restants"],
                 "durees": sous_recettes.durees_totales(await db.get_all_enriched_durations(), cache)}
+        if apres := semaines.voisines(valides, courant)["apres"]:
+            ctx["prochaine"] = apres
         if suite := suite_a_prevoir(periodes, today):
             ctx["suite"] = {"libelle": date_longue(suite).lower(), "iso": suite.isoformat()}
     if not ctx["jour"] or ctx["suite"]:
@@ -77,9 +79,9 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
     semaine validée le reste. `?saved=1` affiche un message « enregistré »
     (« Semaine mise à jour » pour une semaine validée)."""
     today = date.today()
-    # Calcul du lundi de la semaine
-    lundi = today - timedelta(days=today.weekday())
-    week_start = lundi.isoformat()
+    # Premier jour pas encore prévu : une semaine en cours n'est pas recouverte.
+    valides = await db.list_plannings(limit=SEMAINE_FENETRE)
+    week_start = semaines.premier_jour_libre(valides, today).isoformat()
 
     if du:
         try:
@@ -137,6 +139,8 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
             "nb_jours": nb_jours,
             "valide": valide,
             "saved": bool(saved),
+            "prevues": semaines.prevues(valides, today, did),
+            "convives": semaines.convives_par_jour(valides),
         },
     )
 
@@ -145,28 +149,12 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
 SEMAINE_FENETRE = 60
 
 
-def _periode(planning: dict) -> tuple[date, date] | None:
-    """Premier et dernier jour couverts par un planning (début + période),
-    ou None si la date de début est illisible."""
-    try:
-        debut = date.fromisoformat(str(planning.get("week_start") or ""))
-    except ValueError:
-        return None
-    try:
-        data = json.loads(planning.get("data_json") or "{}")
-    except (json.JSONDecodeError, TypeError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    return debut, debut + timedelta(days=nb_jours_periode(data) - 1)
-
-
 def planning_en_cours(plannings: list[dict], today: date) -> dict | None:
     """Planning validé dont la période contient `today` (le plus récemment
     créé si plusieurs), sinon le plus récent de la liste, sinon None.
     `plannings` est trié du plus récent au plus ancien (`list_plannings`)."""
     for p in plannings:
-        per = _periode(p)
+        per = semaines.periode(p)
         if per and per[0] <= today <= per[1]:
             return p
     return plannings[0] if plannings else None
@@ -182,6 +170,16 @@ async def id_semaine_courante() -> int | None:
     """Id du planning que désigne « Cette semaine » (onglet « Semaine »)."""
     p = planning_en_cours(await db.list_plannings(limit=SEMAINE_FENETRE), date.today())
     return p["id"] if p else None
+
+
+async def autour(planning: dict, nb_jours: int, en_cours: bool) -> dict:
+    """Ce qui entoure un planning affiché : semaines voisines (validé), semaine
+    qu'il recouvrirait (brouillon), et s'il est en cours ou encore à venir."""
+    valides = await db.list_plannings(limit=SEMAINE_FENETRE)
+    per, valide = semaines.periode(planning), bool(planning.get("valide"))
+    return {"voisines": semaines.voisines(valides, planning) if valide else {},
+            "recouvre": None if valide else semaines.recouvre(valides, planning, aujourdhui()),
+            "actuelle": en_cours or bool(valide and per and per[0] > aujourdhui())}
 
 
 VUES_PLANNING = ("repas", "courses", "nutrition")

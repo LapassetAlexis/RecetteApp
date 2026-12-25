@@ -15,7 +15,25 @@
     // Fond des pastilles « G1… » en texte blanc : chaque teinte atteint 4,5:1
     // (tests/test_jetons_contraste.py).
     const GROUP_COLORS = ['#b25e14', '#1e864a', '#8e44ad', '#277ab1', '#c0392b', '#d52f81', '#6d4c41'];
+    // Convives par défaut, du lundi au dimanche (sans semaine précédente à suivre).
     const DEFAULT_PERS = [2, 2, 2, 2, 2, 4, 4];
+    // Convives du jour `d` (1..7) d'une période : ceux du VRAI jour de la semaine.
+    function persDuJour(convives, start, d) {
+        const c = Array.isArray(convives) && convives.length === 7 ? convives : DEFAULT_PERS;
+        return c[((start ? (start.getDay() + 6) % 7 : 0) + d - 1) % 7];
+    }
+    // Jours de la période (début, n jours) déjà prévus par une semaine validée :
+    // {jours: [Date], titre, libre: Date} (libre : premier jour non prévu), ou null.
+    function recouvrement(prevues, start, n) {
+        if (!start || !(prevues || []).length) return null;
+        const jour = i => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const de = dt => prevues.find(s => s.debut <= isoDate(dt) && isoDate(dt) <= s.fin);
+        const jours = Array.from({length: n}, (_, i) => jour(i)).filter(de);
+        if (!jours.length) return null;
+        let i = 0;
+        while (de(jour(i))) i++;
+        return {jours, titre: de(jours[0]).titre, libre: jour(i)};
+    }
     const DEFAULT_GROUPS = [1, 1, 2, 2, 2, 3, 4];
     const BASES = ['Viande', 'Poisson', 'Œuf', 'Légume', 'Féculent', 'Végé'];
     // Repas qui NE sont PAS un plat principal midi/soir (exclus du picker « principal »).
@@ -624,7 +642,7 @@
 
     window.Builder = {
         platItem, sideItem, setEntree, nomRestes, syncRestes, mealSource, platsOf, defaultParts, partsFor, stepParts, stepUnites, uniteLabel, addPlat, removePlat, clearMeal, copyMealInto,
-        legendGroups, defaultStart, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
+        legendGroups, defaultStart, persDuJour, recouvrement, globalPersons, setAllPersons, groupDays, joinGroup, openDayFor, daySummary,
         GROUP_COLORS, BASES, NON_REPAS, parseDate, isoDate, dayInfo, isSideItem, isMainItem,
         initialState, nbDaysInitial, activeDaysFor, hydrateBuilder, midiEditorDay,
         consolidateGroups, rangeDays, serialize, hasMainMeal, snapshot, stepPersons,
@@ -656,6 +674,18 @@
         const start = defaultStart($('week_start').value, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
         $('week_start').setAttribute('value', start);
         $('week_start').value = start;
+    }
+    // Nouveau planning : convives selon le vrai jour. Changer la date de début
+    // les recale, sauf ceux réglés à la main.
+    let persDepuis = null, persRegles = false;
+    function recalerConvives() {
+        if (INITIAL_BUILDER.length || persRegles) return;
+        const start = startDate();
+        if (!start) return;
+        Object.values(state).forEach(c => {
+            if (!persDepuis || c.persons === persDuJour(DATA.convives, persDepuis, c.jour)) c.persons = persDuJour(DATA.convives, start, c.jour);
+        });
+        persDepuis = start;
     }
 
     const startDate = () => parseDate($('week_start').value);
@@ -802,6 +832,21 @@
         renderGrid();   // renderGrid resynchronise le champ « Au » via syncEndInput
     }
 
+    // Prévient quand la période recouvre des repas déjà validés.
+    let jourLibre = null;
+    function syncRecouvrement() {
+        const r = recouvrement(DATA.prevues, startDate(), activeDays.size);
+        $('recouvre').hidden = !r;
+        if (!r) return;
+        const lib = d => `${JOURS_FR[(d.getDay() + 6) % 7]} ${d.getDate()}`;
+        const noms = r.jours.map(lib);
+        const suivis = (r.jours[noms.length - 1] - r.jours[0]) / 86400000 < noms.length;   // jours d'affilée
+        const liste = noms.length === 1 ? noms[0] : (noms.length > 2 && suivis ? `du ${noms[0]} au ${noms[noms.length - 1]}` : noms.join(', '));
+        $('recouvre-t').textContent = `Déjà prévu : ${liste} (${r.titre}). Si tu valides cette période, ces repas seront remplacés.`;
+        jourLibre = r.libre;
+        $('recouvre-go').textContent = `Commencer ${lib(r.libre)}`;
+    }
+
     // Re-rendu réentrant : retirer un champ « convives » qui a le focus déclenche
     // son blur, donc son `change` → renderGrid() en plein rendu, qui retirerait
     // les mêmes nœuds (« The node to be removed is no longer a child »). Un
@@ -833,6 +878,7 @@
         consolidateGroups(state, activeDays);  // un seul repas par groupe (sur le 1er jour actif)
         syncRestes(state, activeDays);
         syncEndInput();
+        syncRecouvrement();
         if (openDay === null || (openDay !== 0 && !activeDays.has(openDay))) openDay = openDayFor(state, activeDays, todayIdx());
         const grid = $('grid');
         grid.querySelectorAll('.b-row-el').forEach(e => e.remove());
@@ -1114,18 +1160,24 @@
     if (DATA.saved && window.toast) toast(DATA.valide ? 'Semaine mise à jour ✓' : 'Brouillon enregistré ✓', 'success');
 
     // Date de début : garde la durée (N jours), décale la fin, relabelle la grille.
-    $('week_start').addEventListener('change', renderGrid);
+    $('week_start').addEventListener('change', () => { recalerConvives(); renderGrid(); });
+    $('recouvre-go').addEventListener('click', () => {
+        $('week_start').value = isoDate(jourLibre);
+        $('week_start').dispatchEvent(new Event('change'));
+    });
     // Date de fin : recalcule la durée de la période depuis le range.
     $('week_end').addEventListener('change', applyRange);
     // Convives : réglage global (les absences restent des absences).
     ['conv-minus', 'conv-plus'].forEach(id => $(id).addEventListener('click', () => {
         const n = globalPersons(state, activeDays) + (id === 'conv-plus' ? 1 : -1);
+        persRegles = true;
         setAllPersons(state, n);
         renderGrid();
     }));
 
     // Pour builder-propositions.js (chargé ensuite).
     window.BuilderPage = { state, activeDays, renderGrid, weekStart: () => $('week_start').value };
+    recalerConvives();
     renderGrid();
 
     // ── Alerte « modifications non enregistrées » ──────────────────────

@@ -12,8 +12,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from app.deps import db, templates
 from app.http import ERREUR_INTERNE, erreur, lire_json
 from app.services import store
-from app.services.planning import day_labels, per_day_list
-from app.services.shopping import collect_shopping, finalize_items, purge_orphans, repas_libres
+from app.services.planning import per_day_list
+from app.services.shopping import collect_shopping, finalize_items, purge_orphans
 from app.services.shopping_list import (
     add_extra,
     apply_check,
@@ -204,9 +204,6 @@ async def courses_public(request: Request, token: str):
         "courses_public.html",
         {
             "shop": await load_shopping_view(data),
-            "repas_libres": repas_libres(
-                data.get("plats", []), day_labels(planning.get("week_start", "")),
-            ),
         },
     )
 

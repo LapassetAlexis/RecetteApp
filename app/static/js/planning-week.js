@@ -175,6 +175,9 @@
         // Accompagnement : recettes ET briques dont la Base contient Légume.
         if (sideMode) alts = alts.filter(a => (a.base || []).includes('Légume'));
         if (!alts.length) { el.innerHTML = '<p class="empty">Aucune alternative.</p>'; return; }
+        // Plat du repas : les vrais plats d'abord, puis ce qui sert plutôt à côté.
+        const aCote = a => a.nature === 'Ingrédient' || ((a.repas || []).length > 0 && !a.repas.includes('Plat'));
+        if (!sideMode) alts = [...alts.filter(a => !aCote(a)), ...alts.filter(aCote)];
         // Construction DOM (textContent) : un nom contenant « " < > » reste intact
         // et le bouton « Choisir » envoie le nom exact (pas d'injection HTML).
         el.replaceChildren(...alts.map(a => {
@@ -605,6 +608,7 @@
         const url = new URL(location.href);
         url.searchParams.set('vue', vue);
         history.replaceState(null, '', url);
+        document.querySelectorAll('.pl-voisine').forEach(a => { a.href = a.pathname + '?vue=' + vue; });
         syncTabbar(vue);
     }
     document.querySelectorAll('.pl-tab').forEach(t => t.addEventListener('click', e => {

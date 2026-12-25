@@ -131,7 +131,8 @@
             return vivant;
         });
         el.hidden = !autres.length;
-        el.append(...autres.map(([, a]) => {
+        // Les deux dernières suffisent : au-delà, elles repoussent la recette ouverte.
+        el.append(...autres.sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 2).map(([, a]) => {
             const l = document.createElement('a');
             l.href = a.url;
             l.textContent = `Aussi en cours : ${a.nom} ›`;

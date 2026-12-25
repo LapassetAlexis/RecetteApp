@@ -11,6 +11,7 @@ import zlib
 from app.categories import RAYON_ORDER, categorize, group_by_rayon
 from app.deps import db
 from app.services import store
+from app.services.repas_libres import repas_libres
 from app.text_utils import _normalize_form, _parse_qty, _unit_info, merge_ingredients, parse_ingredient_line
 
 # ── Liste partagée : clés d'article, coches, articles manuels, placard ──
@@ -83,7 +84,7 @@ def _extras(data: dict) -> list[dict]:
 
 
 def _all_items(data: dict) -> list[dict]:
-    return _recipe_items(data) + _extras(data)
+    return _recipe_items(data) + _extras(data) + repas_libres(data)
 
 
 def _checked_set(data: dict) -> set[str]:
@@ -282,6 +283,8 @@ def shopping_view(data: dict, placard: list[str] | None = None) -> dict:
         else:
             visibles.append(v)
     visibles += [_view_item(e, checked, extra=True) for e in _extras(data)]
+    visibles += [{**_view_item(e, checked, extra=False), "qte": f"{e['repas']} repas" if e["repas"] > 1 else ""}
+                 for e in repas_libres(data)]
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
     for i, v in enumerate(visibles):
         v["ord"] = i

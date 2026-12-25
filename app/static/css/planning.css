@@ -38,6 +38,8 @@
 .pl-sous .badge { margin-left: 6px; }
 .pl-head .btn-icon { margin-top: -4px; }
 .validate-bar { align-items: center; }
+.pl-voisines { display: flex; justify-content: space-between; gap: var(--sp-2); margin: -4px 0 var(--sp-2); }
+.pl-voisine { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 
 /* Vues : une section visible à la fois. */
 .pl-seg { margin-bottom: var(--sp-4); }

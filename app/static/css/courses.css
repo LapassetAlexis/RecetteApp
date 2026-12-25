@@ -120,3 +120,4 @@
 @media print {
     .shop-add, .shop-more, .shop-acts, .shop-masques { display:none !important; }
 }
+#vue-courses .shop-libre { padding-right: 48px; }   /* pas de « ⋯ » : la quantité reste alignée */

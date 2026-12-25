@@ -287,18 +287,16 @@
             .catch(() => { /* hors ligne ou refusé : la file d'attente suffit */ });
     }
 
-    // Export texte : repas libres + articles restant à prendre, par rayon.
+    // Export texte : repas sans recette, puis articles restant à prendre, par rayon.
     function copyList() {
         const lines = [];
-        const libres = document.querySelectorAll('.shop-libre li');
-        if (libres.length) {
-            lines.push('📝 Repas libres (ingrédients à acheter) :');
-            libres.forEach(li => lines.push(`- ${li.textContent.trim().replace(/\s+/g, ' ')}`));
-            lines.push('');
-        }
+        const nomDe = l => l.querySelector('span').firstChild.textContent.trim();
+        const libre = l => !!l.querySelector('.sans-recette');
+        const libres = [...document.querySelectorAll('#shop-g .shop-rayon .shop-i')].filter(l => libre(l) && !l.querySelector('.shop-c').checked);
+        if (libres.length) lines.push('📝 Repas sans recette (à acheter) :', ...libres.map(l => `- ${nomDe(l)}`), '');
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
-            const items = [...sec.querySelectorAll('.shop-i')].filter(l => !l.querySelector('.shop-c').checked).map(l => {
-                const nom = l.querySelector('span').textContent.trim();
+            const items = [...sec.querySelectorAll('.shop-i')].filter(l => !l.querySelector('.shop-c').checked && !libre(l)).map(l => {
+                const nom = nomDe(l);
                 const q = l.querySelector('small')?.textContent.trim();
                 return `- ${nom}${q ? ` (${q})` : ''}`;
             });

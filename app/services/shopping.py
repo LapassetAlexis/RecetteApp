@@ -86,7 +86,7 @@ async def collect_shopping(
                 ings = None
         if not ings:
             # Libre (plat ou accompagnement saisi à la main) : déjà rappelé par
-            # repas_libres, inutile de le signaler comme « non enrichi ».
+            # « sans recette », inutile de le signaler comme « non enrichi ».
             if not (src.get("libre") or not nid):
                 non_enrichis.append(title or src.get("nom_recette", ""))
             continue
@@ -207,35 +207,3 @@ def ing_lines(items: list[dict]) -> str:
 
 
 # ── Rappel des repas libres (sans ingrédients en cache) ─────────────────
-
-
-def repas_libres(plats: list[dict], day_labels: list[dict] | None = None) -> list[dict]:
-    """Repas ET accompagnements libres du planning (titre saisi à la main, sans
-    recette liée).
-
-    Renvoie [{nom, jour, moment, quand}] : sert de rappel « pense à acheter les
-    ingrédients » dans la liste de courses (ces repas ne contribuent aucun
-    ingrédient au cache, cf. collect_shopping). `quand` = libellé humain
-    (ex. « samedi soir ») dérivé de day_labels si fourni."""
-    out: list[dict] = []
-    for p in plats:
-        jour, moment = p.get("jour"), p.get("moment")
-        jour_lbl = ""
-        try:
-            if day_labels and 1 <= int(jour) <= len(day_labels):
-                jour_lbl = day_labels[int(jour) - 1].get("long", "")
-        except (TypeError, ValueError):
-            pass
-        quand = " ".join(x for x in (jour_lbl.lower(), moment) if x).strip()
-        # Le plat, puis ses accompagnements libres (mêmes jour/moment).
-        libres = [p] if p.get("libre") else []
-        libres += [a for a in plat_accompagnements(p)
-                   if a.get("libre") or not a.get("notion_id")]
-        for src in libres:
-            out.append({
-                "nom": clean_recipe_title(src.get("nom_recette", "")),
-                "jour": jour,
-                "moment": moment,
-                "quand": quand,
-            })
-    return out

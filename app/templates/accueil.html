@@ -125,6 +125,13 @@
             <span class="ac-fleche" aria-hidden="true">›</span>
         </a>
         {% endif %}
+        {% if prochaine %}
+        <a class="ac-ligne" id="ac-prochaine" href="/planning/{{ prochaine.id }}">
+            <span class="ac-ligne-t">Ensuite</span>
+            <span class="ac-ligne-v">{{ prochaine.titre }}, déjà prête</span>
+            <span class="ac-fleche" aria-hidden="true">›</span>
+        </a>
+        {% endif %}
         {% if suite %}
         <a class="ac-ligne" href="{{ '/planning/' ~ brouillon.id if brouillon else '/planifier?du=' ~ suite.iso }}">
             <span class="ac-ligne-t">À planifier</span>

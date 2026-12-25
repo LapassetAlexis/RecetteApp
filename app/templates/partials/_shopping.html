@@ -21,7 +21,7 @@
         <div class="shop-menu-w">
             <button type="button" class="btn btn-icon" id="shop-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="shop-menu" aria-label="Autres actions sur la liste">⋯</button>
             <div class="menu" id="shop-menu" role="menu" hidden>
-                <button type="button" class="menu-item" role="menuitem" id="btn-copy"{% if not (shop.articles or repas_libres) %} hidden{% endif %}>📋 Copier la liste</button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-copy"{% if not shop.articles %} hidden{% endif %}>📋 Copier la liste</button>
                 {% if shop.genere %}
                 <button type="button" class="menu-item" role="menuitem" id="btn-print">🖨️ Imprimer</button>
                 <button type="button" class="menu-item" role="menuitem" id="btn-regen">↻ Régénérer la liste</button>
@@ -45,16 +45,6 @@
             </div>
         </div>
     </div>
-    {% if repas_libres %}
-    <div class="shop-libre" title="Repas libres : pas d'ingrédients en base, à acheter à la main.">
-        <strong>📝 Repas libres — pense à acheter les ingrédients :</strong>
-        <ul>
-            {% for r in repas_libres %}
-            <li>{{ r.nom }}{% if r.quand %} <span class="shop-libre-when">({{ r.quand }})</span>{% endif %}</li>
-            {% endfor %}
-        </ul>
-    </div>
-    {% endif %}
     <div id="shop-body">
         {% include "partials/_shopping_list.html" %}
     </div>

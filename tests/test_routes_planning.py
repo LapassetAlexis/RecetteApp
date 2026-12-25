@@ -72,7 +72,10 @@ def test_construire_accompagnement_libre(client, monkeypatch):
     assert [i["nom"] for i in data["liste_courses"]] == ["riz"]
 
     html = client.get(f"/planning/{pid}").text
-    assert "Repas libres" in html and "Salade du jardin" in html
+    # Une vraie ligne à cocher dans la liste de courses, comptée avec les autres.
+    assert 'data-item="libre:salade du jardin"' in html and "sans recette" in html
+    r = client.post(f"/api/shopping-check/{pid}", json={"item": "libre:salade du jardin", "checked": True})
+    assert r.json() == {"success": True, "ignored": False}
 
 
 def test_planning_case_fusionnee_affiche_les_parts(client, monkeypatch):
