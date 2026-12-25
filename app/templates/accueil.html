@@ -48,6 +48,30 @@
 <div class="ac">
     <h1 class="ac-date">{{ libelle }}</h1>
 
+    {# Recette commencée sur ce téléphone il y a moins de 12 h : on la reprend. #}
+    <div id="ac-reprendre" hidden></div>
+    <script>
+    (function () {
+        const el = document.getElementById('ac-reprendre');
+        let cles = [];
+        try { cles = Object.keys(localStorage).filter(k => k.startsWith('cuisine:')); } catch (e) { return; }
+        const lire = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+        // Les deux dernières suffisent : l'accueil reste court.
+        cles.map(lire).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 2).forEach(s => {
+            if ( !s.nom || !/^\/recette\//.test(s.url || '') || Date.now() - (s.t || 0) > 12 * 3600 * 1000) return;
+            const a = document.createElement('a');
+            a.className = 'ac-reprise card';
+            a.href = s.url;
+            const b = document.createElement('b'), t = document.createElement('span');
+            b.textContent = 'Reprendre : ' + s.nom;
+            t.textContent = s.step ? 'Étape ' + (s.step + 1) : 'Ingrédients';
+            a.append(b, t);
+            el.append(a);
+        });
+        el.hidden = !el.childElementCount;
+    })();
+    </script>
+
     {% if jour %}
     <div id="ac-jour">
         {{ repas_du_jour(jour.soir, 'Ce soir', True) }}

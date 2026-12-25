@@ -34,3 +34,6 @@
     .ac { max-width: 900px; }
     #ac-jour { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); align-items: start; }
 }
+.ac-reprise { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 60px;
+    padding: var(--sp-3) var(--sp-4); border: 2px solid var(--accent); color: var(--text); text-decoration: none; }
+.ac-reprise span { color: var(--text-2); white-space: nowrap; }

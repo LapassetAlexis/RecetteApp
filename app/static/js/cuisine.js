@@ -54,13 +54,7 @@
         return `${sec} s`;
     }
 
-    // Affichage du décompte : 1200 → « 20:00 » ; 5400 → « 1:30:00 ».
-    function formatClock(seconds) {
-        const t = Math.max(0, Math.ceil(seconds));
-        const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
-        const mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
-        return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-    }
+    const formatClock = (root.Minuteurs || require('./minuteurs.js')).formatClock;
 
     // HTML d'une étape : texte échappé, chaque durée devient un bouton minuteur.
     function stepHtml(text, esc) {
@@ -75,7 +69,24 @@
         return html + esc(s.slice(pos));
     }
 
-    const Cuisine = {parseDurations, formatDuration, formatClock, stepHtml};
+    // Ingrédients cités par une étape, pour les rappeler dessous avec leur
+    // quantité. On compare le mot qui désigne l'ingrédient : le premier (« lait »
+    // pour « lait de coco »), sauf si c'est un contenant (« pavés de saumon »).
+    const CONTENANTS = new Set(['pave', 'gousse', 'branche', 'feuille', 'tranche', 'pincee', 'filet', 'morceau',
+        'bouquet', 'botte', 'sachet', 'boite', 'brin', 'tete', 'cube', 'pot', 'paquet', 'escalope']);
+    function ingredientsCites(texte, noms) {
+        const {mots} = root.Recherche || require('./recherche.js');
+        const dits = new Set(mots(texte));
+        const cites = [];
+        noms.forEach((nom, i) => {
+            const m = mots(nom);
+            const cle = CONTENANTS.has(m[0]) && m[1] ? m[1] : m[0];
+            if (cle && cle.length > 2 && dits.has(cle)) cites.push(i);
+        });
+        return cites;
+    }
+
+    const Cuisine = {parseDurations, formatDuration, formatClock, stepHtml, ingredientsCites};
     root.Cuisine = Cuisine;
     if (typeof module !== 'undefined' && module.exports) module.exports = Cuisine;
     if (typeof document === 'undefined') return;
@@ -89,17 +100,58 @@
     const body = document.body;
     body.classList.add('js');
 
-    // sessionStorage peut être absent ou refusé (navigation privée) : on se
-    // contente alors d'un état en mémoire.
-    function load() {
-        try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
-    }
-    const state = Object.assign({ings: [], step: 0, tab: null, timers: []}, load());
+    // Où on en est (étape, ingrédients cochés), gardé 12 h sur l'appareil : on
+    // reprend même après avoir fermé l'application. localStorage peut être
+    // refusé (navigation privée) : on se contente alors de la mémoire.
+    const VIEUX = 12 * 3600 * 1000;
+    const lire = cle => {
+        try { return JSON.parse(localStorage.getItem(cle)) || {}; } catch (e) { return {}; }
+    };
+    const avant = lire(KEY);
+    const state = Object.assign({ings: [], step: 0, tab: null}, Date.now() - (avant.t || 0) < VIEUX ? avant : {});
     if (!Array.isArray(state.ings)) state.ings = [];
-    if (!Array.isArray(state.timers)) state.timers = [];
     function save() {
-        try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* stockage indisponible */ }
+        Object.assign(state, {t: Date.now(), nom: data.nom, url: location.pathname + location.search});
+        // Page seulement ouverte : pas encore « en cours ».
+        if (!state.step && !state.ings.length && !localStorageA(KEY)) return;
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* stockage indisponible */ }
     }
+    function localStorageA(cle) {
+        try { return localStorage.getItem(cle) !== null; } catch (e) { return false; }
+    }
+    // Autres recettes commencées : passer de l'une à l'autre en un geste.
+    (function () {
+        const el = document.getElementById('ck-autres');
+        if (!el) return;
+        let cles = [];
+        try { cles = Object.keys(localStorage).filter(k => k.startsWith('cuisine:') && k !== KEY); } catch (e) { cles = []; }
+        const autres = cles.map(k => [k, lire(k)]).filter(([k, a]) => {
+            const vivant = Date.now() - (a.t || 0) < VIEUX && a.url && a.nom;
+            if (!vivant) { try { localStorage.removeItem(k); } catch (e) { /* rien */ } }
+            return vivant;
+        });
+        el.hidden = !autres.length;
+        el.append(...autres.map(([, a]) => {
+            const l = document.createElement('a');
+            l.href = a.url;
+            l.textContent = `Aussi en cours : ${a.nom} ›`;
+            return l;
+        }));
+    })();
+
+    // Quitter ramène d'où l'on vient (accueil, semaine, fiche), sans empiler
+    // de pages ; à défaut, la fiche.
+    function quitter(e) {
+        let de = '';
+        try { const u = new URL(document.referrer); de = u.origin === location.origin ? u.pathname : ''; } catch (_) { de = ''; }
+        if (!de || /\/cuisine$|^\/login/.test(de) || history.length < 2) {
+            if (!e) location.href = data.retour || '/recettes';
+            return;
+        }
+        if (e) e.preventDefault();
+        history.back();
+    }
+    document.querySelector('.ck-close')?.addEventListener('click', quitter);
 
     // ── Volets (onglets sur mobile, côte à côte sur grand écran) ──
     const ingBoxes = Array.from(document.querySelectorAll('.ck-ing input[type=checkbox]'));
@@ -135,7 +187,21 @@
 
     // ── Étapes ──
     const steps = Array.from(document.querySelectorAll('.ck-step'));
-    steps.forEach(li => { li.innerHTML = stepHtml(li.textContent.trim(), esc); });
+    const ings = ingBoxes.map(b => {
+        const li = b.closest('.ck-ing');
+        return {nom: li.querySelector('.ck-ing-n').textContent.trim(),
+                qte: li.querySelector('.ck-ing-q').textContent.replace(/\s+/g, ' ').trim(),
+                sr: b.closest('.ck-ing-list').dataset.sr || ''};
+    });
+    steps.forEach(li => {
+        const texte = li.textContent.trim(), sr = li.dataset.sr || '';
+        li.innerHTML = stepHtml(texte, esc);
+        const memes = ings.filter(i => i.sr === sr && i.qte);
+        const cites = ingredientsCites(texte, memes.map(i => i.nom));
+        if (!cites.length) return;
+        li.insertAdjacentHTML('beforeend', `<ul class="ck-rappel" aria-label="Ingrédients de cette étape">${
+            cites.map(i => `<li><b>${esc(memes[i].qte)}</b> ${esc(memes[i].nom)}</li>`).join('')}</ul>`);
+    });
     const prev = document.getElementById('ck-prev');
     const next = document.getElementById('ck-next');
     const bar = document.getElementById('ck-bar');
@@ -156,9 +222,9 @@
         state.step = cur; save();
     }
     function finish() {
-        try { sessionStorage.removeItem(KEY); } catch (e) { /* rien à nettoyer */ }
-        state.timers = [];
-        location.href = data.retour || '/recettes';
+        // Les minuteurs lancés continuent : ils restent visibles sur les autres pages.
+        try { localStorage.removeItem(KEY); } catch (e) { /* rien à nettoyer */ }
+        quitter();
     }
     // « J'ai déjà … » : saute les étapes de la sous-recette, coche ses ingrédients.
     skips.forEach(b => b.addEventListener('click', () => {
@@ -199,106 +265,40 @@
     }, {passive: true});
 
     // ── Écran allumé (Wake Lock) : absent en HTTP simple → rien ne se passe ──
+    // On le dit alors, pour ne pas découvrir un écran noir les mains sales.
     let lock = null;
+    function direEcran() {
+        const el = document.getElementById('ck-ecran');
+        if (el) el.textContent = lock ? '🔆 L\'écran reste allumé' : 'L\'écran peut s\'éteindre';
+    }
     async function keepAwake() {
-        if (lock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
-        try {
-            lock = await navigator.wakeLock.request('screen');
-            lock.addEventListener('release', () => { lock = null; });
-        } catch (e) { lock = null; }
+        if (document.visibilityState !== 'visible') return;
+        if (!lock && 'wakeLock' in navigator) {
+            try {
+                lock = await navigator.wakeLock.request('screen');
+                lock.addEventListener('release', () => { lock = null; });
+            } catch (e) { lock = null; }
+        }
+        direEcran();
     }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') keepAwake();
     });
 
     // ── Minuteurs ──
-    const zone = document.getElementById('ck-timers');
-    let audio = null;
-    // Le contexte audio doit naître d'un geste de l'utilisateur (sinon le
-    // navigateur le bloque et le signale en console).
-    function unlockAudio() {
-        if (audio) return;
-        const AC = root.AudioContext || root.webkitAudioContext;
-        if (!AC) return;
-        try { audio = new AC(); } catch (e) { audio = null; }
-    }
-    function beep() {
-        if (!audio) return;
-        try {
-            if (audio.state === 'suspended') audio.resume().catch(() => {});
-            const t0 = audio.currentTime;
-            for (let k = 0; k < 3; k++) {
-                const osc = audio.createOscillator(), gain = audio.createGain();
-                osc.type = 'sine'; osc.frequency.value = 880;
-                gain.gain.setValueAtTime(0.0001, t0 + k * 0.4);
-                gain.gain.exponentialRampToValueAtTime(0.4, t0 + k * 0.4 + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + k * 0.4 + 0.3);
-                osc.connect(gain).connect(audio.destination);
-                osc.start(t0 + k * 0.4); osc.stop(t0 + k * 0.4 + 0.32);
-            }
-        } catch (e) { /* son indisponible */ }
-    }
-    function ring() {
-        beep();
-        const ua = navigator.userActivation;
-        if (typeof navigator.vibrate === 'function' && (!ua || ua.hasBeenActive)) {
-            try { navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) { /* pas de vibreur */ }
-        }
-    }
-    const RING_EVERY = 5000, RING_FOR = 60000;
-    let ticker = null;
-    function renderTimers() {
-        if (!zone) return;
-        zone.hidden = !state.timers.length;
-        zone.innerHTML = state.timers.map(t => `
-            <div class="ck-timer" data-id="${esc(t.id)}" role="timer">
-                <span class="ck-timer-l">${esc(t.label)}</span>
-                <span class="ck-timer-c"></span>
-                <button type="button" class="ck-timer-x" data-id="${esc(t.id)}" aria-label="Arrêter le minuteur ${esc(t.label)}">✕</button>
-            </div>`).join('');
-        tick();
-    }
-    function tick() {
-        const now = Date.now();
-        for (const t of state.timers) {
-            const left = (t.end - now) / 1000;
-            const el = zone && zone.querySelector(`.ck-timer[data-id="${CSS.escape(t.id)}"]`);
-            if (left <= 0 && !t.done) { t.done = true; t.rang = 0; save(); }
-            if (t.done && now - t.end < RING_FOR && now - (t.rang || 0) >= RING_EVERY) {
-                t.rang = now; ring();
-            }
-            if (!el) continue;
-            el.classList.toggle('done', !!t.done);
-            el.querySelector('.ck-timer-c').textContent = t.done ? 'Terminé !' : formatClock(left);
-            const x = el.querySelector('.ck-timer-x');
-            if (t.done && x.textContent !== 'OK') x.textContent = 'OK';
-        }
-        if (state.timers.length && !ticker) ticker = setInterval(tick, 250);
-        if (!state.timers.length && ticker) { clearInterval(ticker); ticker = null; }
-    }
-    function startTimer(seconds, label) {
-        unlockAudio();
-        const id = String(Date.now()) + Math.random().toString(36).slice(2, 6);
-        const step = steps.length ? `Étape ${cur + 1} · ` : '';
-        state.timers.push({id, label: step + label, end: Date.now() + seconds * 1000, done: false});
-        save(); renderTimers();
-    }
+    // Affichage, décompte et sonnerie : minuteurs.js (communs à toute l'application).
     document.addEventListener('click', e => {
         const d = e.target.closest('.ck-dur');
-        if (d) { startTimer(Number(d.dataset.s), d.dataset.label); return; }
-        const x = e.target.closest('.ck-timer-x');
-        if (x) {
-            state.timers = state.timers.filter(t => t.id !== x.dataset.id);
-            save(); renderTimers();
-        }
+        if (!d) return;
+        const step = steps.length ? `Étape ${cur + 1} · ` : '';
+        root.Minuteurs.lancer(Number(d.dataset.s), step + d.dataset.label,
+            {recette: String(data.recette_id || ''), nom: data.nom, url: location.pathname + location.search});
     });
-    // Minuteurs restaurés après rechargement : le son se débloque au premier geste.
-    document.addEventListener('pointerdown', () => { if (state.timers.length) unlockAudio(); }, {passive: true});
 
     // ── Démarrage ──
     const hasIngs = ingBoxes.length > 0;
     setTab(state.tab === 'ings' || state.tab === 'steps' ? state.tab : (hasIngs ? 'ings' : 'steps'));
     go(state.step || 0);
-    renderTimers();
+    root.Minuteurs.afficher(document.getElementById('ck-timers'), {recette: String(data.recette_id || '')});
     keepAwake();
 })(typeof window !== 'undefined' ? window : globalThis);

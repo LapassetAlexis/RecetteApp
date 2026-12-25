@@ -48,7 +48,7 @@ def test_page_cuisine_etapes_et_ingredients(client, recette):
     assert 'class="nav"' not in html                     # pas de navigation de l'app
     assert "/static/js/cuisine.js" in html and "/static/css/cuisine.css" in html
     assert "Tarte &lt;b&gt;x&lt;/b&gt;" in html          # titre échappé
-    assert _page_data(html) == {"recette_id": "abc", "portions": 4, "retour": "/recette/abc"}
+    assert _page_data(html) == {"recette_id": "abc", "nom": "Tarte <b>x</b>", "portions": 4, "retour": "/recette/abc"}
 
 
 def test_page_cuisine_portions_mises_a_l_echelle(client, recette):

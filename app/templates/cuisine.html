@@ -15,10 +15,11 @@
         <a class="ck-close" href="/recette/{{ recette.id }}" aria-label="Quitter le mode cuisine" title="Quitter le mode cuisine">✕</a>
         <div class="ck-title">
             <h1>{{ recette.nom | clean_title }}</h1>
-            <p class="ck-sub">👤 {{ portions }} {{ 'personne' if portions == 1 else 'personnes' }}</p>
+            <p class="ck-sub"><span>👤 {{ portions }} {{ 'personne' if portions == 1 else 'personnes' }}</span> <span id="ck-ecran"></span></p>
         </div>
     </header>
-    <div class="ck-timers" id="ck-timers" aria-live="polite" hidden></div>
+    <div class="ck-timers" id="ck-timers" hidden></div>
+    <nav class="ck-autres" id="ck-autres" aria-label="Autres recettes en cours" hidden></nav>
 
     <div class="ck-tabs" role="tablist" aria-label="Volets">
         <button type="button" role="tab" class="ck-tab" id="tab-ings" aria-controls="pane-ings" aria-selected="false">🥦 Ingrédients{% if nb_ingredients %} <span class="ck-count" id="ings-count">{{ nb_ingredients }}</span>{% endif %}</button>
@@ -74,8 +75,10 @@
     </nav>
     {% endif %}
 
-    <script type="application/json" id="page-data">{{ {"recette_id": recette.id, "portions": portions, "retour": "/recette/" ~ recette.id} | tojson }}</script>
+    <script type="application/json" id="page-data">{{ {"recette_id": recette.id, "nom": recette.nom | clean_title, "portions": portions, "retour": "/recette/" ~ recette.id} | tojson }}</script>
     <script src="/static/js/common.js?v={{ asset_version }}"></script>
+    <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
+    <script src="/static/js/minuteurs.js?v={{ asset_version }}"></script>
     <script src="/static/js/cuisine.js?v={{ asset_version }}"></script>
 </body>
 </html>

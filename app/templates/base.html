@@ -67,6 +67,12 @@
         </div>
     </div>
 
+    {# Minuteurs de cuisine encore en route : visibles et sonores sur toutes les
+       pages. Script chargé ici : le bandeau est là avant l'affichage. #}
+    <div class="minuteurs" id="minuteurs" hidden></div>
+    <script src="/static/js/minuteurs.js?v={{ asset_version }}"></script>
+    <script>window.Minuteurs?.afficher(document.getElementById('minuteurs'), {change: n => document.body.classList.toggle('a-minuteurs', n > 0)});</script>
+
     <main class="container">
         {% if path.startswith('/admin') and not auth_enabled %}
         <div class="alert alert-warn" role="note">⚠️ Accès non protégé : toute personne du réseau peut exporter ou remplacer les données. Définir <code>AUTH_USER</code> et <code>AUTH_PASSWORD</code> pour activer la connexion.</div>
@@ -120,6 +126,22 @@
         document.querySelectorAll('a.btn.loading').forEach(a => a.classList.remove('loading'));
         if (e.persisted) document.querySelectorAll('button.loading').forEach(x => { x.classList.remove('loading'); x.disabled = false; });
     });
+
+    // Page d'où l'on part : une fiche recette sait alors où ramener (« ←
+    // Recettes » avec ses filtres, « ← Semaine », « ← Accueil »…).
+    (function () {
+        const p = location.pathname;
+        const nom = p === '/' ? 'Accueil' : p === '/recettes' ? 'Recettes' : p === '/historique' ? 'Historique'
+            : p === '/planifier' ? 'Planifier' : /^\/planning\/\d+$/.test(p) ? 'Semaine' : '';
+        if (!nom) return;
+        const noter = () => {
+            const courses = nom === 'Semaine' && new URLSearchParams(location.search).get('vue') === 'courses';
+            try { sessionStorage.setItem('retour', JSON.stringify({url: location.pathname + location.search, nom: courses ? 'Courses' : nom})); } catch (_) { /* sans mémoire */ }
+        };
+        noter();
+        document.addEventListener('click', noter, true);
+        window.addEventListener('pageshow', noter);
+    })();
 
     // Toast global : remplace les alert() natifs. `action` {label, onClick} :
     // un bouton (« Annuler »), le message reste alors plus longtemps.

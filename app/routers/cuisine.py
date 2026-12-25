@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app import deps
-from app.http import erreur_html, recette_introuvable
+from app.http import erreur_html_exception, recette_introuvable
 from app.services import sous_recettes
 from app.services.recettes import cached_ingredients, detail_base_servings, portions_demandees
 from app.services.shopping_list import fmt_quantite
@@ -64,9 +64,9 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
                 "portions": n,
             },
         )
-    except Exception:
+    except Exception as e:
         logger.exception("Erreur mode cuisine")
-        return erreur_html(request, 500)
+        return erreur_html_exception(request, e)
 
 
 def _fmt(ings: list[dict]) -> list[dict]:
