@@ -91,7 +91,8 @@
     }
     // Après une modification : la page se recharge au même endroit, puis dit ce
     // qui a changé, avec « Annuler ». `jeton` : rendu par le serveur.
-    let jeton = '';
+    let jeton = '', aReprendre = [];
+    const retenir = d => { jeton = d.annuler || ''; aReprendre = d.a_reprendre || []; };
     const SUITE = 'semaine-suite';
     // Premier jour visible et sa hauteur à l'écran : les idées des cases vides
     // arrivent après la page, une simple distance depuis le haut tomberait à côté.
@@ -101,6 +102,7 @@
         return i < 0 ? null : {i, haut: joursAffiches()[i].getBoundingClientRect().top};
     }
     function recharger(msg) {
+        if (aReprendre.length) msg += '. À racheter : ' + aReprendre.join(', ');   // déjà pris, mais il en faut plus
         try {
             sessionStorage.setItem(SUITE, JSON.stringify({pid, msg, jeton, y: window.scrollY,
                 h: document.documentElement.scrollHeight, repere: repere(), passes: !!document.querySelector('.pl-passes[open]')}));
@@ -134,7 +136,7 @@
         const slots = toSlots(sel);
         try {
             const d = await postJson(`/api/planning/${pid}/meals`, Object.assign({slots, action, nom}, extra || {}));
-            if (d.success) { jeton = d.annuler || ''; return true; }
+            if (d.success) { retenir(d); return true; }
             toast(d.error || 'Erreur lors de la modification', 'error');
         } catch (e) { toast('Erreur réseau', 'error'); }
         return false;
@@ -484,7 +486,7 @@
         try {
             const d = await postJson(`/api/planning/${pid}/deplacer`, {de, vers});
             if (d.success) {
-                jeton = d.annuler || '';
+                retenir(d);
                 recharger(nom ? 'Repas échangés' : `Déplacé à ${libelle.trim().toLowerCase()} ${vers.moment}`);
                 return;
             }

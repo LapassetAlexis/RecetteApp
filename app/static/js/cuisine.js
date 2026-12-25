@@ -125,7 +125,8 @@
         if (!el) return;
         let cles = [];
         try { cles = Object.keys(localStorage).filter(k => k.startsWith('cuisine:') && k !== KEY); } catch (e) { cles = []; }
-        const autres = cles.map(k => [k, lire(k)]).filter(([k, a]) => {
+        const memeRepas = [...document.querySelectorAll('.ck-avec a')].map(a => 'cuisine:' + a.dataset.id);
+        const autres = cles.filter(k => !memeRepas.includes(k)).map(k => [k, lire(k)]).filter(([k, a]) => {
             const vivant = Date.now() - (a.t || 0) < VIEUX && a.url && a.nom;
             if (!vivant) { try { localStorage.removeItem(k); } catch (e) { /* rien */ } }
             return vivant;

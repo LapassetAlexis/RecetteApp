@@ -178,7 +178,7 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
             "day_labels": jours,
             "week_rows": week_rows,
             "week_nutrition": await _week_nutrition(plats, jours),
-            "shop": await load_shopping_view(data),
+            "shop": await load_shopping_view(data, planning.get("week_start", "")),
             "per_day": per_day_list(planning, data),
             "off_meals": data.get("off_meals", []),
             "nb_jours": nb_jours,

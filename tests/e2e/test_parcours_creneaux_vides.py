@@ -157,9 +157,10 @@ def test_meme_repas_que_par_le_menu_et_badge_si_plusieurs_jours(page: Page, serv
 
 def test_constructeur_libelles_et_date_du_jour(page: Page, server):
     page.goto(server + "/planifier")
-    expect(page.locator("#week_start")).to_have_value(date.today().isoformat())
-    expect(page.locator("#btn-b")).to_have_text("📅 Enregistrer")
-    expect(page.locator("#btn-draft")).to_have_text("Brouillon")
+    # Aujourd'hui, ou plus tard si d'autres tests ont déjà validé les jours qui viennent.
+    assert page.input_value("#week_start") >= date.today().isoformat()
+    expect(page.locator("#btn-b")).to_have_text("Relire et valider")
+    expect(page.locator("#btn-draft")).to_have_text("Finir plus tard")
     expect(page.locator(".edit-banner")).to_have_count(0)
 
     pid = _trois_jours_quatre_vides(page, server, "2026-10-07")

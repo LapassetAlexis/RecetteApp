@@ -137,5 +137,6 @@ async def planifier(page_id: str, body: dict) -> dict:
              "data_json": planning.get("data_json") or "{}"}
     valide = bool(planning.get("valide"))
     draft = (semaine_choices([ligne], date.today()) if valide else draft_choices([ligne]))[0]
-    return {"success": True, "planning_id": planning_id, "draft": draft, "annuler": "" if nouveau else res["annuler"],
+    return {"success": True, "planning_id": planning_id, "draft": draft, "a_reprendre": res["a_reprendre"],
+            "annuler": "" if nouveau else res["annuler"],
             "url": f"/planning/{planning_id}" if valide else f"/planifier?draft={planning_id}"}

@@ -179,3 +179,6 @@ body:not(.js) .ck-nav { display: none; }
     .ck-nav { padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
     .ck-main { padding-block: 8px; }
 }
+/* Le reste du repas : riz, soupe… à un geste, même mains occupées. */
+.ck-avec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 8px; font-size: 1.0625rem; }
+.ck-avec a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border: 1px solid currentColor; border-radius: 10px; font-weight: 600; color: inherit; text-decoration: none; }

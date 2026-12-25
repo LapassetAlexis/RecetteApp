@@ -121,3 +121,6 @@
     .shop-add, .shop-more, .shop-acts, .shop-masques { display:none !important; }
 }
 #vue-courses .shop-libre { padding-right: 48px; }   /* pas de « ⋯ » : la quantité reste alignée */
+.shop-txt { flex: 1; min-width: 0; }
+.deja-pris { display: block; font-style: normal; font-size: var(--fs-xs); color: var(--pr-text); }
+#shop-passes p { margin: 0 0 var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); }

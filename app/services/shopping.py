@@ -10,6 +10,7 @@ import logging
 
 from app.deps import BASE_SERVINGS, db
 from app.services import repas_deplacer, restes, sous_recettes, store, unites
+from app.services.courses_repas import reporter_les_prises
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
 from app.services.repas import entier, parts_par_defaut, repas_par_creneau
@@ -139,6 +140,7 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     )
     liste_courses = merge_ingredients(collected)
     finalize_items(liste_courses)
+    a_reprendre = reporter_les_prises(planning_data, planning_data.get("liste_courses") or [], liste_courses)
     planning_data["liste_courses"] = liste_courses
     # La grille du constructeur suit les plats : un brouillon modifié depuis
     # la page planning puis « Repris » garde les modifications, et les groupes
@@ -149,7 +151,7 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     )
     # Coches et masques orphelins : on ne garde que ceux d'un article encore présent.
     purge_orphans(planning_data)
-    return {"success": True, "liste_courses": liste_courses, "plats": plats}
+    return {"success": True, "liste_courses": liste_courses, "plats": plats, "a_reprendre": a_reprendre}
 
 
 async def refresh_shopping_and_save(planning_id: int, mutate=None, annulable: bool = True) -> dict:

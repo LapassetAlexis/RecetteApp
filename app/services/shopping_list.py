@@ -11,7 +11,8 @@ import zlib
 from app.categories import RAYON_ORDER, categorize, group_by_rayon
 from app.deps import db
 from app.services import store
-from app.services.repas_libres import repas_libres
+from app.services.courses_repas import est_passe, repas_libres
+from app.services.semaines import jour_en_cours
 from app.text_utils import _normalize_form, _parse_qty, _unit_info, merge_ingredients, parse_ingredient_line
 
 # ── Liste partagée : clés d'article, coches, articles manuels, placard ──
@@ -250,30 +251,31 @@ async def set_placard(nom: str, present: bool) -> bool:
 def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
     key = _key_of(it)
     rayon = it.get("rayon") or categorize(it.get("nom", ""))
-    qte = fmt_quantite(it.get("quantite"))
+    pris = key in checked or _legacy_name(it) in checked
+    en_plus = bool(it.get("encore")) and not pris   # pris en partie : seulement ce qu'il faut encore
+    qte = fmt_quantite(it["encore"] if en_plus else it.get("quantite"))
     return {
         **it,
         "key": key,
         "rayon": rayon if rayon in RAYON_ORDER else "Autre",
         "qte": f"{qte} {str(it.get('unite') or '').strip()}".strip() if qte else "",
-        "checked": key in checked or _legacy_name(it) in checked,
+        "checked": pris,
+        "deja_pris": " ".join(fmt_quantite(x) for x in it["deja"] if x) if en_plus else "",
         "extra": extra,
     }
 
 
-def shopping_view(data: dict, placard: list[str] | None = None) -> dict:
-    """État affichable de la liste de courses d'un planning.
-
+def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -> dict:
+    """État affichable de la liste de courses d'un planning :
     - `articles` : lignes visibles (recettes + articles manuels), triées par nom,
       chacune avec sa clé, sa quantité affichée (`qte`) et son état coché ;
-    - `masques` : lignes de recette masquées, ou rangées d'office car au placard ;
+    - `masques` : lignes masquées ou au placard ; `passes` : pas prises, repas d'avant `jour` ;
     - `version` : empreinte des lignes visibles (change si la liste change, pas
       quand on coche) pour que la page publique sache qu'elle doit se recharger."""
     checked = _checked_set(data)
     masques = set(data.get("courses_masques") or [])
     placard_set = set(placard or [])
-    visibles: list[dict] = []
-    caches: list[dict] = []
+    visibles, caches = [], []
     for it in _recipe_items(data):
         v = _view_item(it, checked, extra=False)
         if v["key"] in masques:
@@ -283,11 +285,12 @@ def shopping_view(data: dict, placard: list[str] | None = None) -> dict:
         else:
             visibles.append(v)
     visibles += [_view_item(e, checked, extra=True) for e in _extras(data)]
-    visibles += [{**_view_item(e, checked, extra=False), "qte": f"{e['repas']} repas" if e["repas"] > 1 else ""}
-                 for e in repas_libres(data)]
+    visibles += [{**_view_item(e, checked, False), "qte": f"{e['repas']} repas" * (e["repas"] > 1)}
+                 for e in repas_libres(data, jour)]
+    passes = [v for v in visibles if not v["checked"] and not v["extra"] and est_passe(v, data, jour)]
+    visibles = [v for v in visibles if v not in passes]
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
-    for i, v in enumerate(visibles):
-        v["ord"] = i
+    visibles = [{**v, "ord": i} for i, v in enumerate(visibles)]
     pris = [v for v in visibles if v["checked"]]
     empreinte = json.dumps([[v["key"], v["qte"]] for v in visibles], ensure_ascii=False)
     return {
@@ -296,12 +299,12 @@ def shopping_view(data: dict, placard: list[str] | None = None) -> dict:
         "par_rayon": group_by_rayon(visibles),
         "pris": pris,
         "masques": caches,
+        "passes": passes,
         "checked": [v["key"] for v in pris],
         "nb_total": len(visibles),
         "nb_restants": len(visibles) - len(pris),
         "version": zlib.crc32(empreinte.encode("utf-8")),
-        # Page planning : lien de partage actif, taille du placard, rayons
-        # proposés pour un article manuel.
+        # Page planning : partage, taille du placard, rayons d'un article manuel.
         "partage": bool(data.get("share_token")),
         "jeton": data.get("share_token") or "",
         "nb_placard": len(placard or []),
@@ -329,9 +332,9 @@ def share_action(data: dict, action: str = "") -> str | None:
     return data["share_token"]
 
 
-async def load_shopping_view(data: dict) -> dict:
-    """shopping_view avec le placard du foyer."""
-    return shopping_view(data, await get_placard())
+async def load_shopping_view(data: dict, debut: str = "") -> dict:
+    """shopping_view avec le placard, pour une période qui commence le `debut`."""
+    return shopping_view(data, await get_placard(), jour_en_cours(data, debut))
 
 
 async def mutate_planning_data(planning_id: int, fn):

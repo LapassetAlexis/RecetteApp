@@ -27,7 +27,7 @@
 {% if voisines and (voisines.avant or voisines.apres) %}
 <nav class="pl-voisines" aria-label="Autres semaines">
     {% for s, sens in [(voisines.avant, 'avant'), (voisines.apres, 'apres')] %}
-    {% if s %}<a class="pl-voisine" href="/planning/{{ s.id }}?vue={{ vue }}" rel="{{ 'prev' if sens == 'avant' else 'next' }}" title="{{ s.titre }}">{{ '‹ ' if sens == 'avant' }}{{ s.titre | replace('Semaine du ', '') | replace(' au ', ' – ') }}{{ ' ›' if sens == 'apres' }}</a>{% else %}<span></span>{% endif %}
+    {% if s %}<a class="pl-voisine" href="/planning/{{ s.id }}?vue={{ vue }}" rel="{{ 'prev' if sens == 'avant' else 'next' }}" title="{{ s.titre }}">{{ '‹ ' if sens == 'avant' }}{{ s.titre | replace('Semaine du ', '') | replace(' au ', ' – ') }}{{ ' · à valider' if s.a_valider }}{{ ' ›' if sens == 'apres' }}</a>{% else %}<span></span>{% endif %}
     {% endfor %}
 </nav>
 {% endif %}
@@ -40,7 +40,7 @@
 {% endif %}
 {% if not valide %}
 <div class="banner banner-warn validate-bar">
-    <span>📝 <strong>Brouillon</strong> : pas encore enregistré dans l'historique. Ajuste si besoin, puis valide.
+    <span>📝 <strong>À valider</strong> : cette semaine n'est pas encore dans Semaine ni dans Courses. Ajuste si besoin, puis valide.
         {%- if recouvre %} <strong id="recouvre">Attention : des repas sont déjà prévus ({{ recouvre.titre }}). En validant, ceux-ci prendront leur place.</strong>{% endif %}</span>
     <button class="btn btn-primary" id="btn-valider">✅ Valider la semaine</button>
 </div>

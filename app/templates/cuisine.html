@@ -19,6 +19,12 @@
         </div>
     </header>
     <div class="ck-timers" id="ck-timers" hidden></div>
+    {% if avec %}
+    <nav class="ck-avec" aria-label="Même repas">
+        <span>Avec :</span>
+        {% for a in avec %}<a href="{{ a.url }}" data-id="{{ a.id }}">{{ a.nom }} ›</a>{% endfor %}
+    </nav>
+    {% endif %}
     <nav class="ck-autres" id="ck-autres" aria-label="Autres recettes en cours" hidden></nav>
 
     <div class="ck-tabs" role="tablist" aria-label="Volets">

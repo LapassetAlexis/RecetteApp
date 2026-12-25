@@ -59,8 +59,8 @@ def test_accueil_ce_soir_en_un_geste(client, aujourdhui):
               accompagnements=[{"nom_recette": "Riz", "notion_id": "r1"}]),
         _plat(3, "soir", "Quiche", "q1")])
     html = client.get("/").text
-    assert 'href="/recette/c1/cuisine?portions=3"' in html
-    assert "Curry de lentilles" in html and 'href="/recette/r1"' in html
+    assert 'href="/recette/c1/cuisine?portions=3&amp;avec=r1:3"' in html   # le riz du repas suit
+    assert "Curry de lentilles" in html and 'href="/recette/r1?portions=3"' in html
     assert "Quiche" in html                                   # demain
     assert f"/planning/{pid}?ajouter=2:midi" in html          # rien ce midi : un choix direct
     assert f"/planning/{pid}?changer=2:soir" in html

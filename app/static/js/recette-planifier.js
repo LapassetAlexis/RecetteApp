@@ -49,7 +49,10 @@
             daySel.appendChild(o);
         });
         // Premier jour où ce moment est libre : le cas courant ne demande qu'un geste.
-        const libre = d && d.days.find(day => !(d.occupied || {})[`${day.jour}:${moment()}`]);
+        const libreA = m => d && d.days.find(day => !(d.occupied || {})[`${day.jour}:${m}`]);
+        const autre = moment() === 'midi' ? 'soir' : 'midi';
+        if (auto && !libreA(moment()) && libreA(autre)) momentSel.value = autre;
+        const libre = libreA(moment());
         if (libre) daySel.value = libre.jour;
         if (keep && !auto && daySel.querySelector(`option[value="${keep}"]`)) daySel.value = keep;
         refreshWarn();
@@ -135,7 +138,8 @@
                         window.toast('Ajout annulé', 'success');
                     } catch (err) { window.toast('Pas de réseau : rien n\'a été annulé.', 'error'); }
                 }};
-                window.toast?.('Recette ajoutée', 'success', annuler);
+                const plus = r.a_reprendre || [];
+                window.toast?.('Recette ajoutée' + (plus.length ? '. À racheter : ' + plus.join(', ') : ''), 'success', annuler);
                 doneLink.focus();
             } else {
                 window.toast?.(r.error || 'Erreur', 'error');

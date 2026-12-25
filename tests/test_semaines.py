@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import app.main as main
 from app.services import semaines
-from app.services.repas_libres import repas_libres
+from app.services.courses_repas import repas_libres
 from tests.aides import _case, _construire, _recipe
 
 LUNDI = date(2026, 12, 21)

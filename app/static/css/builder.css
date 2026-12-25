@@ -160,3 +160,4 @@
 }
 .b-recouvre .btn { display: block; margin-top: var(--sp-2); }
 .b-recouvre[hidden] { display: none; }
+.b-reprendre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }

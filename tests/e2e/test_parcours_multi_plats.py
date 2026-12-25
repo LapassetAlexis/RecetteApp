@@ -132,7 +132,7 @@ def test_planning_ajouter_regler_retirer_et_cuisiner(mobile: Page, server):
     mobile.locator(sel).locator(".meal-cook-more").click()
     choix = mobile.locator(sel).locator(".meal-cook-menu .menu-item")
     expect(choix).to_have_text(["🍳 Pizza 4 fromages · 2 parts", "🍳 Pizza reine · 3 parts"])
-    expect(choix.nth(1)).to_have_attribute("href", "/recette/pr/cuisine?portions=3")
+    expect(choix.nth(1)).to_have_attribute("href", "/recette/pr/cuisine?portions=3&avec=pz:2")
     mobile.keyboard.press("Escape")
 
     # Courses : 2 parts + 3 parts de pâte → 5/4 de recette de pâte.

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/_meal.html" import portions, plat_link, unite_label %}
+{% from "partials/_meal.html" import portions, plat_link, unite_label, cuisine_link, cote_link %}
 {% block title %}Aujourd'hui{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/accueil.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
@@ -19,22 +19,21 @@
     {% endif %}
     {% else %}
     {% for e in r.entrees %}
-    <p class="ac-cote">🥣 {% if e.notion_id %}<a href="/recette/{{ e.notion_id }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}, puis</p>
+    <p class="ac-cote">🥣 {% if e.notion_id %}<a href="{{ cote_link(e, r.plats) }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}, puis</p>
     {% endfor %}
     {% for p in r.plats %}
-    {% set n = portions(p) %}
     {% set lien = plat_link(p) %}
     <div class="ac-plat">
         <p class="ac-nom">{% if lien %}<a href="{{ lien }}"{% if not p.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ p.nom_recette | clean_title }}</a>{% else %}{{ p.nom_recette | clean_title }}{% endif %}</p>
         {% if loop.first and r.cotes %}
-        <p class="ac-cote">+ {% for a in r.cotes %}{% if a.notion_id %}<a href="/recette/{{ a.notion_id }}">{{ a.nom_recette | clean_title }}</a>{% else %}{{ a.nom_recette | clean_title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+        <p class="ac-cote">+ {% for a in r.cotes %}{% if a.notion_id %}<a href="{{ cote_link(a, r.plats) }}">{{ a.nom_recette | clean_title }}</a>{% else %}{{ a.nom_recette | clean_title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
         {% endif %}
         <p class="ac-faits">
             {%- if durees.get(p.notion_id) %}⏱ {{ durees[p.notion_id] }} min · {% endif -%}
             {%- if p.unite %}{{ unite_label(p) }}{% elif p.persons %}👤 {{ p.persons }}{% endif -%}
         </p>
         {% if p.notion_id %}
-        <a class="btn btn-lg {{ 'btn-primary' if principal else 'btn-secondary' }} ac-cuisiner" href="/recette/{{ p.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 Cuisiner{% if r.plats | length > 1 %} · {{ p.nom_recette | clean_title }}{% endif %}</a>
+        <a class="btn btn-lg {{ 'btn-primary' if principal else 'btn-secondary' }} ac-cuisiner" href="{{ cuisine_link(p, r.plats) }}">🍳 Cuisiner{% if r.plats | length > 1 %} · {{ p.nom_recette | clean_title }}{% endif %}</a>
         {% elif p.reste_de %}
         <p class="ac-rien">Rien à cuisiner.</p>
         {% endif %}
@@ -132,10 +131,16 @@
             <span class="ac-fleche" aria-hidden="true">›</span>
         </a>
         {% endif %}
-        {% if suite %}
-        <a class="ac-ligne" href="{{ '/planning/' ~ brouillon.id if brouillon else '/planifier?du=' ~ suite.iso }}">
+        {% if brouillon %}
+        <a class="ac-ligne" id="ac-brouillon" href="/planning/{{ brouillon.id }}">
+            <span class="ac-ligne-t">À valider</span>
+            <span class="ac-ligne-v">{{ brouillon.titre }}</span>
+            <span class="ac-fleche" aria-hidden="true">›</span>
+        </a>
+        {% elif suite %}
+        <a class="ac-ligne" href="/planifier?du={{ suite.iso }}">
             <span class="ac-ligne-t">À planifier</span>
-            <span class="ac-ligne-v">{{ 'Reprendre le brouillon' if brouillon else 'Rien de prévu à partir du ' ~ suite.libelle }}</span>
+            <span class="ac-ligne-v">Rien de prévu à partir du {{ suite.libelle }}</span>
             <span class="ac-fleche" aria-hidden="true">›</span>
         </a>
         {% endif %}

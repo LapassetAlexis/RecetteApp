@@ -99,15 +99,16 @@ def test_nouveau_planning_libelles(client):
     html = client.get("/planifier").text
     assert "Valider ma semaine" not in html
     # Lot 7 : libellés courts, l'explication reste dans le title.
-    assert 'title="Enregistrer et voir le planning">📅 Enregistrer</button>' in html
-    assert 'title="Enregistrer le brouillon">Brouillon</button>' in html
+    assert 'title="Enregistrer, relire la semaine, puis la valider">Relire et valider</button>' in html
+    assert 'title="Garder ce brouillon et finir plus tard">Finir plus tard</button>' in html
     assert "edit-banner" not in html and 'id="btn-cancel"' not in html
 
 
 def test_brouillon_rouvert_libelles_de_brouillon(client, monkeypatch):
     pid = _trois_jours(client, monkeypatch)
     html = client.get(f"/planifier?draft={pid}").text
-    assert 'title="Enregistrer et voir le planning">📅 Enregistrer</button>' in html and "edit-banner" not in html
+    assert 'title="Enregistrer, relire la semaine, puis la valider">Relire et valider</button>' in html
+    assert "edit-banner" not in html
 
 
 def test_semaine_validee_rouverte_bandeau_et_libelles(client, monkeypatch):

@@ -16,6 +16,23 @@
     {%- set n = portions(p) %}
     {{- ('/recette/' ~ p.notion_id ~ ('?portions=' ~ n if n else '')) if p.notion_id else p.url }}
 {%- endmacro %}
+{# Accompagnement (ou soupe) : pour tous les convives du repas, restes compris (sauf la soupe). #}
+{% macro cote_portions(a, plats) -%}
+    {%- set convives = plats[0].convives or plats[0].persons or 0 %}
+    {{- convives + (0 if a.entree else (plats | sum(attribute='parts_restes', start=0) if plats[0].parts_restes else 0)) or '' }}
+{%- endmacro %}
+{% macro cote_link(a, plats) -%}
+    {%- set n = cote_portions(a, plats) %}
+    {{- ('/recette/' ~ a.notion_id ~ ('?portions=' ~ n if n else '')) if a.notion_id else a.url }}
+{%- endmacro %}
+{# « Cuisiner » : la recette `p`, et le reste du repas (`avec`) à portée de doigt. #}
+{% macro cuisine_link(p, plats) -%}
+    {%- set ns = namespace(avec=[]) %}
+    {%- for x in plats if x.notion_id and x.notion_id != p.notion_id %}{% set ns.avec = ns.avec + [x.notion_id ~ ':' ~ (portions(x) | trim)] %}{% endfor %}
+    {%- for a in plats[0].accompagnements | default([], true) if a.notion_id and a.notion_id != p.notion_id %}{% set ns.avec = ns.avec + [a.notion_id ~ ':' ~ (cote_portions(a, plats) | trim)] %}{% endfor %}
+    {%- set n = portions(p) | trim %}
+    {{- '/recette/' ~ p.notion_id ~ '/cuisine' ~ ('?portions=' ~ n if n) ~ ((('&' if n else '?') ~ 'avec=' ~ ns.avec | join(',')) if ns.avec) }}
+{%- endmacro %}
 {% macro meal_inner(run, moment, plat, meta, cuisiner=False) %}
     {% set jours = run.jours | join(',') %}
     {% set plats = run.plats or [plat] %}
@@ -65,7 +82,7 @@
     </div>
     {# Repas en deux temps : la soupe, puis le plat ou les restes. #}
     {% for e in entrees %}
-    <div class="meal-entree">🥣 {% if e.notion_id %}<a href="/recette/{{ e.notion_id }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}
+    <div class="meal-entree">🥣 {% if e.notion_id %}<a href="{{ cote_link(e, plats) }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}
         {%- if e.libre or not e.notion_id %} <span class="side-warn" title="Soupe sans recette : pense à acheter les ingrédients (voir la liste de courses).">📝</span>
         {%- elif e.non_enrichi %} <span class="side-warn" title="Recette pas terminée : aucun ingrédient enregistré.">⚠</span>{% endif %}</div>
     {% endfor %}
@@ -102,7 +119,7 @@
     {% if cotes %}
     <div class="meal-side" data-jours="{{ jours }}" data-moment="{{ moment }}">
         <span class="side-txt">+ {% for acc in cotes %}
-            {%- set acclink = ('/recette/' ~ acc.notion_id) if acc.notion_id else acc.url %}
+            {%- set acclink = cote_link(acc, plats) %}
             {%- if not loop.first %} · {% endif %}<span class="side-item">
             {%- if acclink %}<a href="{{ acclink }}"{% if not acc.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ acc.nom_recette | clean_title }}</a>
             {%- else %}{{ acc.nom_recette | clean_title }}{% endif %}
@@ -125,14 +142,12 @@
         <button type="button" class="btn btn-secondary meal-cook meal-cook-more" aria-haspopup="menu" aria-expanded="false">🍳 Cuisiner…</button>
         <div class="menu meal-cook-menu" role="menu" hidden>
             {% for p in cuisinables %}
-            {% set n = portions(p) %}
-            <a class="menu-item" role="menuitem" href="/recette/{{ p.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 {{ p.nom_recette | clean_title }}{% if p.unite %} · {{ unite_label(p) }}{% elif p.persons %} · {{ p.persons }} parts{% endif %}</a>
+            <a class="menu-item" role="menuitem" href="{{ cuisine_link(p, plats) }}">🍳 {{ p.nom_recette | clean_title }}{% if p.unite %} · {{ unite_label(p) }}{% elif p.persons %} · {{ p.persons }} parts{% endif %}</a>
             {% endfor %}
         </div>
     </div>
     {% elif cuisiner and cuisinables %}
     {% set cp = cuisinables[0] %}
-    {% set n = portions(cp) %}
-    <a class="btn btn-secondary meal-cook" href="/recette/{{ cp.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 Cuisiner</a>
+    <a class="btn btn-secondary meal-cook" href="{{ cuisine_link(cp, plats) }}">🍳 Cuisiner</a>
     {% endif %}
 {% endmacro %}

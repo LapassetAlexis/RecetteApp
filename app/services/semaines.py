@@ -28,6 +28,15 @@ def periode(planning: dict) -> tuple[date, date] | None:
     return debut, debut + timedelta(days=nb_jours_periode(_data(planning)) - 1)
 
 
+def jour_en_cours(data: dict, debut: str) -> int:
+    """Rang d'aujourd'hui (1..7) dans la période ; 0 si elle n'est pas en cours."""
+    try:
+        jour = (date.today() - date.fromisoformat(str(debut or ""))).days + 1
+    except ValueError:
+        return 0
+    return jour if 1 <= jour <= nb_jours_periode(data) else 0
+
+
 def titre(planning: dict) -> str:
     """« Semaine du 28 déc. au 3 janv. »."""
     return titre_court(planning.get("week_start", ""), nb_jours_periode(_data(planning)))

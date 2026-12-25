@@ -2,6 +2,7 @@
 cochables et minuteurs (le comportement est côté client, `js/cuisine.js`)."""
 
 import logging
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
@@ -20,9 +21,10 @@ router = APIRouter()
 # ce routeur.
 
 @router.get("/recette/{page_id}/cuisine", response_class=HTMLResponse)
-async def mode_cuisine(request: Request, page_id: str, portions: str | None = None):
+async def mode_cuisine(request: Request, page_id: str, portions: str | None = None, avec: str = ""):
     """Page plein écran sans navigation : ingrédients mis à l'échelle de
-    `portions` et étapes une à une."""
+    `portions` et étapes une à une. `avec` (« id:portions,… ») : autres recettes
+    du même repas, à un geste."""
     try:
         recette = await deps.notion.get_recipe(page_id)
         if not recette:
@@ -62,11 +64,32 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
                 "etapes": etapes,
                 "sous_recettes": [{"id": s["id"], "nom": s["nom"]} for s in sous if s.get("etapes")],
                 "portions": n,
+                "avec": await _reste_du_repas(avec, page_id, n),
             },
         )
     except Exception as e:
         logger.exception("Erreur mode cuisine")
         return erreur_html_exception(request, e)
+
+
+async def _reste_du_repas(avec: str, page_id: str, portions: int) -> list[dict]:
+    """[{nom, url}] des autres recettes du repas ; chaque adresse ramène aux
+    autres. Notion injoignable ou recette supprimée : elle n'est pas proposée."""
+    demandes = [(rid, n if n.isdigit() else "") for rid, _, n in (x.partition(":") for x in avec.split(",")[:6]) if rid]
+    if not demandes:
+        return []
+    try:
+        noms = {r["id"]: clean_recipe_title(r["nom"]) for r in await deps.notion.get_all_recipes()}
+    except Exception as e:
+        logger.warning(f"Reste du repas illisible : {e}")
+        return []
+    repas = [(page_id, str(portions)), *[d for d in demandes if d[0] in noms and d[0] != page_id]]
+    out = []
+    for rid, n in repas[1:]:
+        params = {"portions": n} if n else {}
+        params["avec"] = ",".join(f"{r}:{k}" for r, k in repas if r != rid)
+        out.append({"id": rid, "nom": noms[rid], "url": f"/recette/{rid}/cuisine?{urlencode(params, safe=':,')}"})
+    return out
 
 
 def _fmt(ings: list[dict]) -> list[dict]:

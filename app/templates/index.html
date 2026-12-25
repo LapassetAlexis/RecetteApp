@@ -12,6 +12,12 @@
 <div class="alert alert-error">{{ error }}</div>
 {% endif %}
 
+{% if brouillon %}
+<div class="alert alert-warn b-reprendre" id="b-reprendre">
+    <span>Tu as déjà commencé : {{ brouillon.titre }}</span>
+    <a class="btn btn-secondary btn-sm" href="/planning/{{ brouillon.id }}">Reprendre et valider</a>
+</div>
+{% endif %}
 {% if valide and draft_id %}
 {% set parts = (week_start or '').split('-') %}
 <div class="alert alert-warn edit-banner" role="status">
@@ -72,8 +78,8 @@
         <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer les modifications et voir le planning">✅ Enregistrer</button>
         <a href="/planning/{{ draft_id }}" class="btn btn-quiet" id="btn-cancel">Annuler</a>
         {% else %}
-        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Enregistrer le brouillon">Brouillon</button>
-        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer et voir le planning">📅 Enregistrer</button>
+        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Garder ce brouillon et finir plus tard">Finir plus tard</button>
+        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer, relire la semaine, puis la valider">Relire et valider</button>
         {% endif %}
     </div>
 </form>

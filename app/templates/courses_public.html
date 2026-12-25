@@ -15,7 +15,7 @@
 <body>
     {% macro ligne(item) -%}
     <label class="shop-i pub-i" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
-        <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}</span>
+        <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}{% if item.deja_pris %} <em class="deja-pris">en plus, {{ item.deja_pris }} déjà pris</em>{% endif %}</span>
         {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
         {% if item.recettes %}
         <button type="button" class="shop-src" title="{{ item.recettes | join(' · ') }}" aria-label="Voir les recettes liées">🍽</button>

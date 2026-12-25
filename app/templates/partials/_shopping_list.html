@@ -5,7 +5,9 @@
    « Déjà pris (n) », replié. #}
 {% macro ligne(item) -%}
 <label class="shop-i{% if item.extra %} shop-extra{% endif %}{% if item.libre %} shop-libre{% endif %}" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
-    <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span class="shop-nom">{{ item.nom|capitalize }}</span>{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}
+    <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span class="shop-txt"><span class="shop-nom">{{ item.nom|capitalize }}</span>
+        {%- if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}
+        {%- if item.deja_pris %} <em class="deja-pris">en plus, {{ item.deja_pris }} déjà pris</em>{% endif %}</span>
     {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
     {% if not item.libre %}<button type="button" class="shop-more row-more" aria-expanded="false" aria-label="Autres actions pour {{ item.nom }}" title="Recettes liées, je l'ai déjà…">⋯</button>
     <span class="shop-acts">
@@ -43,6 +45,15 @@
 </div>
 {% elif shop.genere %}
 <p class="shop-vide">Tous les articles sont masqués.</p>
+{% endif %}
+{% if shop.passes %}
+<details class="shop-masques" id="shop-passes">
+    <summary>Pour des repas passés ({{ shop.passes|length }})</summary>
+    <p>Pas comptés. Repas repoussé ? Déplace-le dans Semaine, ils reviendront.</p>
+    <ul>
+        {% for item in shop.passes %}<li class="shop-m"><span>{{ item.nom|capitalize }}</span>{% if item.qte %} <small>{{ item.qte }}</small>{% endif %}</li>{% endfor %}
+    </ul>
+</details>
 {% endif %}
 {% if shop.masques %}
 <details class="shop-masques" id="shop-masques">

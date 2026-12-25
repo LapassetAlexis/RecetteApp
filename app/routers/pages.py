@@ -53,16 +53,15 @@ async def accueil(request: Request, draft: str = "", planning: str = "", saved: 
         debut, nb = semaines.periode(courant)[0], nb_jours_periode(data)
         ctx |= {"planning_id": courant["id"], "jour": jour_vue(data, debut, nb, today),
                 "demain": jour_vue(data, debut, nb, today + timedelta(days=1)),
-                "restants": (await load_shopping_view(data))["nb_restants"],
+                "restants": (await load_shopping_view(data, courant["week_start"]))["nb_restants"],
                 "durees": sous_recettes.durees_totales(await db.get_all_enriched_durations(), cache)}
         if apres := semaines.voisines(valides, courant)["apres"]:
             ctx["prochaine"] = apres
         if suite := suite_a_prevoir(periodes, today):
             ctx["suite"] = {"libelle": date_longue(suite).lower(), "iso": suite.isoformat()}
-    if not ctx["jour"] or ctx["suite"]:
-        # Un brouillon commencé vaut mieux qu'une page blanche.
-        brouillons = [attach_label(p) for p in await db.list_drafts(limit=1)]
-        ctx["brouillon"] = brouillons[0] if brouillons else None
+    # Un brouillon commencé vaut mieux qu'une page blanche ; s'il concerne les
+    # jours à venir, l'accueil le rappelle toujours : il reste à valider.
+    ctx["brouillon"] = await brouillon_a_valider(today, sinon_dernier=not ctx["jour"])
     return templates.TemplateResponse(request, "accueil.html", ctx)
 
 
@@ -139,6 +138,7 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
             "nb_jours": nb_jours,
             "valide": valide,
             "saved": bool(saved),
+            "brouillon": None if did else await brouillon_a_valider(today),
             "prevues": semaines.prevues(valides, today, did),
             "convives": semaines.convives_par_jour(valides),
         },
@@ -172,12 +172,26 @@ async def id_semaine_courante() -> int | None:
     return p["id"] if p else None
 
 
+async def brouillon_a_valider(today: date, sinon_dernier: bool = False) -> dict | None:
+    """Dernier brouillon pas encore passé ({id, debut, titre}), à défaut le
+    dernier tout court si `sinon_dernier`."""
+    drafts = await db.list_drafts()
+    choisi = next((d for d in drafts if (per := semaines.periode(d)) and per[1] >= today),
+                  drafts[0] if drafts and sinon_dernier else None)
+    return {"id": choisi["id"], "debut": choisi.get("week_start") or "",
+            "titre": semaines.titre(choisi)} if choisi else None
+
+
 async def autour(planning: dict, nb_jours: int, en_cours: bool) -> dict:
     """Ce qui entoure un planning affiché : semaines voisines (validé), semaine
     qu'il recouvrirait (brouillon), et s'il est en cours ou encore à venir."""
     valides = await db.list_plannings(limit=SEMAINE_FENETRE)
     per, valide = semaines.periode(planning), bool(planning.get("valide"))
-    return {"voisines": semaines.voisines(valides, planning) if valide else {},
+    voisines = semaines.voisines(valides, planning) if valide else {}
+    if valide and not voisines["apres"] and (b := await brouillon_a_valider(aujourdhui())):
+        if b["debut"] > str(planning.get("week_start") or ""):
+            voisines["apres"] = {**b, "a_valider": True}
+    return {"voisines": voisines,
             "recouvre": None if valide else semaines.recouvre(valides, planning, aujourdhui()),
             "actuelle": en_cours or bool(valide and per and per[0] > aujourdhui())}
 

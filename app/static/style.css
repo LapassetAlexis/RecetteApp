@@ -649,3 +649,4 @@ a.meal-warn:hover { background:#f9e0c4; }
 .hist-actions > .btn { margin-top:0; }
 /* Barre d'actions collée en bas : le message passe au-dessus d'elle aussi. */
 body:has(.build-actions, .detail-actions, .actionbar, .rf-actions, .cu-barre-action:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 84px); }
+body:has(#plan-modal:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 16px); }
