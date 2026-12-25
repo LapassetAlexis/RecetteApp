@@ -93,6 +93,17 @@ def test_ajouter_un_repas_dit_ce_qu_il_faut_racheter_puis_annuler(client, catalo
     assert lire()["courses_checked"] == [cle] and "encore" not in lire()["liste_courses"][0]
 
 
+def test_constructeur_rouvert_dit_aussi_ce_qu_il_faut_en_plus(client, catalogue):
+    pid = _construire(client, [_case(1, "midi", main=CREPES)], week_start="2027-03-08")
+    lire = lambda: json.loads(asyncio.run(main.db.get_planning_with_recipes(pid))["data_json"])  # noqa: E731
+    cle = lire()["liste_courses"][0]["key"]
+    client.post(f"/api/shopping-check/{pid}", json={"item": cle, "checked": True})
+    cases = [_case(1, "midi", main=CREPES), _case(2, "midi", main=CREPES)]
+    client.post("/construire", data={"week_start": "2027-03-08", "meals": json.dumps(cases), "action": "valider",
+                                     "draft_id": str(pid)}, follow_redirects=False)
+    assert lire()["courses_checked"] == [] and lire()["liste_courses"][0]["encore"] == "3"
+
+
 def test_cuisine_propose_le_reste_du_repas(client, catalogue):
     html = client.get("/recette/cu/cuisine?portions=3&avec=ri:3,absente:2").text
     assert 'href="/recette/ri/cuisine?portions=3&amp;avec=cu:3"' in html and "Riz ›" in html

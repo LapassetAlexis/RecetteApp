@@ -92,7 +92,9 @@ def test_construire_sur_un_brouillon_garde_partage_et_articles(client, monkeypat
     p, data = _planning(pid), _data(pid)
     assert p["week_start"] == "2026-02-02" and p["nb_personnes"] == 3
     assert data["share_token"] == token and [e["nom"] for e in data["courses_extra"]] == ["café"]
-    assert data["courses_checked"] == ["poulet|masse"]
+    # Pris pour 2, il en faut pour 3 : ce qui est pris reste noté, la différence est à prendre.
+    poulet = next(i for i in data["liste_courses"] if i["key"] == "poulet|masse")
+    assert data["courses_checked"] == [] and poulet["deja"] and poulet["encore"]
     assert {r["recipe_name"] for r in p["recipes"]} == {"Poulet", "Curry"}
     assert _nb_plannings() == 1
 

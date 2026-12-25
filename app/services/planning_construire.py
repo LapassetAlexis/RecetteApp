@@ -5,6 +5,7 @@ planning existant ; et copie d'un planning (« Refaire »)."""
 import json
 
 from app.deps import db, notion
+from app.services.courses_repas import reporter_les_prises
 from app.services.planning import build_plat, build_side, nb_jours_periode
 from app.services.planning_builder import builder_from_plats, parse_builder_meals
 from app.services.repas import repartir
@@ -112,6 +113,8 @@ def merge_existing_data(existing: dict | None, data: dict) -> dict:
     if not isinstance(old, dict):
         old = {}
     merged = {**old, **data}
+    # Déjà coché, mais il en faut maintenant plus : la différence redevient à prendre.
+    reporter_les_prises(merged, old.get("liste_courses") or [], merged.get("liste_courses") or [])
     # Purge par clé d'article (liste + articles manuels, anciennes coches par
     # nom tolérées).
     purge_orphans(merged)
