@@ -9,7 +9,8 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db
-from app.services import restes, sous_recettes, store, unites
+from app.services import repas_deplacer, restes, sous_recettes, store, unites
+from app.services.courses_repas import reporter_les_prises
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
 from app.services.repas import entier, parts_par_defaut, repas_par_creneau
@@ -86,7 +87,7 @@ async def collect_shopping(
                 ings = None
         if not ings:
             # Libre (plat ou accompagnement saisi à la main) : déjà rappelé par
-            # repas_libres, inutile de le signaler comme « non enrichi ».
+            # « sans recette », inutile de le signaler comme « non enrichi ».
             if not (src.get("libre") or not nid):
                 non_enrichis.append(title or src.get("nom_recette", ""))
             continue
@@ -139,6 +140,7 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     )
     liste_courses = merge_ingredients(collected)
     finalize_items(liste_courses)
+    a_reprendre = reporter_les_prises(planning_data, planning_data.get("liste_courses") or [], liste_courses)
     planning_data["liste_courses"] = liste_courses
     # La grille du constructeur suit les plats : un brouillon modifié depuis
     # la page planning puis « Repris » garde les modifications, et les groupes
@@ -149,24 +151,30 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     )
     # Coches et masques orphelins : on ne garde que ceux d'un article encore présent.
     purge_orphans(planning_data)
-    return {"success": True, "liste_courses": liste_courses, "plats": plats}
+    return {"success": True, "liste_courses": liste_courses, "plats": plats, "a_reprendre": a_reprendre}
 
 
-async def refresh_shopping_and_save(planning_id: int, mutate=None) -> dict:
+async def refresh_shopping_and_save(planning_id: int, mutate=None, annulable: bool = True) -> dict:
     """Modifie les repas d'un planning puis régénère et enregistre, sous verrou.
 
     `mutate(planning, data)` (synchrone ou asynchrone, sans appel à Notion)
     modifie `data["plats"]` en place et renvoie un message d'erreur, ou None.
     En cas d'erreur, rien n'est écrit. `data_json` et `planning_recipes` sont
-    écrits ensemble. Renvoie la réponse standard, ou {"error": …}."""
+    écrits ensemble. Renvoie la réponse standard, ou {"error": …}. Après une
+    modification `annulable`, `annuler` y porte le jeton à renvoyer pour revenir
+    en arrière (POST /api/planning/{id}/annuler)."""
     async def fn(planning: dict, data: dict):
+        avant = repas_deplacer.photo(data)
         if mutate is not None:
             erreur = mutate(planning, data)
             if inspect.isawaitable(erreur):
                 erreur = await erreur
             if erreur:
                 return store.NoWrite({"error": erreur})
-        return await refresh_shopping(planning, data)
+        res = await refresh_shopping(planning, data)
+        if mutate is not None and annulable:
+            res["annuler"] = repas_deplacer.retenir(data, avant)
+        return res
 
     data, res = await store.update_planning(planning_id, fn, recipes=True)
     if data is None:
@@ -201,35 +209,3 @@ def ing_lines(items: list[dict]) -> str:
 
 
 # ── Rappel des repas libres (sans ingrédients en cache) ─────────────────
-
-
-def repas_libres(plats: list[dict], day_labels: list[dict] | None = None) -> list[dict]:
-    """Repas ET accompagnements libres du planning (titre saisi à la main, sans
-    recette liée).
-
-    Renvoie [{nom, jour, moment, quand}] : sert de rappel « pense à acheter les
-    ingrédients » dans la liste de courses (ces repas ne contribuent aucun
-    ingrédient au cache, cf. collect_shopping). `quand` = libellé humain
-    (ex. « samedi soir ») dérivé de day_labels si fourni."""
-    out: list[dict] = []
-    for p in plats:
-        jour, moment = p.get("jour"), p.get("moment")
-        jour_lbl = ""
-        try:
-            if day_labels and 1 <= int(jour) <= len(day_labels):
-                jour_lbl = day_labels[int(jour) - 1].get("long", "")
-        except (TypeError, ValueError):
-            pass
-        quand = " ".join(x for x in (jour_lbl.lower(), moment) if x).strip()
-        # Le plat, puis ses accompagnements libres (mêmes jour/moment).
-        libres = [p] if p.get("libre") else []
-        libres += [a for a in plat_accompagnements(p)
-                   if a.get("libre") or not a.get("notion_id")]
-        for src in libres:
-            out.append({
-                "nom": clean_recipe_title(src.get("nom_recette", "")),
-                "jour": jour,
-                "moment": moment,
-                "quand": quand,
-            })
-    return out

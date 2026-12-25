@@ -3,12 +3,23 @@
 {% block content %}
 <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
 <div class="rl-head">
-    <h1>Recettes</h1>
-    <p class="rl-total">{{ total }} recettes dans Notion</p>
+    <h1>Recettes {% if total %}<small class="rl-total">{{ total }}</small>{% endif %}</h1>
+    <a class="btn btn-secondary btn-sm" href="/ajouter">＋ Ajouter</a>
 </div>
+{% if indisponible %}
+<div class="banner banner-warn" id="notion-hs" role="alert">
+    <span>Notion ne répond pas : le livre de recettes ne peut pas s'afficher. Le planning et les courses marchent toujours.</span>
+    <a class="btn btn-primary" href="/recettes">Réessayer</a>
+</div>
+{% elif not total %}
+<div class="card empty">
+    <p>Pas encore de recette.</p>
+    <a class="btn btn-primary" href="/ajouter">Ajouter la première</a>
+</div>
+{% endif %}
 
 <!-- Recherche (collante) puis raccourcis ; le reste des filtres dans la feuille « Filtres ». -->
-<div class="rl-bar">
+<div class="rl-bar"{% if not total %} hidden{% endif %}>
     <input type="search" id="recipe-search" class="inp" aria-label="Rechercher une recette" placeholder="🔍 Nom ou ingrédient : « courgette thon »" autocomplete="off">
     <div class="rl-raccourcis" role="group" aria-label="Raccourcis">
         {# « Filtres » en tête : toujours visible, même quand la rangée défile. #}
@@ -82,7 +93,7 @@
             <div class="filter-row">
                 <label class="filter-label" for="recipe-sort">Tri</label>
                 <select id="recipe-sort" class="inp">
-                    <option value="">Ordre Notion</option>
+                    <option value="">Ordre du livre</option>
                     <option value="proteines">Riches en protéines</option>
                     <option value="oubliees">Pas faite depuis longtemps</option>
                     <option value="notees">Mieux notées</option>
@@ -118,11 +129,19 @@
         </div>
     </article>
     {% endfor %}
-    <p class="no-result" id="no-result" hidden>Aucune recette ne correspond.</p>
+    <div class="no-result" id="no-result" role="status" hidden>
+        <p id="no-result-t"></p>
+        <div class="rl-vide-acts">
+            <button type="button" class="btn btn-secondary" id="vide-filtres" hidden>Enlever les filtres</button>
+            <button type="button" class="btn btn-secondary" id="vide-recherche" hidden>Effacer la recherche</button>
+            <a class="btn btn-quiet" href="/ajouter">＋ Ajouter une recette</a>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/recettes-liste.js?v={{ asset_version }}"></script>
 {% endblock %}

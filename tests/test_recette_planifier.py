@@ -3,6 +3,7 @@ POST /api/recette/{id}/planifier (brouillon existant ou nouveau)."""
 
 import asyncio
 import json
+from datetime import timedelta
 
 import app.main as main
 from app.services import recette_planifier
@@ -46,7 +47,7 @@ def test_ajout_dans_un_creneau_vide_du_brouillon(client, monkeypatch):
     pid = _construire(client, [_case(1, "midi", main=TARTE, persons=2), _case(2, "soir", persons=3)],
                       week_start="2026-03-02")
     r = _post(client, "curry", {"planning_id": pid, "jour": 2, "moment": "soir"})
-    assert r["success"] and r["planning_id"] == pid and r["url"] == f"/?draft={pid}"
+    assert r["success"] and r["planning_id"] == pid and r["url"] == f"/planifier?draft={pid}"
     assert r["draft"]["occupied"]["2:soir"] == "Curry"
     planning, data = _data(pid)
     plat = next(p for p in data["plats"] if (p["jour"], p["moment"]) == (2, "soir"))
@@ -113,9 +114,9 @@ def test_erreurs(client, monkeypatch):
     assert _post(client, "curry", {"planning_id": "new", "date": "demain", "moment": "midi"})["error"]
     assert _post(client, "inconnue", {"planning_id": pid, "jour": 1, "moment": "midi"})["error"]
     assert _post(client, "curry", {"planning_id": 9999, "jour": 1, "moment": "midi"})["error"]
-    # Un planning validé n'est pas un brouillon.
+    # Une semaine validée et terminée ne se modifie pas depuis une fiche.
     asyncio.run(main.db.mark_planning_valid(pid))
-    assert "Brouillon" in _post(client, "curry", {"planning_id": pid, "jour": 1, "moment": "midi"})["error"]
+    assert "terminée" in _post(client, "curry", {"planning_id": pid, "jour": 1, "moment": "midi"})["error"]
     assert client.post("/api/recette/curry/planifier", content=b"[]",
                        headers={"Content-Type": "application/json"}).json()["error"]
     assert client.post("/api/recette/curry/planifier", content=b"pas du json").json()["error"]
@@ -150,3 +151,20 @@ def test_fiche_liste_les_brouillons(client, monkeypatch):
 def test_draft_choices_tolere_un_json_illisible():
     (d,) = recette_planifier.draft_choices([{"id": 1, "week_start": "x", "data_json": "{"}])
     assert d["occupied"] == {} and d["days"][0]["label"] == "Jour 1"
+
+
+def test_ajout_dans_la_semaine_validee_en_cours(client, monkeypatch, aujourdhui):
+    """Le cas courant : la semaine est validée, on y ajoute une recette vue dans sa fiche."""
+    _mock_catalogue(monkeypatch)
+    debut = aujourdhui - timedelta(days=1)
+    cases = [_case(1, "midi", main=TARTE), _case(4, "midi", main=TARTE)]
+    pid = _construire(client, cases, week_start=debut.isoformat())
+    asyncio.run(main.db.mark_planning_valid(pid))
+    (choix,) = asyncio.run(recette_planifier.draft_choices_safe())
+    assert choix["id"] == pid and choix["valide"] and choix["label"].startswith("Semaine du")
+    assert choix["days"][0]["jour"] == 2   # hier n'est plus proposé
+    r = _post(client, "curry", {"planning_id": pid, "jour": 3, "moment": "soir"})
+    assert r["success"] and r["url"] == f"/planning/{pid}" and r["draft"]["occupied"]["3:soir"] == "Curry"
+    assert _data(pid)[0]["valide"]
+    assert client.post(f"/api/planning/{pid}/annuler", json={"jeton": r["annuler"]}).status_code == 200
+    assert {(p["jour"], p["moment"]) for p in _data(pid)[1]["plats"]} == {(1, "midi"), (4, "midi")}

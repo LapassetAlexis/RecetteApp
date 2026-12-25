@@ -7,25 +7,41 @@
 <div class="pl-head">
     <div class="pl-titre">
         <h1>{{ titre_court }}</h1>
-        <p class="pl-sous" title="{{ titre or ('Semaine du ' ~ planning.week_start) }}">{% if planning.nb_personnes %}👤 {{ planning.nb_personnes }} pers.{% endif %}</p>
+        <p class="pl-sous" title="{{ titre or ('Semaine du ' ~ planning.week_start) }}">{% if planning.nb_personnes %}👤 {{ planning.nb_personnes }} pers. {% endif %}
+            {%- if valide %}<span class="badge badge-ok validated-badge" title="Semaine validée, enregistrée dans l'historique">✓ Validée</span>
+            {%- else %}<span class="badge badge-warn">Brouillon</span>{% endif %}</p>
     </div>
-    {% if valide %}<span class="badge badge-ok validated-badge" title="Semaine validée, enregistrée dans l'historique">✓ Validée</span>
-    {% else %}<span class="badge badge-warn">Brouillon</span>{% endif %}
     <div class="pl-menu-w">
         <button type="button" class="btn btn-icon" id="pl-more" aria-haspopup="menu" aria-expanded="false" aria-controls="pl-menu" aria-label="Actions sur la semaine">⋯</button>
         <div class="menu" id="pl-menu" role="menu" hidden>
-            <a class="menu-item" role="menuitem" id="btn-edit-builder" href="/?planning={{ planning.id }}">✏️ Modifier dans le constructeur</a>
+            <a class="menu-item" role="menuitem" id="btn-edit-builder" href="/planifier?planning={{ planning.id }}">✏️ Modifier dans le constructeur</a>
             <button type="button" class="menu-item" role="menuitem" id="btn-copy-menu">📋 Copier le menu</button>
             <button type="button" class="menu-item" role="menuitem" id="btn-enrich-week">🍲 Enrichir ma semaine</button>
             <button type="button" class="menu-item" role="menuitem" id="btn-select" aria-pressed="false">☑️ Sélectionner des repas</button>
-            <a class="menu-item" role="menuitem" href="/">🗓️ Nouveau planning</a>
+            <a class="menu-item" role="menuitem" href="/planifier">🗓️ Nouveau planning</a>
         </div>
     </div>
 </div>
 
+{# D'une semaine à l'autre, en gardant la vue (Repas, Courses…). #}
+{% if voisines and (voisines.avant or voisines.apres) %}
+<nav class="pl-voisines" aria-label="Autres semaines">
+    {% for s, sens in [(voisines.avant, 'avant'), (voisines.apres, 'apres')] %}
+    {% if s %}<a class="pl-voisine" href="/planning/{{ s.id }}?vue={{ vue }}" rel="{{ 'prev' if sens == 'avant' else 'next' }}" title="{{ s.titre }}">{{ '‹ ' if sens == 'avant' }}{{ s.titre | replace('Semaine du ', '') | replace(' au ', ' – ') }}{{ ' · à valider' if s.a_valider }}{{ ' ›' if sens == 'apres' }}</a>{% else %}<span></span>{% endif %}
+    {% endfor %}
+</nav>
+{% endif %}
+
+{% if perimee and valide %}
+<div class="banner banner-warn validate-bar" id="semaine-finie">
+    <span>Cette semaine est terminée.</span>
+    <a class="btn btn-primary" href="/planifier">Planifier la suivante</a>
+</div>
+{% endif %}
 {% if not valide %}
 <div class="banner banner-warn validate-bar">
-    <span>📝 <strong>Brouillon</strong> : pas encore enregistré dans l'historique. Ajuste si besoin, puis valide.</span>
+    <span>📝 <strong>À valider</strong> : cette semaine n'est pas encore dans Semaine ni dans Courses. Ajuste si besoin, puis valide.
+        {%- if recouvre %} <strong id="recouvre">Attention : des repas sont déjà prévus ({{ recouvre.titre }}). En validant, ceux-ci prendront leur place.</strong>{% endif %}</span>
     <button class="btn btn-primary" id="btn-valider">✅ Valider la semaine</button>
 </div>
 {% endif %}
@@ -55,6 +71,19 @@
 
 {% include "partials/_modal_change.html" %}
 
+{# Déplacer un repas : un bouton par créneau, avec ce qui y est prévu. #}
+<div class="sheet" id="move-sheet" role="dialog" aria-modal="true" aria-labelledby="move-t" hidden>
+    <div class="sheet-bg" data-move-close></div>
+    <div class="sheet-box">
+        <div class="sheet-h">
+            <h2 id="move-t">Déplacer vers…</h2>
+            <button type="button" class="btn btn-icon" data-move-close aria-label="Fermer">✕</button>
+        </div>
+        <p class="parts-info" id="move-info"></p>
+        <div class="move-l" id="move-list"></div>
+    </div>
+</div>
+
 {# Parts par plat d'un repas à plusieurs plats (menu « ⋯ » du repas). #}
 <div class="sheet" id="parts-sheet" role="dialog" aria-modal="true" aria-labelledby="parts-t" hidden>
     <div class="sheet-bg" data-parts-close></div>
@@ -75,8 +104,9 @@
 
 {% block scripts %}
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
-<script type="application/json" id="page-data">{{ {"pid": planning.id, "day_labels": day_labels} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"pid": planning.id, "day_labels": day_labels, "partage": shop.jeton, "nb_jours": nb_jours | default(7), "passes": jours_vue.passes | map(attribute="jour") | list} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/planning-week.js?v={{ asset_version }}"></script>
 <script src="/static/js/planning-shopping.js?v={{ asset_version }}"></script>
 <script src="/static/js/propositions.js?v={{ asset_version }}"></script>

@@ -95,7 +95,7 @@ def test_refaire_brouillon_reprenable_et_date_du_jour(client, monkeypatch, aujou
     data = json.loads(copie["data_json"])
     assert data["builder"] and "off_meals" in data
 
-    html = client.get(f"/?draft={new_id}").text
+    html = client.get(f"/planifier?draft={new_id}").text
     builder = _initial_builder(html)
     assert builder
     assert _draft_id(html) == str(new_id)
@@ -127,7 +127,7 @@ def test_refaire_ancien_planning_sans_builder(client, monkeypatch):
     builder = _data(new_id)["builder"]
     soir2 = next(c for c in builder if c["jour"] == 2 and c["moment"] == "soir")
     assert soir2["main"]["nom"] == "Soupe" and soir2["persons"] == 3  # repli nb_personnes
-    html = client.get(f"/?draft={new_id}").text
+    html = client.get(f"/planifier?draft={new_id}").text
     assert _initial_builder(html) and _draft_id(html) == str(new_id)
 
 
@@ -137,7 +137,7 @@ def test_reprendre_ancien_brouillon_sans_builder(client):
     did = asyncio.run(main.db.save_planning(
         "2026-01-05", "", 2, "", json.dumps({"plats": plats}), [],
     ))
-    html = client.get(f"/?draft={did}").text
+    html = client.get(f"/planifier?draft={did}").text
     assert _draft_id(html) == str(did)
     assert any(c.get("main", {}).get("nom") == "Soupe" for c in _initial_builder(html))
 
@@ -155,7 +155,7 @@ def test_update_meal_met_a_jour_la_grille_du_brouillon(client, monkeypatch):
                     json={"slots": [{"jour": 1, "moment": "midi"}], "action": "set_main", "nom": "Curry"})
     assert r.json().get("success")
 
-    builder = _initial_builder(client.get(f"/?draft={pid}").text)
+    builder = _initial_builder(client.get(f"/planifier?draft={pid}").text)
     midi1 = next(c for c in builder if c["jour"] == 1 and c["moment"] == "midi")
     assert midi1["main"]["nom"] == "Curry" and midi1["main"]["notion_id"] == "c1"
     soir1 = next(c for c in builder if c["jour"] == 1 and c["moment"] == "soir")

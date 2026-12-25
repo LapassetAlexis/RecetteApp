@@ -57,6 +57,16 @@ def recette_introuvable(request: Request) -> HTMLResponse:
     return erreur_html(request, 404, "Recette introuvable", "Cette recette n'existe pas ou a été supprimée.")
 
 
+def erreur_html_exception(request: Request, exc: BaseException) -> HTMLResponse:
+    """Page d'erreur d'une exception déjà journalisée : si Notion est en cause,
+    on le dit, avec ce qui marche encore."""
+    if externe(exc):
+        return erreur_html(request, 502, "Notion ne répond pas",
+                           "Cette recette ne peut pas s'afficher pour l'instant. "
+                           "Le planning et la liste de courses marchent toujours.")
+    return erreur_html(request, 500)
+
+
 def erreur(message: str, status: int = 400, code: str | None = None) -> JSONResponse:
     """Réponse d'erreur JSON : `{"error": message, "code"?: code}`."""
     body: dict[str, Any] = {"error": message}

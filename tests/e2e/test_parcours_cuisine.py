@@ -5,7 +5,9 @@ pilotés par une horloge simulée (`page.clock`), et fonctions pures de
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
+
+from tests.e2e.outils import contexte, pas_de_defilement_horizontal
 
 pytestmark = pytest.mark.e2e
 
@@ -38,7 +40,7 @@ def test_minuteur_decompte_et_sonne_a_la_fin(page: Page, server):
     expect(minuteur).to_have_class(re.compile(r"\bdone\b"))
     expect(minuteur.locator(".ck-timer-x")).to_have_text("OK")
 
-    # Rechargement : le minuteur terminé est restauré (sessionStorage), puis « OK »
+    # Rechargement : le minuteur terminé est restauré (localStorage), puis « OK »
     # le retire. Mouvement réduit : la pastille ne pulse plus (bouton stable).
     page.emulate_media(reduced_motion="reduce")
     page.reload()
@@ -86,3 +88,67 @@ def test_fonctions_pures_de_window_cuisine(page: Page, server):
     assert res["formats"] == ["20 min", "1 h 30", "1 h", "1 min 30", "5 s"]
     assert res["horloges"] == ["20:00", "1:30:00", "00:01", "00:00"]
     assert "&lt;b>" in res["html"] and 'class="ck-dur" data-s="600"' in res["html"]
+
+
+def _commencer(page: Page, server: str) -> None:
+    """Curry de lentilles : étape 2 et un minuteur de 20 min."""
+    page.goto(f"{server}/recette/c1/cuisine?portions=6")
+    page.click("#tab-steps")
+    page.click("#ck-next")
+    page.locator("#ck-steps li").nth(1).locator(".ck-dur").click()
+
+
+def test_minuteur_et_reprise_hors_de_la_recette(browser: Browser, server):
+    """On quitte la recette : le minuteur continue partout et l'accueil propose de reprendre."""
+    ctx, page, erreurs = contexte(browser, 360)
+    try:
+        page.clock.install()
+        _commencer(page, server)
+        page.goto(server + "/recettes")
+        bandeau = page.locator("#minuteurs .ck-timer")
+        expect(bandeau.locator(".ck-timer-l")).to_have_text("Curry de lentilles · Étape 2 · 20 min")
+        pas_de_defilement_horizontal(page)
+        # Une deuxième recette : son mode cuisine montre aussi le minuteur de la première.
+        page.goto(f"{server}/recette/pz/cuisine")
+        expect(page.locator(".ck-timer-l")).to_have_text("Curry de lentilles · Étape 2 · 20 min")
+        expect(page.locator("#ck-autres a")).to_have_text("Aussi en cours : Curry de lentilles ›")
+        page.goto(server + "/")
+        page.clock.run_for("20:01")
+        expect(page.locator("#minuteurs .ck-timer-c")).to_have_text("Terminé !")
+        page.locator("#minuteurs .ck-timer-x").click()
+        expect(page.locator("#minuteurs")).to_be_hidden()
+        # Reprise : même étape, mêmes portions.
+        page.get_by_role("link", name="Reprendre : Curry de lentilles").click()
+        expect(page).to_have_url(f"{server}/recette/c1/cuisine?portions=6")
+        expect(page.locator("#ck-pos")).to_have_text("Étape 2 / 3")
+        assert not erreurs, erreurs
+    finally:
+        ctx.close()
+
+
+def test_terminer_ne_coupe_pas_les_minuteurs(browser: Browser, server):
+    ctx, page, erreurs = contexte(browser, 390)
+    try:
+        page.goto(server + "/recette/c1?portions=6")
+        page.click("#btn-cuisine")
+        page.click("#tab-steps")
+        page.click("#ck-next")
+        page.locator("#ck-steps li").nth(1).locator(".ck-dur").click()
+        page.click("#ck-next")
+        page.click("#ck-next")                                 # « ✓ Terminer » : retour à la fiche
+        expect(page).to_have_url(server + "/recette/c1?portions=6")
+        expect(page.locator("#minuteurs .ck-timer")).to_have_count(1)
+        assert not erreurs, erreurs
+    finally:
+        ctx.close()
+
+
+def test_etape_rappelle_ses_quantites_et_rien_ne_bouge(page: Page, server):
+    page.goto(f"{server}/recette/c1/cuisine?portions=4")
+    page.click("#ck-next")
+    expect(page.locator(".ck-step.on .ck-rappel li")).to_have_text(["250 g lentilles corail"])
+    page.locator(".ck-step.on .ck-dur").click()
+    page.evaluate("""() => { const t = JSON.parse(localStorage.minuteurs);
+        t[0].end = Date.now() - 1; localStorage.minuteurs = JSON.stringify(t); }""")
+    expect(page.locator(".ck-timer.done")).to_have_count(1)
+    assert page.locator(".ck-timer.done").evaluate("e => getComputedStyle(e).animationName") == "none"

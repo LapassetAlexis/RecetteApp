@@ -158,3 +158,6 @@
     .pk-list { padding: 8px 12px; }
     .pk-x { min-width: 44px; min-height: 44px; }
 }
+.b-recouvre .btn { display: block; margin-top: var(--sp-2); }
+.b-recouvre[hidden] { display: none; }
+.b-reprendre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }

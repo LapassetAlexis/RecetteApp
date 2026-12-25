@@ -24,7 +24,8 @@ def test_historique_brouillon_apercu_suppression_et_refaire(page: Page, server):
     page.goto(server + "/historique")
     carte_b = page.locator(f'.hist-item[data-card="{brouillon}"]')
     expect(carte_b.locator(".meta")).to_have_text(re.compile(r"^Créé le \d{2}/\d{2}/\d{4}$"))
-    expect(carte_b.get_by_role("link", name=re.compile("Reprendre"))).to_have_attribute("href", f"/?draft={brouillon}")
+    expect(carte_b.get_by_role("link", name=re.compile("Reprendre"))).to_have_attribute(
+        "href", f"/planifier?draft={brouillon}")
     # Une action principale par carte ; « Voir » et « Supprimer » dans « ⋯ ».
     expect(carte_b.locator(".hist-actions > .btn-primary")).to_have_count(1)
     plus = carte_b.locator(".hist-more")

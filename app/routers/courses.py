@@ -12,8 +12,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from app.deps import db, templates
 from app.http import ERREUR_INTERNE, erreur, lire_json
 from app.services import store
-from app.services.planning import day_labels, per_day_list
-from app.services.shopping import collect_shopping, finalize_items, purge_orphans, repas_libres
+from app.services.planning import per_day_list
+from app.services.shopping import collect_shopping, finalize_items, purge_orphans
 from app.services.shopping_list import (
     add_extra,
     apply_check,
@@ -47,7 +47,8 @@ async def _body(request: Request, code: str | None = None) -> dict:
 async def _liste_html(planning_id: int, data: dict) -> dict:
     """Réponse des actions de la page planning : la liste re-rendue côté serveur
     (même gabarit que l'affichage initial) et le nombre d'articles visibles."""
-    shop = await load_shopping_view(data)
+    planning = await db.get_planning_with_recipes(planning_id) or {}
+    shop = await load_shopping_view(data, planning.get("week_start", ""))
     html = templates.get_template("partials/_shopping_list.html").render(
         shop=shop, planning={"id": planning_id},
     )
@@ -55,9 +56,9 @@ async def _liste_html(planning_id: int, data: dict) -> dict:
             "nb_placard": shop["nb_placard"]}
 
 
-async def _etat(data: dict) -> dict:
+async def _etat(planning: dict) -> dict:
     """État des coches : clés cochées et empreinte des lignes visibles."""
-    shop = await load_shopping_view(data)
+    shop = await load_shopping_view(store.load(planning.get("data_json")), planning.get("week_start", ""))
     return {"checked": shop["checked"], "version": shop["version"]}
 
 
@@ -203,10 +204,7 @@ async def courses_public(request: Request, token: str):
         request,
         "courses_public.html",
         {
-            "shop": await load_shopping_view(data),
-            "repas_libres": repas_libres(
-                data.get("plats", []), day_labels(planning.get("week_start", "")),
-            ),
+            "shop": await load_shopping_view(data, planning.get("week_start", "")),
         },
     )
 
@@ -219,7 +217,7 @@ async def courses_public_etat(token: str):
     planning = await db.get_planning_by_share_token(token)
     if not planning:
         return _revoque()
-    return await _etat(json.loads(planning["data_json"]))
+    return await _etat(planning)
 
 
 @router.post("/courses/{token}/check")
@@ -253,7 +251,7 @@ async def courses_etat(planning_id: int):
     planning = await db.get_planning_with_recipes(planning_id)
     if not planning:
         return _error("Planning introuvable", 404)
-    return await _etat(store.load(planning.get("data_json")))
+    return await _etat(planning)
 
 
 # ── Articles manuels, masques et placard (page planning, authentifiée) ──

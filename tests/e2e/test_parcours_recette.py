@@ -39,7 +39,7 @@ def test_ajout_depuis_la_fiche_dans_un_brouillon(page: Page, server):
     expect(page.locator("#plan-warn")).to_have_text(re.compile("Curry de lentilles"))
 
     page.click("#plan-done-link")
-    page.wait_for_url(f"{server}/?draft={pid}")
+    page.wait_for_url(f"{server}/planifier?draft={pid}")
     expect(page.locator(".b-rowlabel")).to_have_count(3)
     expect(cellule(page, "2:soir").locator(".b-main")).to_contain_text("Curry de lentilles")
     expect(cellule(page, "1:soir").locator(".b-main")).to_contain_text("Soupe de potiron")
@@ -59,7 +59,7 @@ def test_ajout_depuis_la_fiche_nouveau_brouillon(page: Page, server):
     expect(page.locator("#plan-done")).to_be_visible()
 
     page.click("#plan-done-link")
-    page.wait_for_url(f"{server}/?draft={nouveau}")
+    page.wait_for_url(f"{server}/planifier?draft={nouveau}")
     expect(page.locator("#week_start")).to_have_value("2026-12-10")
     expect(page.locator(".b-rowlabel")).to_have_text(["Jeu 10/12"])
     expect(cellule(page, "1:midi").locator(".b-main")).to_contain_text("Gratin dauphinois")

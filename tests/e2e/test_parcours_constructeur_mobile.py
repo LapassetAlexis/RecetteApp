@@ -37,7 +37,7 @@ def _brouillon_plein(page: Page, server: str) -> int:
 
 def test_semaine_pleine_compacte_un_jour_ouvert(mobile: Page, server):
     did = _brouillon_plein(mobile, server)
-    mobile.goto(f"{server}/?draft={did}")
+    mobile.goto(f"{server}/planifier?draft={did}")
     jours = mobile.locator(".b-day")
     expect(jours).to_have_count(7)
     expect(mobile.locator(".b-day.open")).to_have_count(1)
@@ -56,7 +56,7 @@ def test_semaine_pleine_compacte_un_jour_ouvert(mobile: Page, server):
 
 def test_convives_globaux_par_repas_et_absent(mobile: Page, server):
     did = _brouillon_plein(mobile, server)
-    mobile.goto(f"{server}/?draft={did}")
+    mobile.goto(f"{server}/planifier?draft={did}")
     expect(mobile.locator("#conv-n")).to_have_text("2")
     mobile.click("#conv-plus")
     expect(mobile.locator("#conv-n")).to_have_text("3")
@@ -77,7 +77,7 @@ def test_convives_globaux_par_repas_et_absent(mobile: Page, server):
 
 
 def test_picker_premier_resultat_visible(mobile: Page, server):
-    mobile.goto(f"{server}/")
+    mobile.goto(f"{server}/planifier")
     jour = mobile.locator(".b-day.open")
     jour.locator('[data-act="pick-main"]').first.click()
     expect(mobile.locator("#pk")).to_have_class(re.compile(r"\bopen\b"))

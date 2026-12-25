@@ -43,7 +43,7 @@ def _qte(page: Page, nom: str):
 
 
 def test_deux_pizzas_un_soir_depuis_le_constructeur(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-10", "2026-12-10")
     cle = "1:soir"
     choisir_plat(page, cle, "Pizza 4 fromages", recherche="pizza")
@@ -89,7 +89,7 @@ def test_deux_pizzas_un_soir_depuis_le_constructeur(page: Page, server):
     expect(_qte(page, "Jambon")).to_have_text(re.compile(r"^2 tranche"))
 
     # Rouvert dans le constructeur : les deux plats sont là.
-    page.goto(page.url.split("?")[0].replace("/planning/", "/?planning="))
+    page.goto(page.url.split("?")[0].replace("/planning/", "/planifier?planning="))
     expect(cellule(page, cle).locator(".b-main")).to_have_count(2)
 
 
@@ -107,7 +107,7 @@ def test_planning_ajouter_regler_retirer_et_cuisiner(mobile: Page, server):
     expect(mobile.locator("#alt-list .alt").first).to_be_visible()
     mobile.fill("#flt", "pizza")
     expect(mobile.locator("#alt-list .alt:visible .alt-nom")).to_have_text(
-        ["Pâte à pizza", "Pizza 4 fromages", "Pizza reine"])
+        ["Pizza 4 fromages", "Pizza reine", "Pâte à pizza"])
     with mobile.expect_navigation():
         mobile.locator("#alt-list .alt", has_text="Pizza reine").locator(".selt").click()
     soir = mobile.locator(sel)
@@ -132,7 +132,7 @@ def test_planning_ajouter_regler_retirer_et_cuisiner(mobile: Page, server):
     mobile.locator(sel).locator(".meal-cook-more").click()
     choix = mobile.locator(sel).locator(".meal-cook-menu .menu-item")
     expect(choix).to_have_text(["🍳 Pizza 4 fromages · 2 parts", "🍳 Pizza reine · 3 parts"])
-    expect(choix.nth(1)).to_have_attribute("href", "/recette/pr/cuisine?portions=3")
+    expect(choix.nth(1)).to_have_attribute("href", "/recette/pr/cuisine?portions=3&avec=pz:2")
     mobile.keyboard.press("Escape")
 
     # Courses : 2 parts + 3 parts de pâte → 5/4 de recette de pâte.

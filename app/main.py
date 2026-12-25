@@ -29,6 +29,7 @@ from app.routers import (
     pont,
     propositions,
     recettes,
+    repas,
 )
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
@@ -128,7 +129,7 @@ async def _interne(request: Request, exc: Exception):
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-for _router in (pages.router, planning.router, courses.router, recettes.router,
+for _router in (pages.router, planning.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
                 coursesu.router, propositions.router):
     app.include_router(_router)

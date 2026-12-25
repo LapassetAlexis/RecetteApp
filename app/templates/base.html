@@ -20,7 +20,8 @@
     {#- Onglet actif. Une page peut l'imposer (`nav_actif`) : le planning de la
         semaine en cours est « semaine », un autre planning « historique ». -#}
     {%- if nav_actif is defined and nav_actif -%}{% set actif = nav_actif %}
-    {%- elif path == '/' -%}{% set actif = 'planifier' %}
+    {%- elif path == '/' -%}{% set actif = 'accueil' %}
+    {%- elif path == '/planifier' or path == '/habitudes' -%}{% set actif = 'planifier' %}
     {%- elif path.startswith('/recette') or path == '/ajouter' -%}{% set actif = 'recettes' %}
     {%- elif path.startswith('/coursesu') -%}{% set actif = 'coursesu' %}
     {%- elif path.startswith('/historique') or path.startswith('/planning') -%}{% set actif = 'historique' %}
@@ -34,8 +35,9 @@
         <div class="nav-inner">
             <a href="/" class="nav-brand" aria-label="RecetteApp — accueil"><span aria-hidden="true">🍽️</span><span class="nav-brand-txt"> RecetteApp</span></a>
             <div class="nav-links">
+                {{ lien('/', 'accueil', "Aujourd'hui", 'Les repas du jour') }}
                 {{ lien('/semaine', 'semaine', 'Cette semaine', 'Planning de la semaine en cours') }}
-                {{ lien('/', 'planifier', 'Planifier') }}
+                {{ lien('/planifier', 'planifier', 'Planifier') }}
                 {{ lien('/recettes', 'recettes', 'Recettes') }}
                 {{ lien('/coursesu', 'coursesu', 'Courses U', 'Remplir le panier Courses U depuis une liste') }}
                 {{ lien('/historique', 'historique', 'Historique') }}
@@ -46,6 +48,7 @@
     {#- Onglets du bas (mobile). Masqués en mode cuisine et sur la liste
         publique (gabarits autonomes, sans base.html). -#}
     <nav class="tabbar" aria-label="Onglets">
+        <a href="/" class="tab"{% if actif == 'accueil' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🍽️</span><span class="tab-l">Accueil</span></a>
         <a href="/semaine" class="tab"{% if actif == 'semaine' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📅</span><span class="tab-l">Semaine</span></a>
         <a href="/recettes" class="tab"{% if actif == 'recettes' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📖</span><span class="tab-l">Recettes</span></a>
         <a href="/semaine?vue=courses" class="tab"{% if actif in ('courses', 'coursesu') %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🛒</span><span class="tab-l">Courses</span></a>
@@ -56,13 +59,19 @@
         <div class="sheet-bg" data-nav-close></div>
         <div class="sheet-box">
             <div class="sheet-h"><h2 id="nav-plus-t">Plus</h2><button type="button" class="btn btn-icon" data-nav-close aria-label="Fermer">✕</button></div>
-            <a class="menu-item nav-plus-mobile" href="/"{% if actif == 'planifier' %} aria-current="page"{% endif %}><span aria-hidden="true">🗓️</span> Planifier une semaine</a>
+            <a class="menu-item nav-plus-mobile" href="/planifier"{% if actif == 'planifier' %} aria-current="page"{% endif %}><span aria-hidden="true">🗓️</span> Planifier une semaine</a>
             <a class="menu-item nav-plus-mobile" href="/historique"{% if actif == 'historique' %} aria-current="page"{% endif %}><span aria-hidden="true">📚</span> Historique</a>
             <a class="menu-item" href="/ajouter"{% if path == '/ajouter' %} aria-current="page"{% endif %}><span aria-hidden="true">➕</span> Ajouter une recette</a>
             <a class="menu-item" href="/admin"{% if actif == 'admin' %} aria-current="page"{% endif %}><span aria-hidden="true">💾</span> Données</a>
             {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" class="menu-item" title="Se déconnecter"><span aria-hidden="true">🚪</span> Déconnexion</button></form>{% endif %}
         </div>
     </div>
+
+    {# Minuteurs de cuisine encore en route : visibles et sonores sur toutes les
+       pages. Script chargé ici : le bandeau est là avant l'affichage. #}
+    <div class="minuteurs" id="minuteurs" hidden></div>
+    <script src="/static/js/minuteurs.js?v={{ asset_version }}"></script>
+    <script>window.Minuteurs?.afficher(document.getElementById('minuteurs'), {change: n => document.body.classList.toggle('a-minuteurs', n > 0)});</script>
 
     <main class="container">
         {% if path.startswith('/admin') and not auth_enabled %}
@@ -110,10 +119,29 @@
         if (btn) { btn.classList.add('loading'); btn.disabled = true; }
     });
     window.addEventListener('pageshow', (e) => {
-        // au retour arrière (bfcache), la page réapparaît : on coupe la barre
+        // Au retour arrière (bfcache), la page réapparaît telle qu'on l'a
+        // quittée : on coupe la barre et on rend les boutons-liens cliquables.
         const b = document.getElementById('nav-progress');
         if (b) b.classList.remove('active');
+        document.querySelectorAll('a.btn.loading').forEach(a => a.classList.remove('loading'));
+        if (e.persisted) document.querySelectorAll('button.loading').forEach(x => { x.classList.remove('loading'); x.disabled = false; });
     });
+
+    // Page d'où l'on part : une fiche recette sait alors où ramener (« ←
+    // Recettes » avec ses filtres, « ← Semaine », « ← Accueil »…).
+    (function () {
+        const p = location.pathname;
+        const nom = p === '/' ? 'Accueil' : p === '/recettes' ? 'Recettes' : p === '/historique' ? 'Historique'
+            : p === '/planifier' ? 'Planifier' : /^\/planning\/\d+$/.test(p) ? 'Semaine' : '';
+        if (!nom) return;
+        const noter = () => {
+            const courses = nom === 'Semaine' && new URLSearchParams(location.search).get('vue') === 'courses';
+            try { sessionStorage.setItem('retour', JSON.stringify({url: location.pathname + location.search, nom: courses ? 'Courses' : nom})); } catch (_) { /* sans mémoire */ }
+        };
+        noter();
+        document.addEventListener('click', noter, true);
+        window.addEventListener('pageshow', noter);
+    })();
 
     // Toast global : remplace les alert() natifs. `action` {label, onClick} :
     // un bouton (« Annuler »), le message reste alors plus longtemps.

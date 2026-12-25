@@ -7,7 +7,7 @@ import re
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import pas_de_defilement_horizontal
+from tests.e2e.outils import contexte, pas_de_defilement_horizontal, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -139,3 +139,50 @@ def test_pages_recettes_en_390_sans_debordement(browser: Browser, server):
     finally:
         ctx.close()
     assert not erreurs, erreurs
+
+
+def test_recherche_tolerante_et_recherche_vide_utile(browser: Browser, server):
+    ctx, page, erreurs = contexte(browser, 390)
+    try:
+        page.goto(server + "/recettes")
+        page.fill("#recipe-search", "lentile")          # une lettre oubliée
+        expect(page.locator(".recipe-card:not(.hidden) .recipe-card-link")).to_have_text(["Curry de lentilles"])
+        page.fill("#recipe-search", "BOEUF")
+        expect(page.locator(".recipe-card:not(.hidden) .recipe-card-link")).to_have_text(["Bœuf bourguignon"])
+        # Rien trouvé à cause d'un filtre : on peut l'enlever sans le chercher.
+        page.click("#chip-rapide")
+        expect(page.locator("#no-result-t")).to_have_text("Aucune recette pour « BOEUF » avec ces filtres.")
+        page.click("#vide-filtres")
+        expect(page.locator(".recipe-card:not(.hidden) .recipe-card-link")).to_have_text(["Bœuf bourguignon"])
+        assert not erreurs, erreurs
+    finally:
+        ctx.close()
+
+
+def test_retour_garde_la_recherche_et_le_defilement(browser: Browser, server):
+    ctx, page, erreurs = contexte(browser, 390)
+    try:
+        page.goto(server + "/recettes")
+        page.fill("#recipe-search", "p")
+        expect(page).to_have_url(re.compile("q=p"))
+        page.evaluate("scrollTo(0, 260)")
+        page.locator(".recipe-card:not(.hidden) .recipe-card-link").nth(4).click()
+        expect(page.locator("#detail-back")).to_have_text("← Recettes")
+        # Même après un passage en cuisine.
+        page.click("#btn-cuisine")
+        page.locator(".ck-close").click()
+        page.locator("#detail-back").click()
+        expect(page).to_have_url(re.compile(r"/recettes\?q=p$"))
+        page.wait_for_function("scrollY > 200")
+        assert not erreurs, erreurs
+    finally:
+        ctx.close()
+
+
+def test_retour_vers_la_page_d_origine(page: Page, server):
+    pid = semaine_validee(page, server, semaine(1, {"1:midi": "c1"}), "2026-11-09")
+    page.goto(f"{server}/planning/{pid}")
+    page.locator(".week-grid .meal-name").first.click()
+    expect(page.locator("#detail-back")).to_have_text("← Semaine")
+    page.click("#detail-back")
+    expect(page).to_have_url(re.compile(rf"/planning/{pid}"))

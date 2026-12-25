@@ -203,3 +203,37 @@ def test_service_worker_oublie_le_lien_revoque(page: Page, browser: Browser, ser
         pub.wait_for_function(f"({en_cache})(['{CACHE}', '{lien}']).then(v => !v[0] && !v[1])")
     finally:
         ctx.close()
+
+
+def test_article_retire_puis_annule(page: Page, server):
+    _planning(page, server, "2027-02-08")
+    page.fill("#shop-add-t", "2 l jus de pomme")
+    page.press("#shop-add-t", "Enter")
+    jus = page.locator("#shop-g .shop-i.shop-extra").filter(has_text="Jus de pomme")
+    rayon = jus.get_attribute("data-rayon")
+    lardons = _ligne(page, "Lardons")
+    for ligne, acte in ((jus, "suppr"), (lardons, "masquer")):
+        avant = ligne.inner_text().split("\n")[0]
+        _menu(page, ligne)
+        ligne.locator(f'[data-act="{acte}"]').click()
+        expect(ligne).to_have_count(0)
+        page.locator(".toast").last.get_by_role("button", name="Annuler").click()
+        expect(ligne).to_have_count(1)
+        assert ligne.inner_text().split("\n")[0] == avant
+    assert jus.get_attribute("data-rayon") == rayon
+    expect(jus.locator("small")).to_have_text("2 l")
+
+
+def test_sans_reseau_la_coche_est_gardee_et_c_est_dit(page: Page, server, erreurs_console):
+    pid = _planning(page, server, "2027-02-15")
+    page.route("**/api/shopping-check/**", lambda r: r.abort())
+    ligne = page.locator("#shop-g .shop-i").first
+    cle = ligne.get_attribute("data-item")
+    ligne.locator(".shop-c").check()
+    expect(page.locator("#shop-offline")).to_be_visible()
+    page.unroute("**/api/shopping-check/**")
+    with page.expect_response(lambda r: "/api/shopping-check/" in r.url):
+        page.evaluate("dispatchEvent(new Event('online'))")
+    expect(page.locator("#shop-offline")).to_be_hidden()
+    assert cle in page.request.get(f"{server}/api/courses/{pid}/etat").json()["checked"]
+    erreurs_console[:] = [e for e in erreurs_console if "ERR_FAILED" not in e]

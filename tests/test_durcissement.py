@@ -152,9 +152,9 @@ def test_planning_sans_plats_reste_lisible(client, monkeypatch):
 def test_draft_d_une_semaine_validee_redirige(client, monkeypatch):
     pid = make_planning(client, monkeypatch, {"Gratin": []}, generate=False)
     # Brouillon : ouvert tel quel.
-    assert client.get(f"/?draft={pid}", follow_redirects=False).status_code == 200
+    assert client.get(f"/planifier?draft={pid}", follow_redirects=False).status_code == 200
     client.post(f"/planning/{pid}/valider")
-    r = client.get(f"/?draft={pid}&saved=1", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/?planning={pid}&saved=1"
-    html = client.get(f"/?draft={pid}").text            # redirection suivie
+    r = client.get(f"/planifier?draft={pid}&saved=1", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/planifier?planning={pid}&saved=1"
+    html = client.get(f"/planifier?draft={pid}").text            # redirection suivie
     assert f'name="draft_id" id="draft-id-input" value="{pid}"' in html

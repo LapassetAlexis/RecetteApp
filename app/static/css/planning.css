@@ -35,9 +35,11 @@
 .pl-titre { flex: 1; min-width: 0; }
 .pl-titre h1 { font-size: var(--fs-xl); line-height: 1.3; }
 .pl-sous { color: var(--text-2); font-size: var(--fs-sm); }
-.pl-head > .badge { margin-top: 6px; }
+.pl-sous .badge { margin-left: 6px; }
 .pl-head .btn-icon { margin-top: -4px; }
 .validate-bar { align-items: center; }
+.pl-voisines { display: flex; justify-content: space-between; gap: var(--sp-2); margin: -4px 0 var(--sp-2); }
+.pl-voisine { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 
 /* Vues : une section visible à la fois. */
 .pl-seg { margin-bottom: var(--sp-4); }
@@ -123,3 +125,13 @@
 .week-list .meal-plat .meal-name { margin: 0; }
 .meal-cook-w { display: block; }
 .meal-cook-more { width: 100%; }
+
+/* Déplacer un repas : une ligne par jour, deux gros boutons (midi, soir). */
+.move-j { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: var(--sp-3); }
+.move-j h3 { grid-column: 1 / -1; font-size: var(--fs-sm); }
+.move-b { display: flex; flex-direction: column; gap: 2px; min-height: 56px; min-width: 0; padding: 8px 10px; text-align: left;
+    border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.move-b small { color: var(--text-2); font-size: var(--fs-xs); }
+.move-b span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.move-libre { border-style: dashed; }
+.move-b:disabled { opacity: .55; cursor: default; }

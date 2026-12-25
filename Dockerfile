@@ -10,10 +10,16 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Installer les dépendances système minimales (pour aiosqlite)
+# Dépendances système minimales. tzdata : sans lui, TZ serait ignoré en silence
+# et l'app repasserait à l'heure UTC ; `test` arrête alors la construction.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl gosu \
-    && rm -rf /var/lib/apt/lists/*
+    curl gosu tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && test -f /usr/share/zoneinfo/Europe/Paris
+
+# « Aujourd'hui » (accueil, semaine, courses) change à minuit, heure de Paris.
+# Les dates enregistrées par SQLite (datetime('now')) restent en UTC.
+ENV TZ=Europe/Paris
 
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin

@@ -1,6 +1,6 @@
 """Navigation (rapport UX, lot 2) : en 390 px, onglets fixes en bas
-(Semaine, Recettes, Courses, Plus) et feuille « Plus » ; à partir de 768 px,
-barre du haut « Cette semaine · Planifier · Recettes · Courses U ·
+(Accueil, Semaine, Recettes, Courses, Plus) et feuille « Plus » ; à partir de 768 px,
+barre du haut « Aujourd'hui · Cette semaine · Planifier · Recettes · Courses U ·
 Historique » + menu « ⋯ ». « Cette semaine » mène au planning en cours ;
 bandeau de la page « Données » sans auth."""
 
@@ -45,7 +45,7 @@ def test_cette_semaine_depuis_le_menu(page: Page, server):
 def test_ordre_du_menu_ordinateur_et_menu_plus(page: Page, server):
     page.goto(server + "/recettes")
     liens = page.locator(".nav-links a")
-    expect(liens).to_have_text(["Cette semaine", "Planifier", "Recettes", "Courses U", "Historique"])
+    expect(liens).to_have_text(["Aujourd'hui", "Cette semaine", "Planifier", "Recettes", "Courses U", "Historique"])
     expect(page.locator(".tabbar")).to_be_hidden()
     plus = page.locator(".nav-links .nav-more")
     plus.click()
@@ -61,7 +61,7 @@ def test_ordre_du_menu_ordinateur_et_menu_plus(page: Page, server):
 
 
 def test_donnees_dans_le_menu_et_bandeau(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     page.locator(".nav-more").click()
     page.locator("#nav-plus").get_by_role("link", name="Données").click()
     expect(page).to_have_url(re.compile(r"/admin$"))
@@ -86,12 +86,12 @@ def _onglets(page: Page) -> dict:
     }""")
 
 
-@pytest.mark.parametrize("chemin", ["/", "/historique", "/admin", "/recettes", "/coursesu"])
+@pytest.mark.parametrize("chemin", ["/", "/planifier", "/historique", "/admin", "/recettes", "/coursesu"])
 def test_onglets_du_bas_en_mobile(mobile: Page, server, chemin):
     mobile.goto(server + chemin)
     expect(mobile.locator(".tabbar")).to_be_visible()
     m = _onglets(mobile)
-    assert [lib.split(" ")[-1] for lib in m["libelles"]] == ["Semaine", "Recettes", "Courses", "Plus"], m
+    assert [lib.split(" ")[-1] for lib in m["libelles"]] == ["Accueil", "Semaine", "Recettes", "Courses", "Plus"], m
     assert min(m["hauteurs"]) >= 56 and min(m["largeurs"]) >= 48, m
     assert m["position"] == "fixed" and m["bas"] == m["vh"], m
     assert m["navHaut"] == "none", m          # plus de menu collant en haut
@@ -134,7 +134,7 @@ def test_feuille_plus_en_mobile(mobile: Page, server):
 
 def test_cette_semaine_en_mobile(mobile: Page, server):
     pid = _planning_du_jour(mobile, server)
-    mobile.goto(server + "/")
+    mobile.goto(server + "/planifier")
     mobile.locator(".tabbar").get_by_role("link", name="Semaine").click()
     expect(mobile).to_have_url(re.compile(rf"/planning/{pid}$"))
     expect(mobile.locator(".week-list")).to_be_visible()

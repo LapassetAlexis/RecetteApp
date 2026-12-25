@@ -7,6 +7,7 @@ importer et enrichir les recettes (lecture d'une page ou d'un texte collé) ;
 il ne choisit pas les repas.
 
 **Fonctionnalités :**
+- 🍽️ Accueil : les repas du jour dès l'ouverture, « Cuisiner » en un geste, demain, courses et semaine à valider
 - 📅 Constructeur manuel : grille midi/soir sur la période choisie, nombre de personnes par repas, midis groupés (même couleur = même plat cuisiné une fois)
 - 💡 Cases vides : un repas complet proposé d'après les habitudes du foyer, à garder ou à changer ; 🥣 soupe et 🍱 restes du midi le soir
 - 📝 Brouillons : plusieurs semaines en préparation en parallèle, réouvrables et modifiables jusqu'à validation
@@ -14,7 +15,7 @@ il ne choisit pas les repas.
 - 🥗 Accompagnements multiples par repas
 - 🛒 Liste de courses calculée depuis les ingrédients enregistrés : quantités mises à l'échelle, fusionnées, groupées par rayon, cases à cocher, articles ajoutés à la main, articles masqués et placard
 - 🔗 Partage de la liste par lien public, sans connexion : on y coche les articles, synchronisés avec la page planning
-- 👨‍🍳 Mode cuisine : une recette en plein écran, étape par étape, avec minuteurs
+- 👨‍🍳 Mode cuisine : une recette en plein écran, étape par étape, avec minuteurs communs à toutes les recettes
 - 💾 Page « Données » (`/admin`) : export, import et réhydratation ; sauvegarde périodique en cron
 - 📶 Hors ligne : la liste partagée reste consultable et cochable sans réseau
 - 📊 Estimation nutritionnelle de la semaine et par recette
@@ -99,9 +100,17 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 
 ## 📖 Guide d'utilisation
 
-### 1. Construire la semaine (`/`)
+### Accueil (`/`)
 
-1. Choisir la période (**Du** / **Au**).
+Le repas de midi puis celui du soir (le soir seul en tête à partir de 15 h),
+**🍳 Cuisiner**, **Changer ce repas**, demain, les courses restantes, la semaine
+suivante ou celle qui reste à valider, et les recettes en cours sur le téléphone.
+
+### 1. Construire la semaine (`/planifier`)
+
+1. Choisir la période (**Du** / **Au**). L'app propose le premier jour pas
+   encore prévu et les convives habituels de chaque jour ; elle prévient si la
+   période recouvre une semaine déjà validée.
 2. Dans chaque case midi/soir, **+ choisir un repas** ouvre le sélecteur de
    recettes (recherche par nom, filtres par nature et base, **💪 Protéines** : 25 g
    par part ou plus). Chaque résultat affiche ses protéines par part. **+ accompagnement** ajoute
@@ -122,9 +131,9 @@ Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
    texte ouvre le sélecteur, **✓ Tout garder** remplit la semaine ; **Annuler**
    revient en arrière. Rien n'est enregistré avant l'étape suivante.
 7. Finir avec :
-   - **💾 Enregistrer le brouillon** : la semaine reste modifiable, on y revient
-     depuis l'historique ;
-   - **✅ Valider ma semaine** : ouvre la page du planning.
+   - **Relire et valider** : ouvre la page du planning, où l'on valide ;
+   - **Finir plus tard** : garde un brouillon, rappelé sur l'accueil, dans la
+     page Semaine et ici.
 
 **⚙️ Habitudes** (`/habitudes`) liste les plats où l'app pioche : ceux des
 semaines validées (au moins deux fois, « Soupe » et « Restes » en texte libre
@@ -148,6 +157,10 @@ accompagnements, on en écarte un, on coupe la soupe ou les restes.
   **↶ Annuler** le retire.
 - **⋯ → 🥣 Ajouter une soupe** avant le plat du soir.
 - **↻ Changer** un repas pour une autre recette.
+- **⋯ → ⇄ Déplacer ce repas** vers un autre créneau (les deux repas s'échangent
+  s'il est pris) ; **✕ Retirer ce repas**. Chaque modification propose
+  **Annuler** ; elle est refusée si la semaine a changé entre-temps.
+- **‹ semaine d'avant · semaine d'après ›** en haut, sans quitter la vue.
 - **➕ accompagnement** / **✕** pour composer les accompagnements.
 - **⋯ → ＋ Ajouter un plat**, **👤 Parts par plat…**, **✕ Retirer** : plusieurs
   plats sur un repas ; la liste de courses, la nutrition et **🍳 Cuisiner…**
@@ -180,6 +193,12 @@ accompagnements, on en écarte un, on coupe la soupe ou les restes.
   toutes les listes. Les articles masqués restent listés sous **Masqués**, d'où
   on les restaure (ou on les retire du placard). **🏠 Placard (n)** liste tout
   le placard et permet d'en retirer un article sans passer par un planning.
+- Un article coché reste à sa place, barré ; **Ranger les pris** le descend sous
+  **Déjà pris** (fait aussi au rechargement).
+- **Repas sans recette** (« Côte de porc ») : une ligne à cocher par nom.
+- Un article déjà pris dont il faut davantage après un changement de repas
+  redevient à prendre, pour la différence (« en plus, 6 déjà pris »).
+- Semaine en cours : ce qui ne sert qu'à des repas passés est mis à part, pas compté.
 - Chaque article indique les recettes qui l'utilisent (🍽).
 - **📋 Copier** copie les articles non cochés.
 
@@ -206,7 +225,10 @@ Depuis une fiche recette, **👨‍🍳 Mode cuisine** ouvre la recette en plein
 écran, au nombre de portions choisi sur la fiche : ingrédients cochables,
 étapes une à une (boutons, balayage ou flèches du clavier), écran maintenu
 allumé, et minuteurs proposés pour les durées lues dans le texte (« 20 min »,
-« 1 h 30 »).
+« 1 h 30 »). Les quantités citées par l'étape sont rappelées dessous. Depuis un
+repas, **Avec : Riz ›** ouvre le reste du repas pour le même nombre de personnes.
+Les minuteurs continuent d'une page à l'autre, et on reprend où on en était
+pendant 12 h sur le même appareil.
 
 ### 6. Historique (`/historique`)
 
@@ -216,7 +238,7 @@ efface un planning.
 
 ### 7. Recettes (`/recettes`, `/recette/{id}`)
 
-- Liste des recettes Notion, recherche (nom ou ingrédient), filtres par nature, type, base, état et tags, notation ⭐
+- Liste des recettes Notion, recherche (nom ou ingrédient, tolérante aux accents et aux fautes), filtres par nature, type, base, état et tags, notation ⭐
   (enregistrée dans Notion).
 - **Protéines par part** sur chaque résultat (liste, sélecteur du constructeur,
   « Changer » et « Ajouter un plat » du planning) et tri **💪 Protéines**. Même calcul que
@@ -400,7 +422,8 @@ normalement mais sans mode hors ligne.
   envoyées au retour du réseau. Au plus 20 listes sont gardées (les plus
   anciennes sont retirées).
 - Les **autres pages** ne sont jamais gardées en cache (elles peuvent être
-  privées) : sans réseau, elles affichent une page « Hors ligne ».
+  privées) : sans réseau, elles affichent une page « Hors ligne », avec un lien
+  vers la liste de courses si elle a déjà été partagée.
 - Les fichiers statiques (CSS, JS, icônes) sont servis depuis le cache puis
   rafraîchis en arrière-plan ; une seule version de chaque fichier est gardée.
 
@@ -551,8 +574,9 @@ RecetteApp/
 │   ├── main.py              # Application FastAPI : middlewares (auth) et routeurs
 │   ├── deps.py              # Instances partagées (base, Notion, LLM, templates)
 │   ├── routers/             # Routes HTTP par domaine
-│   │   ├── pages.py             # Constructeur, historique, /sw.js, /health
+│   │   ├── pages.py             # Accueil, constructeur, historique, /sw.js, /health
 │   │   ├── planning.py          # Construction, page planning, changements de repas
+│   │   ├── repas.py             # Déplacer un repas, annuler
 │   │   ├── propositions.py      # Repas proposés, « Garder », « Mes habitudes »
 │   │   ├── courses.py           # Liste de courses, coches, lien public, articles manuels, placard
 │   │   ├── recettes.py          # Livre de recettes, fiche, enrichissement, ajout, import
@@ -563,6 +587,10 @@ RecetteApp/
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
 │   │   ├── planning.py          # Construction et modification des plannings
+│   │   ├── accueil.py           # Repas du jour
+│   │   ├── semaines.py          # Semaines voisines, jours libres, recouvrement
+│   │   ├── repas_deplacer.py    # Déplacer, retirer, annuler
+│   │   ├── courses_repas.py     # Repas sans recette, repas passés, article à compléter
 │   │   ├── restes.py            # Restes liés à leur repas d'origine
 │   │   ├── profils.py           # Profil d'un plat (base, légume, simple…) et noms libres
 │   │   ├── habitudes.py         # Plats qui reviennent, réglages du foyer
@@ -585,6 +613,7 @@ RecetteApp/
 │   ├── nutrition.py         # Estimation nutritionnelle
 │   ├── templates/           # Pages Jinja2
 │   │   ├── base.html            # Layout commun
+│   │   ├── accueil.html         # Accueil : repas du jour
 │   │   ├── index.html           # Constructeur de semaine
 │   │   ├── planning.html        # Planning + liste de courses
 │   │   ├── habitudes.html       # « Mes habitudes »
@@ -618,7 +647,7 @@ RecetteApp/
 ### Cycle d'une semaine
 
 ```
-1. Constructeur (/) : la grille est envoyée en JSON à POST /construire
+1. Constructeur (/planifier) : la grille est envoyée en JSON à POST /construire
 2. Sauvegarde d'un BROUILLON en SQLite (planning_history, valide=0)
    + grille d'origine dans data_json["builder"] pour la réouverture
 3. Page planning : changements de repas, accompagnements, briques, repas libres

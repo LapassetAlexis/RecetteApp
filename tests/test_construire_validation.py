@@ -88,11 +88,13 @@ def test_construire_sur_un_brouillon_garde_partage_et_articles(client, monkeypat
         "week_start": "2026-02-02", "draft_id": str(pid), "action": "brouillon",
         "meals": json.dumps([_case(1, "midi", POULET, persons=3),
                              _case(1, "soir", CURRY, persons=3)])}, follow_redirects=False)
-    assert r.headers["location"] == f"/?draft={pid}&saved=1"
+    assert r.headers["location"] == f"/planifier?draft={pid}&saved=1"
     p, data = _planning(pid), _data(pid)
     assert p["week_start"] == "2026-02-02" and p["nb_personnes"] == 3
     assert data["share_token"] == token and [e["nom"] for e in data["courses_extra"]] == ["café"]
-    assert data["courses_checked"] == ["poulet|masse"]
+    # Pris pour 2, il en faut pour 3 : ce qui est pris reste noté, la différence est à prendre.
+    poulet = next(i for i in data["liste_courses"] if i["key"] == "poulet|masse")
+    assert data["courses_checked"] == [] and poulet["deja"] and poulet["encore"]
     assert {r["recipe_name"] for r in p["recipes"]} == {"Poulet", "Curry"}
     assert _nb_plannings() == 1
 
@@ -213,16 +215,16 @@ def test_planifier_parametres_invalides_ne_cree_rien(client, monkeypatch):
     assert _nb_plannings() == 0
 
 
-def test_planifier_semaine_validee_refusee(client, monkeypatch):
+def test_planifier_semaine_terminee_refusee(client, monkeypatch):
     _fiche(monkeypatch)
     pid = _construire(client, [_case(1, "midi", POULET, persons=2)])
     asyncio.run(main.db.mark_planning_valid(pid))
     avant = _planning(pid)["data_json"]
     r = asyncio.run(planifier("c1", {"planning_id": pid, "jour": 1, "moment": "soir"}))
-    assert r == {"error": "Brouillon introuvable"}
+    assert "terminée" in r["error"]
     assert _planning(pid)["data_json"] == avant
     assert asyncio.run(planifier("c1", {"planning_id": 999, "jour": 1, "moment": "soir"})) \
-        == {"error": "Brouillon introuvable"}
+        == {"error": "Semaine introuvable"}
 
 
 def test_planifier_remplace_avec_les_convives_demandes(client, monkeypatch):

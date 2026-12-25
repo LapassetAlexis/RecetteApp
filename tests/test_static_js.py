@@ -85,7 +85,8 @@ def test_page_data_constructeur_echappe(client, monkeypatch):
     data = _page_data(html)
     assert data["saved"] is True
     assert data["builder"][0]["main"]["nom"] == "Poulet </script><b>x</b>"
-    assert _page_data(client.get("/").text) == {"builder": [], "saved": False, "valide": False, "nb_jours": 0}
+    assert _page_data(client.get("/planifier").text) == {
+        "builder": [], "saved": False, "valide": False, "nb_jours": 0, "prevues": [], "convives": None}
 
 
 def test_fonctions_pures_du_constructeur_exposees():

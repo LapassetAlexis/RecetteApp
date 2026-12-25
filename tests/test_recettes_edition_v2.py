@@ -61,6 +61,8 @@ def test_aucun_script_inline_hors_page_data(name):
 def test_common_js_charge_avant_les_scripts_de_page(name):
     src = (TEMPLATES / name).read_text(encoding="utf-8")
     scripts = re.findall(r'<script src="/static/js/([^"?]+)\?v=\{\{ asset_version \}\}"', src)
+    # retour.js, autonome, suit le lien « ← » qu'il règle avant l'affichage.
+    scripts = [s for s in scripts if s != "retour.js"]
     assert scripts and scripts[0] == "common.js", (name, scripts)
 
 
@@ -125,7 +127,7 @@ def test_historique_dates_lisibles_et_liens_du_brouillon(client, monkeypatch):
     assert not re.search(r"Créé le \d{4}-\d{2}-\d{2}", html)
     carte = html[html.index(f'data-card="{pid}"'):]
     carte = carte[:carte.index("</div>\n    </div>")]
-    assert f'href="/?draft={pid}"' in carte and "Reprendre" in carte
+    assert f'href="/planifier?draft={pid}"' in carte and "Reprendre" in carte
     assert f'href="/planning/{pid}"' in carte and "Voir" in carte
 
 

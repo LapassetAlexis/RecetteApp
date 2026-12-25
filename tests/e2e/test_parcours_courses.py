@@ -71,6 +71,7 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
         with pub.expect_response(lambda r: r.url.endswith("/check")) as rep:
             jus_pub.locator(".shop-c").check()
         assert rep.value.ok
+        pub.click("#pub-ranger")
         expect(pub.locator("#pub-pris-g .shop-i").filter(has_text="Jus d'orange")).to_have_count(1)
         page.reload()
         expect(jus.locator(".shop-c")).to_be_checked()
@@ -79,6 +80,8 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
         with page.expect_response(lambda r: "/api/shopping-check/" in r.url):
             grammes.locator(".shop-c").check()
         _sondage(pub)
+        expect(pub.locator('#shop-g .shop-i[data-item="tomate|masse"] .shop-c')).to_be_checked()
+        pub.click("#pub-ranger")
         expect(pub.locator("#pub-pris-g .shop-i").filter(has_text="Tomates")).to_have_count(2)
         expect(pub.locator("#shop-g .shop-i").filter(has_text="Tomates")).to_have_count(0)
 

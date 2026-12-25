@@ -107,7 +107,7 @@ def _rgb(css: str) -> str:
 
 
 def test_pastilles_de_groupe_lisibles(page: Page, server, largeur):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     pastille = cellule(page, "1:midi").locator(".b-group")
     expect(pastille).to_be_visible()
     couleurs = page.evaluate("window.Builder.GROUP_COLORS")

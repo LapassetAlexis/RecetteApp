@@ -12,6 +12,12 @@
 <div class="alert alert-error">{{ error }}</div>
 {% endif %}
 
+{% if brouillon %}
+<div class="alert alert-warn b-reprendre" id="b-reprendre">
+    <span>Tu as déjà commencé : {{ brouillon.titre }}</span>
+    <a class="btn btn-secondary btn-sm" href="/planning/{{ brouillon.id }}">Reprendre et valider</a>
+</div>
+{% endif %}
 {% if valide and draft_id %}
 {% set parts = (week_start or '').split('-') %}
 <div class="alert alert-warn edit-banner" role="status">
@@ -33,6 +39,11 @@
         </div>
     </div>
     <small class="hint" id="range-hint">Période du planning (jour 1 = date de début, max 7 jours).</small>
+    {# Semaine validée sous les dates choisies (rempli par builder.js). #}
+    <div class="alert alert-warn b-recouvre" id="recouvre" role="status" hidden>
+        <span id="recouvre-t"></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="recouvre-go"></button>
+    </div>
     <div class="b-conv">
         <span class="b-conv-l" id="conv-l">Convives</span>
         <div class="stepper" role="group" aria-labelledby="conv-l">
@@ -67,8 +78,8 @@
         <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer les modifications et voir le planning">✅ Enregistrer</button>
         <a href="/planning/{{ draft_id }}" class="btn btn-quiet" id="btn-cancel">Annuler</a>
         {% else %}
-        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Enregistrer le brouillon">Brouillon</button>
-        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer et voir le planning">📅 Enregistrer</button>
+        <button type="submit" class="btn btn-secondary" id="btn-draft" data-action="brouillon" title="Garder ce brouillon et finir plus tard">Finir plus tard</button>
+        <button type="submit" class="btn btn-primary" id="btn-b" data-action="valider" title="Enregistrer, relire la semaine, puis la valider">Relire et valider</button>
         {% endif %}
     </div>
 </form>
@@ -78,8 +89,9 @@
 
 {% block scripts %}
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
-<script type="application/json" id="page-data">{{ {"builder": builder, "saved": saved | default(false), "valide": valide | default(false), "nb_jours": nb_jours | default(0)} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"builder": builder, "saved": saved | default(false), "valide": valide | default(false), "nb_jours": nb_jours | default(0), "prevues": prevues | default([]), "convives": convives | default(none)} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder-picker.js?v={{ asset_version }}"></script>
 <script src="/static/js/propositions.js?v={{ asset_version }}"></script>

@@ -50,7 +50,7 @@ def _capture(page: Page, nom: str) -> None:
 
 def test_quatre_convives_deux_calzones_deux_paquets(mobile: Page, server):
     page = mobile
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-19", "2026-12-19")
     cle = "1:soir"
     choisir_plat(page, cle, "Calzone fromagère", recherche="calzone")

@@ -34,7 +34,7 @@ def mobile(browser: Browser):
 
 
 def _constructeur(page: Page, server: str, jours: int = 3) -> None:
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, LUNDI.isoformat(), (LUNDI + timedelta(days=jours - 1)).isoformat())
     expect(page.locator(".b-rowlabel")).to_have_count(jours)
     expect(page.locator(".b-cell .prop").first).to_be_attached()
@@ -92,7 +92,7 @@ def test_constructeur_tout_garder_puis_enregistrer(page: Page, server_isole):
 def test_constructeur_sans_reseau_garde_le_bouton_d_origine(browser: Browser, server_isole):
     ctx, page, erreurs = contexte(browser, 1280)
     page.route("**/api/propositions", lambda r: r.abort())
-    page.goto(server_isole + "/")
+    page.goto(server_isole + "/planifier")
     expect(cellule(page, "1:soir").locator('[data-act="pick-main"]')).to_have_text("+ choisir un repas")
     expect(page.locator("#props-barre")).to_be_hidden()
     ctx.close()
@@ -128,7 +128,7 @@ def test_restes_ce_soir_et_soupe(page: Page, server_isole):
 
 
 def test_mobile_resume_replie_et_boutons(mobile: Page, server_isole):
-    mobile.goto(server_isole + "/")
+    mobile.goto(server_isole + "/planifier")
     periode(mobile, LUNDI.isoformat(), (LUNDI + timedelta(days=2)).isoformat())
     expect(mobile.locator(".b-day.open .prop-garder").first).to_be_visible()
     replie = mobile.locator(".b-day:not(.open) .b-day-s").last
@@ -181,7 +181,7 @@ def test_planning_ajouter_une_soupe(page: Page, server_isole):
 
 
 def test_mes_habitudes(mobile: Page, server_isole):
-    mobile.goto(server_isole + "/")
+    mobile.goto(server_isole + "/planifier")
     mobile.locator(".prop-hab").click()
     mobile.wait_for_url("**/habitudes")
     pas_de_defilement_horizontal(mobile)

@@ -174,7 +174,7 @@ def test_periode_explicite_garde_le_dernier_jour_absent(client, monkeypatch):
     pid = int(re.search(r"draft=(\d+)", loc).group(1))
     assert _data(pid)["nb_jours"] == 4
     page = json.loads(re.search(r'id="page-data">(.*?)</script>',
-                                client.get(f"/?draft={pid}").text, re.DOTALL).group(1))
+                                client.get(f"/planifier?draft={pid}").text, re.DOTALL).group(1))
     assert page["nb_jours"] == 4 and page["valide"] is False
     assert client.get(f"/planning/{pid}").text.count('class="day-head"') == 4
 
@@ -202,7 +202,7 @@ def test_semaine_validee_rouverte_signale_valide(client, monkeypatch):
     pid = _semaine_fusionnee(client, monkeypatch)
     client.post(f"/planning/{pid}/valider")
     page = json.loads(re.search(r'id="page-data">(.*?)</script>',
-                                client.get(f"/?planning={pid}&saved=1").text, re.DOTALL).group(1))
+                                client.get(f"/planifier?planning={pid}&saved=1").text, re.DOTALL).group(1))
     assert page["valide"] is True and page["saved"] is True
     src = (STATIC / "js" / "builder.js").read_text(encoding="utf-8")
     assert "DATA.valide ? 'Semaine mise à jour ✓' : 'Brouillon enregistré ✓'" in src

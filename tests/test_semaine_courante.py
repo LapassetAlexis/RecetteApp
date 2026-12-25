@@ -68,7 +68,7 @@ def test_donnees_illisibles_ou_anciennes():
 
 # ── Route ───────────────────────────────────────────────────────────────
 
-def test_semaine_sans_planning_renvoie_au_constructeur(client):
+def test_semaine_sans_planning_renvoie_a_l_accueil(client):
     r = client.get("/semaine", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/"
 

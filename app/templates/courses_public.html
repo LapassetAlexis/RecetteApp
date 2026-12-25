@@ -15,7 +15,7 @@
 <body>
     {% macro ligne(item) -%}
     <label class="shop-i pub-i" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
-        <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}</span>
+        <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}{% if item.deja_pris %} <em class="deja-pris">en plus, {{ item.deja_pris }} déjà pris</em>{% endif %}</span>
         {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
         {% if item.recettes %}
         <button type="button" class="shop-src" title="{{ item.recettes | join(' · ') }}" aria-label="Voir les recettes liées">🍽</button>
@@ -36,25 +36,15 @@
         <div class="pub-h">
             <h1>🛒 Liste de courses</h1>
             {% if shop.nb_total %}
-            <span class="pub-count"><span id="pub-n">{{ shop.nb_restants }}</span> / {{ shop.nb_total }} restant(s)</span>
+            <span class="pub-count"><span id="pub-n">{{ shop.nb_restants }}</span> / {{ shop.nb_total }} à prendre</span>
             {% endif %}
-            {% if shop.articles or repas_libres %}
+            {% if shop.articles %}
             <button type="button" class="pub-copy" id="pub-copy">📋 Copier</button>
             {% endif %}
         </div>
+        {% if shop.articles %}<div class="shop-ranger-l"><button type="button" class="btn btn-quiet invisible" id="pub-ranger">Ranger les articles pris</button></div>{% endif %}
         <p class="pub-status pub-offline" id="pub-offline" role="status" hidden>📶 Hors ligne — tes coches seront envoyées au retour du réseau.</p>
         <p class="pub-status" id="pub-status" role="status" hidden></p>
-
-        {% if repas_libres %}
-        <div class="shop-libre">
-            <strong>📝 Repas libres — ingrédients à acheter à la main :</strong>
-            <ul>
-                {% for r in repas_libres %}
-                <li>{{ r.nom }}{% if r.quand %} <span class="shop-libre-when">({{ r.quand }})</span>{% endif %}</li>
-                {% endfor %}
-            </ul>
-        </div>
-        {% endif %}
 
         {% if shop.articles %}
         <div id="shop-g">
@@ -78,7 +68,7 @@
                 {% for item in shop.pris %}{{ ligne(item) }}{% endfor %}
             </div>
         </details>
-        {% elif not repas_libres %}
+        {% else %}
         <div class="pub-empty">
             <p>🛒</p>
             <p>La liste est vide pour l'instant.</p>

@@ -33,16 +33,35 @@
             font-weight: 600;
             text-decoration: none;
         }
+        a.second { background: transparent; color: #a84300; }
         a:focus-visible { outline: 3px solid #2c3e50; outline-offset: 2px; }
     </style>
 </head>
 <body>
     <main>
         <img src="/static/icon-192.png" alt="">
-        <h1>Vous êtes hors ligne</h1>
-        <p>Cette page n'a pas encore été consultée sur cet appareil : elle n'est pas disponible sans connexion.</p>
-        <p>Les pages déjà visitées (comme la liste de courses) restent accessibles.</p>
-        <a href="/">Réessayer</a>
+        <h1>Pas de réseau</h1>
+        <div id="avec-liste" hidden>
+            <p>Ta liste de courses est gardée sur ce téléphone. Tu peux cocher : tout partira au retour du réseau.</p>
+            <a id="liste" href="/">Ouvrir la liste de courses</a>
+        </div>
+        <p id="sans-liste">Cette page a besoin du réseau. Seule une liste de courses partagée s'ouvre sans connexion.</p>
+        <a class="second" href="">Réessayer</a>
+        <script>
+            // Dernière liste partagée gardée par le service worker.
+            if ('caches' in window) {
+                caches.keys().then(async noms => {
+                    for (const nom of noms) {
+                        const cles = await (await caches.open(nom)).keys();
+                        const listes = cles.map(r => new URL(r.url).pathname).filter(p => /^\/courses\/[^/]+\/?$/.test(p));
+                        if (!listes.length) continue;
+                        document.getElementById('liste').href = listes[listes.length - 1];
+                        document.getElementById('avec-liste').hidden = false;
+                        document.getElementById('sans-liste').hidden = true;
+                    }
+                }).catch(() => {});
+            }
+        </script>
     </main>
 </body>
 </html>

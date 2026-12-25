@@ -11,7 +11,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.config import BASE_OPTIONS, REPAS_OPTIONS
 from app.deps import db, notion, templates
 from app.http import ERREUR_NOTION, depuis_service, erreur, erreur_exception, externe, lire_json, page_erreur
-from app.routers.pages import aujourdhui, id_semaine_courante
+from app.routers.pages import aujourdhui, autour, id_semaine_courante
+from app.services import planning_vues as vues
 from app.services import restes, store, unites
 from app.services.creations import place_brique, place_free_meal
 from app.services.nutrition_week import _week_nutrition
@@ -34,9 +35,9 @@ from app.services.planning_construire import (
     periode_saisie,
     planning_from_builder,
 )
-from app.services.planning_vues import apercu_jours, data_lisible, jours_vue, nav_planning, titre_court, vue_demandee
+from app.services.planning_vues import apercu_jours, data_lisible, jours_vue, titre_court, vue_demandee
 from app.services.recette_edition import lire_cache
-from app.services.shopping import refresh_shopping_and_save, repas_libres
+from app.services.shopping import refresh_shopping_and_save
 from app.services.shopping_list import load_shopping_view
 
 logger = logging.getLogger(__name__)
@@ -67,11 +68,11 @@ async def construire(
     ré-affiché avec la saisie, rien n'est créé.
     `action` :
       - « valider » (défaut) → redirige vers la page planning (flux existant) ;
-      - « brouillon » → reste en mode brouillon, redirige vers `/?draft=<id>`.
+      - « brouillon » → reste en mode brouillon, redirige vers `/planifier?draft=<id>`.
     `draft_id` (optionnel) : si fourni, on MET À JOUR ce planning (sous son
     verrou) au lieu d'en créer un nouveau. Les brouillons multiples
-    coexistent (aucune purge). Une semaine validée rouverte (`/?planning=<id>`)
-    reste validée, et « brouillon » renvoie alors vers `/?planning=<id>`.
+    coexistent (aucune purge). Une semaine validée rouverte (`/planifier?planning=<id>`)
+    reste validée, et « brouillon » renvoie alors vers `/planifier?planning=<id>`.
     `nb_jours` (1..7) : durée de la période choisie dans le constructeur
     (un dernier jour entièrement absent reste dans la période). Sans ce champ
     (anciens clients) : dernier jour à convives."""
@@ -124,7 +125,7 @@ async def construire(
             # On RESTE dans le constructeur pré-rempli (semaine validée : elle
             # le reste, on la rouvre par ?planning=).
             param = "planning" if existing and existing.get("valide", 0) else "draft"
-            return RedirectResponse(url=f"/?{param}={planning_id}&saved=1", status_code=303)
+            return RedirectResponse(url=f"/planifier?{param}={planning_id}&saved=1", status_code=303)
         return RedirectResponse(url=f"/planning/{planning_id}", status_code=303)
 
     except Exception as e:
@@ -158,12 +159,15 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
     # Période affichée : jours 1..nb_jours (les jours hors période sont masqués).
     nb_jours = nb_jours_periode(data)
     week_rows, vue = group_week(plats), vue_demandee(vue)
+    en_cours = await id_semaine_courante() == planning_id
+    cadre = await autour(planning, nb_jours, en_cours)
 
     return templates.TemplateResponse(
         request,
         "planning.html",
-        {   # Onglet actif : « Semaine » (ou « Courses ») pour la semaine en cours, sinon « Historique ».
-            "nav_actif": nav_planning(await id_semaine_courante() == planning_id, vue),
+        {   # Onglet actif : « Semaine » (ou « Courses ») en cours ou à venir, sinon « Historique ».
+            **cadre, "nav_actif": vues.nav_planning(cadre["actuelle"], vue),
+            "perimee": en_cours and vues.terminee(planning.get("week_start", ""), nb_jours, aujourdhui()),
             "vue": vue, "titre_court": titre_court(planning.get("week_start", ""), nb_jours),
             "jours_vue": jours_vue(week_rows, jours, nb_jours, data.get("off_meals", []),
                                    planning.get("week_start", ""), aujourdhui()),
@@ -174,8 +178,7 @@ async def voir_planning(request: Request, planning_id: int, vue: str = ""):
             "day_labels": jours,
             "week_rows": week_rows,
             "week_nutrition": await _week_nutrition(plats, jours),
-            "repas_libres": repas_libres(plats, jours),
-            "shop": await load_shopping_view(data),
+            "shop": await load_shopping_view(data, planning.get("week_start", "")),
             "per_day": per_day_list(planning, data),
             "off_meals": data.get("off_meals", []),
             "nb_jours": nb_jours,
@@ -248,9 +251,9 @@ async def api_planning_meals(planning_id: int, request: Request):
     Corps JSON :
       {"slots": [{"jour": 1-7, "moment": "midi"|"soir", "persons": int?}, ...],
        "action": "set_main" | "add_plat" | "remove_plat" | "set_parts"
-                 | "add_side" | "remove_side",
+                 | "add_side" | "remove_side" | "vider",
        "nom": str,            # recette (plat ou accompagnement) ; inutile pour
-                              # remove_plat et set_parts
+                              # remove_plat, set_parts et vider (repas entier)
        "index": int?,         # plat visé du repas (0 = principal, défaut)
        "parts": [int]?,       # set_parts : parts de chaque plat (1..99), [] = défaut
        "unites": [int]?,      # set_parts : unités des plats à l'unité (1..20, 0 = plat en portions)
@@ -269,7 +272,7 @@ async def api_planning_meals(planning_id: int, request: Request):
     Toutes les mutations sont appliquées en mémoire, la liste de courses est
     régénérée une fois et le planning écrit une seule fois : en cas d'erreur
     (créneau manquant, exception…), rien n'est écrit.
-    Réponse : {"success": true, "liste_courses": [...], "plats": [...]} ;
+    Réponse : {"success": true, "liste_courses": [...], "plats": [...], "annuler": jeton} ;
     erreurs : {"error": "..."} avec un statut 400 (corps invalide),
     404 (planning ou repas introuvable) ou 500."""
     q = parse_meal_body(await lire_json(request))

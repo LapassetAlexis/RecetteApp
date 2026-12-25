@@ -87,6 +87,7 @@ def test_liste_publique_hors_ligne_puis_synchro(page: Page, browser: Browser, se
         expect(pub.locator("#pub-offline")).to_be_visible()
         for cle in cles:
             pub.locator(f'.pub-i[data-item="{cle}"] .shop-c').check()
+        pub.click("#pub-ranger")
         expect(pub.locator("#pub-pris-g .pub-i")).to_have_count(2)
 
         # Hors ligne, rien n'est parti.
@@ -154,5 +155,29 @@ def test_page_privee_non_gardee_hors_ligne(page: Page, browser: Browser, server)
         priv.reload()
         expect(priv).to_have_title("Hors ligne — Menu Planner")
         expect(priv.locator("#shop-card")).to_have_count(0)
+    finally:
+        ctx.close()
+
+
+def test_sans_reseau_la_page_de_secours_ouvre_la_liste_partagee(page: Page, browser: Browser, server):
+    """Au magasin, sans réseau : l'application privée ne s'ouvre pas, mais la
+    liste partagée, vue une fois depuis la page des courses, est là."""
+    pid, lien = _liste_partagee(page, server, "2027-02-01")
+    ctx = _contexte_sw(browser)
+    tel = ctx.new_page()
+    try:
+        tel.goto(f"{server}/planning/{pid}?vue=courses")
+        _sw_actif(tel)
+        assert _attendre(tel, """async ([nom, chemin]) => {
+            const c = await caches.open(nom);
+            return !!(await c.match(chemin)) && !!(await c.match(chemin + '/etat'));
+        }""", [CACHE, lien]), _cles_du_cache(tel)
+        assert not any("/planning/" in u for u in _cles_du_cache(tel))   # la page privée n'est pas gardée
+        ctx.set_offline(True)
+        tel.goto(server + "/")
+        tel.get_by_role("link", name="Ouvrir la liste de courses").click()
+        expect(tel).to_have_url(server + lien)
+        expect(tel.locator("#shop-g .pub-i").first).to_be_visible()
+        expect(tel.locator("#pub-offline")).to_be_visible()
     finally:
         ctx.close()

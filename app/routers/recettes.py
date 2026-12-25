@@ -17,7 +17,7 @@ from app.http import (
     depuis_service,
     erreur,
     erreur_exception,
-    erreur_html,
+    erreur_html_exception,
     lire_json,
     recette_introuvable,
 )
@@ -52,11 +52,12 @@ router = APIRouter()
 @router.get("/recettes", response_class=HTMLResponse)
 async def liste_recettes(request: Request):
     """Liste toutes les recettes de la base Notion."""
+    indisponible = False
     try:
         recettes = await notion.get_all_recipes()
     except Exception as e:
         logger.error(f"Erreur Notion: {e}")
-        recettes = []
+        recettes, indisponible = [], True
 
     cache = await lire_cache()
     # Ingrédients + durée en cache (recherche par ingrédient, badge temps)
@@ -80,6 +81,7 @@ async def liste_recettes(request: Request):
         {
             "recettes": recettes,
             **stats,
+            "indisponible": indisponible,
             "repas_options": REPAS_OPTIONS,
             "tag_options": TAG_OPTIONS,
             "base_options": BASE_OPTIONS,
@@ -142,9 +144,9 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
                 "drafts": await draft_choices_safe(),
             },
         )
-    except Exception:
+    except Exception as e:
         logger.exception("Erreur détail recette")
-        return erreur_html(request, 500)
+        return erreur_html_exception(request, e)
 
 
 @router.get("/recette/{page_id}/enrichir", response_class=HTMLResponse)
