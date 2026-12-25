@@ -109,4 +109,4 @@ async def planifier(page_id: str, body: dict) -> dict:
     # Entrée à jour de la modale (créneaux occupés, nouveau brouillon).
     draft = draft_choices([{"id": planning_id, "week_start": planning.get("week_start", ""),
                              "data_json": planning.get("data_json") or "{}"}])[0]
-    return {"success": True, "planning_id": planning_id, "url": f"/?draft={planning_id}", "draft": draft}
+    return {"success": True, "planning_id": planning_id, "url": f"/planifier?draft={planning_id}", "draft": draft}

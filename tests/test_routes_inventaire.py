@@ -53,6 +53,7 @@ ROUTES_ATTENDUES = {
     ("GET", "/recette/{page_id}/cuisine"),
     ("GET", "/recettes"),
     ("GET", "/redoc"),
+    ("GET", "/planifier"),
     ("GET", "/semaine"),
     ("GET", "/sw.js"),
     ("HEAD", "/docs"),

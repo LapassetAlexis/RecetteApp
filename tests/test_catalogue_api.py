@@ -94,7 +94,7 @@ def test_cache_local_en_echec_ne_bloque_pas(client, monkeypatch):
 
 
 def test_gabarit_constructeur(client):
-    html = client.get("/").text
+    html = client.get("/planifier").text
     assert 'id="pk-extra"' in html                 # filtres rapides du picker
     assert "/static/js/builder-picker.js" in html
 

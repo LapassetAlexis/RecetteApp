@@ -10,7 +10,7 @@ pytestmark = pytest.mark.e2e
 
 @pytest.fixture
 def B(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     page.wait_for_function("() => window.Builder && window.BuilderPicker")
 
     def run(corps: str):

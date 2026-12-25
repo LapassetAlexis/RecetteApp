@@ -29,7 +29,9 @@ def test_session_expiree_pendant_une_coche(browser: Browser, server_auth, largeu
         ligne = page.locator("#shop-g .shop-i").first
         expect(ligne).to_be_visible()
 
-        # La session expire (cookie perdu) : la coche reçoit un 401.
+        # La session expire (cookie perdu) : la coche reçoit un 401. On attend la
+        # fin des requêtes en cours : leur réponse reposerait le cookie.
+        page.wait_for_load_state("networkidle")
         ctx.clear_cookies()
         with page.expect_response(lambda r: "/api/shopping-check/" in r.url) as rep:
             ligne.locator(".shop-c").click()

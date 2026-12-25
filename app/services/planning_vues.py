@@ -66,6 +66,12 @@ def jours_vue(week_rows: dict, labels: list[dict], nb_jours: int, off_meals, wee
     return {"a_venir": jours[i:], "passes": jours[:i]}
 
 
+def terminee(week_start: str, nb_jours: int, today: date) -> bool:
+    """La période du planning est entièrement passée."""
+    debut = _jour1(week_start)
+    return bool(debut) and debut + timedelta(days=max(1, nb_jours) - 1) < today
+
+
 def nav_planning(en_cours: bool, vue: str) -> str:
     """Onglet actif sur la page planning (barre du bas / du haut)."""
     if not en_cours:

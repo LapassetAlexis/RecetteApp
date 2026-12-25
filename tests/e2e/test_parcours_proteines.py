@@ -43,7 +43,7 @@ def test_livre_affiche_et_trie(mobile: Page, server):
 
 
 def test_constructeur_affiche_et_filtre(mobile: Page, server):
-    mobile.goto(f"{server}/")
+    mobile.goto(f"{server}/planifier")
     ouvrir_jour(mobile, "1:soir")
     cellule(mobile, "1:soir").get_by_role("button", name=re.compile("choisir un repas")).click()
     poulet = mobile.locator(".pk-card", has_text="Poulet rôti")

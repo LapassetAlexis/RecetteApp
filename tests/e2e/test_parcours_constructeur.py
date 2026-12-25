@@ -34,7 +34,7 @@ def test_brouillon_puis_changement_de_date_puis_validation(page: Page, server):
     """4 jours (mercredi → samedi) avec un groupe de midis, brouillon, rouverture,
     nouvelle date de début (un mardi), validation : titre et jours suivent la
     nouvelle date (B1), aucun jour hors période « Absent » (B5)."""
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-11-25", "2026-11-28")
     expect(page.locator(".b-rowlabel")).to_have_text(["Mer 25/11", "Jeu 26/11", "Ven 27/11", "Sam 28/11"])
 
@@ -49,7 +49,7 @@ def test_brouillon_puis_changement_de_date_puis_validation(page: Page, server):
     expect(cellule(page, "2:midi").locator(".b-follow-note")).to_contain_text("même repas que Mer")
 
     page.click("#btn-draft")
-    page.wait_for_url(re.compile(r"/\?draft=\d+&saved=1$"))
+    page.wait_for_url(re.compile(r"/planifier\?draft=\d+&saved=1$"))
     pid = int(re.search(r"draft=(\d+)", page.url).group(1))
     assert "Brouillon enregistré" in _toast(page)
 
@@ -100,7 +100,7 @@ def test_refaire_puis_reprendre(page: Page, server):
 
     page.goto(server + "/historique")
     page.locator(f'#drafts-grid [data-card="{copie}"]').get_by_role("link", name="✏️ Reprendre").click()
-    page.wait_for_url(f"{server}/?draft={copie}")
+    page.wait_for_url(f"{server}/planifier?draft={copie}")
     expect(page.locator("#draft-id-input")).to_have_value(str(copie))
     assert AUJOURDHUI_SERVEUR.weekday() == 2  # un mercredi, jamais un lundi
     expect(page.locator("#week_start")).to_have_value(AUJOURDHUI_SERVEUR.isoformat())
@@ -111,14 +111,14 @@ def test_refaire_puis_reprendre(page: Page, server):
     expect(cellule(page, "3:soir").locator(".b-main")).to_contain_text("Soupe de potiron")
 
     page.click("#btn-draft")
-    page.wait_for_url(f"{server}/?draft={copie}&saved=1")
+    page.wait_for_url(f"{server}/planifier?draft={copie}&saved=1")
 
 
 def test_restes_vers_le_midi_suivant(page: Page, server):
     """Menu « ⋯ » → « Restes » : le midi du jour 2 finit les restes du soir du
     jour 1 (repas lié, pas un second plat) et sort du groupe du jour 1 (le midi du jour 1 garde son plat)."""
     debut = prochain(0)
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, debut.isoformat(), (debut + timedelta(days=2)).isoformat())
     expect(page.locator(".b-rowlabel")).to_have_count(3)
     choisir_plat(page, "1:midi", "Poulet rôti")
@@ -146,7 +146,7 @@ def _semaine_validee_ouverte(page: Page, server) -> int:
     page.goto(f"{server}/planning/{pid}")
     page.click("#pl-more")
     page.click("#btn-edit-builder")
-    page.wait_for_url(f"{server}/?planning={pid}")
+    page.wait_for_url(f"{server}/planifier?planning={pid}")
     expect(page.locator("#draft-id-input")).to_have_value(str(pid))
     expect(page.locator("#week_start")).to_have_value("2026-10-14")
     expect(cellule(page, "1:soir").locator(".b-main")).to_contain_text("Curry de lentilles")
@@ -170,7 +170,7 @@ def test_reouverture_validee_message_enregistrement(page: Page, server):
     validée, le message ne parle pas de brouillon."""
     pid = _semaine_validee_ouverte(page, server)
     page.click("#btn-draft")
-    page.wait_for_url(f"{server}/?planning={pid}&saved=1")
+    page.wait_for_url(f"{server}/planifier?planning={pid}&saved=1")
     assert _toast(page).strip() == "Semaine mise à jour ✓"
 
 
@@ -180,7 +180,7 @@ def test_periode_dernier_jour_absent(page: Page, server):
     réouverture."""
     debut = prochain(2)  # un mercredi
     fin = debut + timedelta(days=3)
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, debut.isoformat(), fin.isoformat())
     choisir_plat(page, "1:soir", "Soupe de potiron")
     for key in ("4:midi", "4:soir"):
@@ -188,7 +188,7 @@ def test_periode_dernier_jour_absent(page: Page, server):
         expect(cellule(page, key)).to_have_class(re.compile(r"\boff\b"))
         expect(cellule(page, key).locator(".b-pers-btn")).to_have_text("Absent")
     page.click("#btn-draft")
-    page.wait_for_url(re.compile(r"/\?draft=\d+&saved=1$"))
+    page.wait_for_url(re.compile(r"/planifier\?draft=\d+&saved=1$"))
     pid = int(re.search(r"draft=(\d+)", page.url).group(1))
     expect(page.locator("#week_end")).to_have_value(fin.isoformat(), timeout=1000)
     page.goto(f"{server}/planning/{pid}")
@@ -200,7 +200,7 @@ def test_change_convives_pendant_le_rendu(page: Page, server):
     un re-rendu de la grille (le champ est retiré du DOM), ne lève pas
     d'erreur (« The node to be removed is no longer a child ») et la grille
     reste cohérente."""
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-07", "2026-12-09")
     expect(page.locator(".b-rowlabel")).to_have_count(3)
     page.evaluate("""() => {
@@ -223,7 +223,7 @@ def test_change_convives_pendant_le_rendu(page: Page, server):
 
 def test_construire_sans_repas_reste_sur_la_page(page: Page, server):
     """Garde-fou : valider une grille vide n'envoie rien (message d'erreur)."""
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     page.click("#btn-b")
     expect(page.locator("#toast-zone .toast-error")).to_contain_text("au moins un repas")
-    assert page.url == server + "/"
+    assert page.url == server + "/planifier"

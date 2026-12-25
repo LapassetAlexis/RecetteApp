@@ -227,7 +227,7 @@ def test_enregistrer_brouillon_reste_en_brouillon(client, monkeypatch):
     r = _enregistrer_brouillon(client, cases)
     assert r.status_code == 303
     loc = r.headers["location"]
-    assert loc.startswith("/?draft=") and "saved=1" in loc
+    assert loc.startswith("/planifier?draft=") and "saved=1" in loc
     pid = int(loc.split("draft=")[1].split("&")[0])
     # brouillon (valide=0) : pas dans les validées, présent dans list_drafts
     assert asyncio.run(main.db.list_plannings()) == []
@@ -247,12 +247,12 @@ def test_reouvrir_brouillon_injecte_builder(client, monkeypatch):
     cases = [_case(1, "midi", poulet, persons=2)]
     r = _enregistrer_brouillon(client, cases)
     pid = int(r.headers["location"].split("draft=")[1].split("&")[0])
-    html = client.get(f"/?draft={pid}").text
+    html = client.get(f"/planifier?draft={pid}").text
     assert "Poulet" in html                       # le nom du plat est dans le builder
     assert f'value="{pid}"' in html               # draft_id pré-rempli
     assert '"builder": []' not in html            # builder hydraté (non vide, #page-data)
     # brouillon inconnu / validé : grille vierge
-    html2 = client.get("/?draft=99999").text
+    html2 = client.get("/planifier?draft=99999").text
     assert '"builder": []' in html2
 
 
@@ -297,7 +297,7 @@ def test_historique_affiche_brouillons_et_suppression(client, monkeypatch):
     pid = int(r.headers["location"].split("draft=")[1].split("&")[0])
     hist = client.get("/historique").text
     assert "📝 Brouillons" in hist
-    assert f"/?draft={pid}" in hist                # lien Reprendre
+    assert f"/planifier?draft={pid}" in hist                # lien Reprendre
     # suppression
     assert client.post(f"/planning/{pid}/supprimer").json().get("success")
     assert asyncio.run(main.db.list_drafts()) == []

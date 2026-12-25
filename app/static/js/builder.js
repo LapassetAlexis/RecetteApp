@@ -1110,8 +1110,8 @@
         btn.textContent = '⏳ Enregistrement…';
     });
 
-    // Message après un retour /?draft=<id>&saved=1 (brouillon) ou
-    // /?planning=<id>&saved=1 (semaine validée rouverte, qui le reste).
+    // Message après un retour /planifier?draft=<id>&saved=1 (brouillon) ou
+    // /planifier?planning=<id>&saved=1 (semaine validée rouverte, qui le reste).
     if (DATA.saved && window.toast) toast(DATA.valide ? 'Semaine mise à jour ✓' : 'Brouillon enregistré ✓', 'success');
 
     // Date de début : garde la durée (N jours), décale la fin, relabelle la grille.

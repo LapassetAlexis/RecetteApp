@@ -28,12 +28,12 @@
 <div class="hist-grid" id="drafts-grid">
     {% for p in drafts %}
     <div class="hist-item" data-card="{{ p.id }}" data-preview="{{ p.id }}">
-        <a href="/?draft={{ p.id }}" class="hist-link">
+        <a href="/planifier?draft={{ p.id }}" class="hist-link">
             <div class="date">📅 {{ p.label }}</div>
             <div class="meta meta-cree">{{ cree_le(p) }}</div>
         </a>
         <div class="hist-actions">
-            <a href="/?draft={{ p.id }}" class="btn btn-primary btn-sm" title="Reprendre ce brouillon dans le constructeur">✏️ Reprendre</a>
+            <a href="/planifier?draft={{ p.id }}" class="btn btn-primary btn-sm" title="Reprendre ce brouillon dans le constructeur">✏️ Reprendre</a>
             {{ preview_toggle(p) }}
             {% call plus(p, 'brouillon') %}<a href="/planning/{{ p.id }}" class="menu-item" role="menuitem">👀 Voir la page du brouillon</a>{% endcall %}
         </div>
@@ -56,7 +56,7 @@
         <div class="hist-actions">
             <button type="button" class="btn btn-primary btn-sm hist-dup" data-id="{{ p.id }}" title="Refaire cette semaine en brouillon">🔁 Refaire</button>
             {{ preview_toggle(p) }}
-            {% call plus(p, 'semaine') %}<a href="/?planning={{ p.id }}" class="menu-item" role="menuitem">✏️ Modifier</a>{% endcall %}
+            {% call plus(p, 'semaine') %}<a href="/planifier?planning={{ p.id }}" class="menu-item" role="menuitem">✏️ Modifier</a>{% endcall %}
         </div>
         <div class="hist-pv" id="pv-{{ p.id }}" hidden></div>
     </div>
@@ -72,7 +72,7 @@
 {% if not plannings and not drafts %}
 <div class="card text-center">
     <p>Aucun planning pour le moment.</p>
-    <a href="/" class="btn btn-primary">Construire une semaine →</a>
+    <a href="/planifier" class="btn btn-primary">Construire une semaine →</a>
 </div>
 {% endif %}
 

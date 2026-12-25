@@ -46,7 +46,7 @@ def test_ajout_dans_un_creneau_vide_du_brouillon(client, monkeypatch):
     pid = _construire(client, [_case(1, "midi", main=TARTE, persons=2), _case(2, "soir", persons=3)],
                       week_start="2026-03-02")
     r = _post(client, "curry", {"planning_id": pid, "jour": 2, "moment": "soir"})
-    assert r["success"] and r["planning_id"] == pid and r["url"] == f"/?draft={pid}"
+    assert r["success"] and r["planning_id"] == pid and r["url"] == f"/planifier?draft={pid}"
     assert r["draft"]["occupied"]["2:soir"] == "Curry"
     planning, data = _data(pid)
     plat = next(p for p in data["plats"] if (p["jour"], p["moment"]) == (2, "soir"))

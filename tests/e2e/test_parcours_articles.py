@@ -95,7 +95,7 @@ def _spinner_conserve(page: Page, bouton: str) -> None:
 def test_formulaires_qui_naviguent_gardent_leur_spinner(page: Page, server):
     # Constructeur : brouillon rouvert puis « Enregistrer le brouillon ».
     pid = construire(page, server, semaine(2, {"1:midi": "g1"}), "2026-10-26", action="brouillon")
-    page.goto(f"{server}/?draft={pid}")
+    page.goto(f"{server}/planifier?draft={pid}")
     _spinner_conserve(page, "#btn-draft")
 
     # Ajout de recette (saisie manuelle).

@@ -114,7 +114,7 @@
             if (r.success) {
                 upsertDraft(r.draft);
                 doneText.textContent = `Ajoutée à « ${(r.draft || {}).label || 'brouillon'} ».`;
-                doneLink.href = r.url || `/?draft=${r.planning_id}`;
+                doneLink.href = r.url || `/planifier?draft=${r.planning_id}`;
                 done.hidden = false;
                 window.toast?.('Ajoutée au brouillon', 'success');
                 doneLink.focus();

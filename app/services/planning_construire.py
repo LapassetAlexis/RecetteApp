@@ -88,7 +88,7 @@ def nb_jours_from_cases(cases: list[dict]) -> int:
 
 async def editable_planning(draft_id: str) -> dict | None:
     """Planning à mettre à jour par /construire (`draft_id` d'un planning
-    existant, brouillon OU semaine validée rouverte via `/?planning=<id>`),
+    existant, brouillon OU semaine validée rouverte via `/planifier?planning=<id>`),
     sinon None. Une semaine validée reste validée : `update_planning` ne
     touche pas à la colonne `valide`."""
     try:

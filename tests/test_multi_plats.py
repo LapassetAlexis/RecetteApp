@@ -174,7 +174,7 @@ def test_grille_reconstruite_garde_les_plats_et_les_parts(pizzas):
     assert case["persons"] == 4 and case["main"]["nom"] == "Pizza 4 fromages" and "parts" not in case["main"]
     assert [(a["nom"], a.get("parts")) for a in case["autres"]] == [("Pizza reine", 3)]
     # Rouverte dans le constructeur : la grille porte les deux plats.
-    html = pizzas.get(f"/?planning={pid}").text
+    html = pizzas.get(f"/planifier?planning={pid}").text
     assert "Pizza reine" in html and '"autres"' in html
 
 

@@ -14,15 +14,21 @@
     <div class="pl-menu-w">
         <button type="button" class="btn btn-icon" id="pl-more" aria-haspopup="menu" aria-expanded="false" aria-controls="pl-menu" aria-label="Actions sur la semaine">⋯</button>
         <div class="menu" id="pl-menu" role="menu" hidden>
-            <a class="menu-item" role="menuitem" id="btn-edit-builder" href="/?planning={{ planning.id }}">✏️ Modifier dans le constructeur</a>
+            <a class="menu-item" role="menuitem" id="btn-edit-builder" href="/planifier?planning={{ planning.id }}">✏️ Modifier dans le constructeur</a>
             <button type="button" class="menu-item" role="menuitem" id="btn-copy-menu">📋 Copier le menu</button>
             <button type="button" class="menu-item" role="menuitem" id="btn-enrich-week">🍲 Enrichir ma semaine</button>
             <button type="button" class="menu-item" role="menuitem" id="btn-select" aria-pressed="false">☑️ Sélectionner des repas</button>
-            <a class="menu-item" role="menuitem" href="/">🗓️ Nouveau planning</a>
+            <a class="menu-item" role="menuitem" href="/planifier">🗓️ Nouveau planning</a>
         </div>
     </div>
 </div>
 
+{% if perimee and valide %}
+<div class="banner banner-warn validate-bar" id="semaine-finie">
+    <span>Cette semaine est terminée.</span>
+    <a class="btn btn-primary" href="/planifier">Planifier la suivante</a>
+</div>
+{% endif %}
 {% if not valide %}
 <div class="banner banner-warn validate-bar">
     <span>📝 <strong>Brouillon</strong> : pas encore enregistré dans l'historique. Ajuste si besoin, puis valide.</span>

@@ -100,7 +100,7 @@ def test_creneau_vide_mobile_repas_libre(mobile: Page, server):
 
 
 def test_picker_et_menu_piege_a_focus(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-07", "2026-12-09")
     bouton = cellule(page, "1:soir").locator('[data-act="pick-main"]')
     bouton.click()
@@ -125,7 +125,7 @@ def test_meme_repas_que_par_le_menu_et_badge_si_plusieurs_jours(page: Page, serv
     """Lot 7 : plus de sélecteur de couleur ni de légende ; le badge « = Lun »
     n'apparaît que sur un groupe de plusieurs jours, réglé par « Même repas
     que… » dans le menu ⋯. Le champ `group` envoyé garde son format."""
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-07", "2026-12-13")            # lundi → dimanche
     expect(page.locator("#group-legend")).to_have_count(0)
     expect(page.locator(".group-sw")).to_have_count(0)
@@ -156,14 +156,14 @@ def test_meme_repas_que_par_le_menu_et_badge_si_plusieurs_jours(page: Page, serv
 
 
 def test_constructeur_libelles_et_date_du_jour(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     expect(page.locator("#week_start")).to_have_value(date.today().isoformat())
     expect(page.locator("#btn-b")).to_have_text("📅 Enregistrer")
     expect(page.locator("#btn-draft")).to_have_text("Brouillon")
     expect(page.locator(".edit-banner")).to_have_count(0)
 
     pid = _trois_jours_quatre_vides(page, server, "2026-10-07")
-    page.goto(f"{server}/?planning={pid}")
+    page.goto(f"{server}/planifier?planning={pid}")
     expect(page.locator(".edit-banner")).to_contain_text("semaine validée du 07/10/2026")
     expect(page.locator("#week_start")).to_have_value("2026-10-07")   # date gardée
     expect(page.locator("#btn-b")).to_have_text("✅ Enregistrer")

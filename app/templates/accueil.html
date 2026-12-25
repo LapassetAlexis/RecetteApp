@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "partials/_meal.html" import portions, plat_link, unite_label %}
+{% block title %}Aujourd'hui{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/accueil.css?v={{ asset_version }}">{% endblock %}
+{% block content %}
+{# Un repas du jour : son nom en grand, « Cuisiner » juste dessous. #}
+{% macro repas_du_jour(r, titre, principal) %}
+<section class="ac-repas card {{ r.moment }}{% if principal %} principal{% endif %}" id="ac-{{ r.moment }}" aria-labelledby="ac-{{ r.moment }}-t">
+    <h2 class="ac-quand" id="ac-{{ r.moment }}-t">{{ titre }}</h2>
+    {% if r.vide %}
+    {% if r.absent %}
+    <p class="ac-rien">Personne à table.</p>
+    {% else %}
+    <p class="ac-rien">Rien de prévu.</p>
+    <div class="ac-acts">
+        <a class="btn btn-primary" href="/planning/{{ planning_id }}?ajouter={{ r.jour }}:{{ r.moment }}">Choisir un repas</a>
+        <a class="btn btn-secondary" href="/recettes?rapide=1">Idées en 30 min</a>
+    </div>
+    {% endif %}
+    {% else %}
+    {% for e in r.entrees %}
+    <p class="ac-cote">🥣 {% if e.notion_id %}<a href="/recette/{{ e.notion_id }}">{{ e.nom_recette | clean_title }}</a>{% else %}{{ e.nom_recette | clean_title }}{% endif %}, puis</p>
+    {% endfor %}
+    {% for p in r.plats %}
+    {% set n = portions(p) %}
+    {% set lien = plat_link(p) %}
+    <div class="ac-plat">
+        <p class="ac-nom">{% if lien %}<a href="{{ lien }}"{% if not p.notion_id %} target="_blank" rel="noopener"{% endif %}>{{ p.nom_recette | clean_title }}</a>{% else %}{{ p.nom_recette | clean_title }}{% endif %}</p>
+        {% if loop.first and r.cotes %}
+        <p class="ac-cote">+ {% for a in r.cotes %}{% if a.notion_id %}<a href="/recette/{{ a.notion_id }}">{{ a.nom_recette | clean_title }}</a>{% else %}{{ a.nom_recette | clean_title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+        {% endif %}
+        <p class="ac-faits">
+            {%- if durees.get(p.notion_id) %}⏱ {{ durees[p.notion_id] }} min · {% endif -%}
+            {%- if p.unite %}{{ unite_label(p) }}{% elif p.persons %}👤 {{ p.persons }}{% endif -%}
+        </p>
+        {% if p.notion_id %}
+        <a class="btn btn-lg {{ 'btn-primary' if principal else 'btn-secondary' }} ac-cuisiner" href="/recette/{{ p.notion_id }}/cuisine{% if n %}?portions={{ n }}{% endif %}">🍳 Cuisiner{% if r.plats | length > 1 %} · {{ p.nom_recette | clean_title }}{% endif %}</a>
+        {% elif p.reste_de %}
+        <p class="ac-rien">Rien à cuisiner.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+    <a class="ac-changer" href="/planning/{{ planning_id }}?changer={{ r.jour }}:{{ r.moment }}">Changer ce repas</a>
+    {% endif %}
+</section>
+{% endmacro %}
+
+<div class="ac">
+    <h1 class="ac-date">{{ libelle }}</h1>
+
+    {% if jour %}
+    <div id="ac-jour">
+        {{ repas_du_jour(jour.soir, 'Ce soir', True) }}
+        {{ repas_du_jour(jour.midi, 'Ce midi', False) }}
+    </div>
+    {# Avant 15 h, le repas de midi passe en premier. L'heure est celle du
+       téléphone ; le script s'exécute avant l'affichage : rien ne bouge. #}
+    <script>
+    (function () {
+        const midi = document.getElementById('ac-midi'), soir = document.getElementById('ac-soir');
+        if (new Date().getHours() >= 15 || !midi.querySelector('.ac-nom')) return;
+        soir.before(midi);
+        midi.classList.add('principal'); soir.classList.remove('principal');
+        midi.querySelectorAll('.ac-cuisiner').forEach(b => b.classList.replace('btn-secondary', 'btn-primary'));
+        soir.querySelectorAll('.ac-cuisiner').forEach(b => b.classList.replace('btn-primary', 'btn-secondary'));
+    })();
+    </script>
+    {% else %}
+    <section class="card ac-repas principal">
+        <h2 class="ac-quand">Ce soir</h2>
+        <p class="ac-rien">Aucune semaine n'est prévue pour aujourd'hui.</p>
+        <div class="ac-acts">
+            {% if brouillon %}
+            <a class="btn btn-primary" href="/planning/{{ brouillon.id }}">Reprendre le brouillon</a>
+            <a class="btn btn-secondary" href="/planifier">Planifier une semaine</a>
+            {% else %}
+            <a class="btn btn-primary" href="/planifier">Planifier la semaine</a>
+            {% endif %}
+            <a class="btn btn-secondary" href="/recettes?rapide=1">Idées en 30 min</a>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if jour or suite %}
+    <nav class="ac-suite card" aria-label="Et ensuite">
+        {% if demain %}
+        <a class="ac-ligne" href="/semaine">
+            <span class="ac-ligne-t">Demain</span>
+            <span class="ac-ligne-v">
+                {%- for r in (demain.midi, demain.soir) %}
+                <span class="ac-m"><b>{{ 'Midi' if r.moment == 'midi' else 'Soir' }}</b> <span>{% if r.vide %}{{ 'absent' if r.absent else 'rien de prévu' }}{% else %}{% for p in r.plats %}{{ p.nom_recette | clean_title }}{{ ' & ' if not loop.last }}{% endfor %}{% endif %}</span></span>
+                {%- endfor %}
+            </span>
+            <span class="ac-fleche" aria-hidden="true">›</span>
+        </a>
+        {% endif %}
+        {% if restants %}
+        <a class="ac-ligne" href="/semaine?vue=courses">
+            <span class="ac-ligne-t">Courses</span>
+            <span class="ac-ligne-v">{{ restants }} article{{ 's' if restants > 1 }} à prendre</span>
+            <span class="ac-fleche" aria-hidden="true">›</span>
+        </a>
+        {% endif %}
+        {% if suite %}
+        <a class="ac-ligne" href="{{ '/planning/' ~ brouillon.id if brouillon else '/planifier?du=' ~ suite.iso }}">
+            <span class="ac-ligne-t">À planifier</span>
+            <span class="ac-ligne-v">{{ 'Reprendre le brouillon' if brouillon else 'Rien de prévu à partir du ' ~ suite.libelle }}</span>
+            <span class="ac-fleche" aria-hidden="true">›</span>
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

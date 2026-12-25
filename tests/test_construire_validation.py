@@ -88,7 +88,7 @@ def test_construire_sur_un_brouillon_garde_partage_et_articles(client, monkeypat
         "week_start": "2026-02-02", "draft_id": str(pid), "action": "brouillon",
         "meals": json.dumps([_case(1, "midi", POULET, persons=3),
                              _case(1, "soir", CURRY, persons=3)])}, follow_redirects=False)
-    assert r.headers["location"] == f"/?draft={pid}&saved=1"
+    assert r.headers["location"] == f"/planifier?draft={pid}&saved=1"
     p, data = _planning(pid), _data(pid)
     assert p["week_start"] == "2026-02-02" and p["nb_personnes"] == 3
     assert data["share_token"] == token and [e["nom"] for e in data["courses_extra"]] == ["café"]

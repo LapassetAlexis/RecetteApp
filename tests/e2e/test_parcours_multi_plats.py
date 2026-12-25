@@ -43,7 +43,7 @@ def _qte(page: Page, nom: str):
 
 
 def test_deux_pizzas_un_soir_depuis_le_constructeur(page: Page, server):
-    page.goto(server + "/")
+    page.goto(server + "/planifier")
     periode(page, "2026-12-10", "2026-12-10")
     cle = "1:soir"
     choisir_plat(page, cle, "Pizza 4 fromages", recherche="pizza")
@@ -89,7 +89,7 @@ def test_deux_pizzas_un_soir_depuis_le_constructeur(page: Page, server):
     expect(_qte(page, "Jambon")).to_have_text(re.compile(r"^2 tranche"))
 
     # Rouvert dans le constructeur : les deux plats sont là.
-    page.goto(page.url.split("?")[0].replace("/planning/", "/?planning="))
+    page.goto(page.url.split("?")[0].replace("/planning/", "/planifier?planning="))
     expect(cellule(page, cle).locator(".b-main")).to_have_count(2)
 
 

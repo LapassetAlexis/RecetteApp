@@ -27,16 +27,16 @@ def _semaine_validee(client, monkeypatch):
 def test_planning_validé_rouvert_dans_le_constructeur(client, monkeypatch):
     pid, _, _ = _semaine_validee(client, monkeypatch)
     # ?draft= sur une semaine validée : redirigé vers ?planning= (M09)…
-    r = client.get(f"/?draft={pid}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/?planning={pid}"
+    r = client.get(f"/planifier?draft={pid}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/planifier?planning={pid}"
     # … ?planning= l'ouvre.
-    html = client.get(f"/?planning={pid}").text
+    html = client.get(f"/planifier?planning={pid}").text
     builder = _initial_builder(html)
     assert _draft_id(html) == str(pid)
     assert next(c for c in builder if c["jour"] == 1 and c["moment"] == "midi")["main"]["nom"] == "Poulet"
     # Planning inexistant / id invalide : constructeur vide.
-    assert _initial_builder(client.get("/?planning=99999").text) == []
-    assert _initial_builder(client.get("/?planning=abc").text) == []
+    assert _initial_builder(client.get("/planifier?planning=99999").text) == []
+    assert _initial_builder(client.get("/planifier?planning=abc").text) == []
 
 
 def test_semaine_validee_modifiee_reste_validee(client, monkeypatch):
@@ -71,14 +71,14 @@ def test_enregistrer_semaine_validee_comme_brouillon_reste_validee(client, monke
         "week_start": "2026-01-05", "action": "brouillon", "draft_id": str(pid),
         "meals": json.dumps([_case(1, "midi", poulet, persons=2)]),
     }, follow_redirects=False)
-    assert r.headers["location"] == f"/?planning={pid}&saved=1"
+    assert r.headers["location"] == f"/planifier?planning={pid}&saved=1"
     assert _planning(pid)["valide"] == 1
 
 
 def test_bouton_modifier_sur_la_page_planning(client, monkeypatch):
     pid, _, _ = _semaine_validee(client, monkeypatch)
     html = client.get(f"/planning/{pid}").text
-    assert f'href="/?planning={pid}"' in html and "Modifier dans le constructeur" in html
+    assert f'href="/planifier?planning={pid}"' in html and "Modifier dans le constructeur" in html
 
 
 def test_historique_supprimer_semaine_validee_sans_confirm(client, monkeypatch):
@@ -86,7 +86,7 @@ def test_historique_supprimer_semaine_validee_sans_confirm(client, monkeypatch):
     html = client.get("/historique").text
     valid_part = html.split("Semaines validées", 1)[1]
     assert re.search(rf'class="[^"]*hist-del[^"]*" data-id="{pid}" data-kind="semaine"', valid_part)
-    assert f'href="/?planning={pid}"' in valid_part
+    assert f'href="/planifier?planning={pid}"' in valid_part
     assert 'id="del-modal"' in html and 'role="alertdialog"' in html
     assert "confirm(" not in html
     # Aperçu accessible au toucher : bouton 👁 qui déplie un bloc dans la carte.

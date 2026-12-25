@@ -125,7 +125,7 @@ def test_historique_dates_lisibles_et_liens_du_brouillon(client, monkeypatch):
     assert not re.search(r"Créé le \d{4}-\d{2}-\d{2}", html)
     carte = html[html.index(f'data-card="{pid}"'):]
     carte = carte[:carte.index("</div>\n    </div>")]
-    assert f'href="/?draft={pid}"' in carte and "Reprendre" in carte
+    assert f'href="/planifier?draft={pid}"' in carte and "Reprendre" in carte
     assert f'href="/planning/{pid}"' in carte and "Voir" in carte
 
 

@@ -79,13 +79,13 @@ def test_historique_vide(client):
 
 
 def test_constructeur_modale_et_navigation(client):
-    html = _with_scripts(client, client.get("/").text)
+    html = _with_scripts(client, client.get("/planifier").text)
     assert 'role="dialog"' in html and 'aria-labelledby="pk-title"' in html
     assert "Escape" in html
     assert re.search(r"(?<![\w.])alert\('", html) is None
     assert ">Planifier</a>" in html and ">Générer</a>" not in html
     assert '/static/icon-180.png' in html
-    # Onglet actif « Planifier » sur / uniquement.
+    # Onglet actif « Planifier » sur /planifier uniquement.
     nav = re.search(r'<div class="nav-links">(.*?)</div>', html, re.DOTALL).group(1)
     assert re.search(r'class="active"[^>]*>Planifier<', nav)
     assert not re.search(r'class="active"[^>]*>Historique<', nav)

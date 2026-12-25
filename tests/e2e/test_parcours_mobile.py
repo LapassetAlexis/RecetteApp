@@ -26,11 +26,11 @@ def test_pas_de_defilement_horizontal_en_390(mobile, server):
                         "3:midi": "h1", "4:soir": "g1"})
     pid = semaine_validee(mobile, server, cases, "2026-10-21")
 
-    mobile.goto(server + "/")
+    mobile.goto(server + "/planifier")
     expect(mobile.locator(".b-day-h").first).to_be_visible()
     pas_de_defilement_horizontal(mobile)
 
-    mobile.goto(f"{server}/?planning={pid}")
+    mobile.goto(f"{server}/planifier?planning={pid}")
     ouvrir_jour(mobile, "1:midi")
     expect(mobile.locator('.b-cell[data-key="1:midi"] .b-main')).to_be_visible()
     pas_de_defilement_horizontal(mobile)

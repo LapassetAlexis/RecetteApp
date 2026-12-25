@@ -96,7 +96,7 @@ def test_page_planning_sans_courses_checked(client, monkeypatch):
 
 
 def test_nouveau_planning_libelles(client):
-    html = client.get("/").text
+    html = client.get("/planifier").text
     assert "Valider ma semaine" not in html
     # Lot 7 : libellés courts, l'explication reste dans le title.
     assert 'title="Enregistrer et voir le planning">📅 Enregistrer</button>' in html
@@ -106,14 +106,14 @@ def test_nouveau_planning_libelles(client):
 
 def test_brouillon_rouvert_libelles_de_brouillon(client, monkeypatch):
     pid = _trois_jours(client, monkeypatch)
-    html = client.get(f"/?draft={pid}").text
+    html = client.get(f"/planifier?draft={pid}").text
     assert 'title="Enregistrer et voir le planning">📅 Enregistrer</button>' in html and "edit-banner" not in html
 
 
 def test_semaine_validee_rouverte_bandeau_et_libelles(client, monkeypatch):
     pid = _trois_jours(client, monkeypatch)
     client.post(f"/planning/{pid}/valider")
-    html = client.get(f"/?planning={pid}").text
+    html = client.get(f"/planifier?planning={pid}").text
     assert "Tu modifies la semaine validée du" in html and "<strong>25/11/2026</strong>" in html
     assert 'title="Enregistrer les modifications et voir le planning">✅ Enregistrer</button>' in html
     assert f'<a href="/planning/{pid}" class="btn btn-quiet" id="btn-cancel">Annuler</a>' in html

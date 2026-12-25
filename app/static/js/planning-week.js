@@ -515,4 +515,21 @@
     $('modal-close').addEventListener('click', closeModal);
     $('modal-cancel').addEventListener('click', closeModal);
     document.querySelector('#modal .modal-bg')?.addEventListener('click', closeModal);
+
+    // Lien de l'accueil : `?ajouter=5:soir` ou `?changer=5:soir` ouvre tout de
+    // suite le choix du plat. Le paramètre est retiré de l'adresse : recharger
+    // la page ne rouvre pas la fenêtre.
+    (function () {
+        const url = new URL(location.href);
+        const [jour, m] = (url.searchParams.get('ajouter') || url.searchParams.get('changer') || '').split(':');
+        if (!m) return;
+        const change = url.searchParams.has('changer');
+        url.searchParams.delete('ajouter');
+        url.searchParams.delete('changer');
+        history.replaceState(null, '', url);
+        const cible = change
+            ? [...document.querySelectorAll('.meal-ch')].find(b => b.dataset.moment === m && parseJours(b).includes(Number(jour)))
+            : document.querySelector(`.meal-add[data-jour="${CSS.escape(jour)}"][data-moment="${CSS.escape(m)}"]`);
+        if (cible) cible.click();
+    })();
 })();
