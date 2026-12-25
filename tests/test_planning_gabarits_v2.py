@@ -89,7 +89,7 @@ def test_page_planning_sans_courses_checked(client, monkeypatch):
     pid = _trois_jours(client, monkeypatch)
     html = client.get(f"/planning/{pid}").text
     data = json.loads(re.search(r'id="page-data">(.*?)</script>', html, re.DOTALL).group(1))
-    assert set(data) == {"pid", "day_labels", "partage"} and data["partage"] == ""
+    assert set(data) == {"pid", "day_labels", "partage", "nb_jours", "passes"} and data["partage"] == ""
 
 
 # ── Constructeur : libellés (D1) ──────────────────────────────────────────

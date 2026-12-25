@@ -61,6 +61,19 @@
 
 {% include "partials/_modal_change.html" %}
 
+{# Déplacer un repas : un bouton par créneau, avec ce qui y est prévu. #}
+<div class="sheet" id="move-sheet" role="dialog" aria-modal="true" aria-labelledby="move-t" hidden>
+    <div class="sheet-bg" data-move-close></div>
+    <div class="sheet-box">
+        <div class="sheet-h">
+            <h2 id="move-t">Déplacer vers…</h2>
+            <button type="button" class="btn btn-icon" data-move-close aria-label="Fermer">✕</button>
+        </div>
+        <p class="parts-info" id="move-info"></p>
+        <div class="move-l" id="move-list"></div>
+    </div>
+</div>
+
 {# Parts par plat d'un repas à plusieurs plats (menu « ⋯ » du repas). #}
 <div class="sheet" id="parts-sheet" role="dialog" aria-modal="true" aria-labelledby="parts-t" hidden>
     <div class="sheet-bg" data-parts-close></div>
@@ -81,7 +94,7 @@
 
 {% block scripts %}
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
-<script type="application/json" id="page-data">{{ {"pid": planning.id, "day_labels": day_labels, "partage": shop.jeton} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"pid": planning.id, "day_labels": day_labels, "partage": shop.jeton, "nb_jours": nb_jours | default(7), "passes": jours_vue.passes | map(attribute="jour") | list} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
 <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/planning-week.js?v={{ asset_version }}"></script>

@@ -70,6 +70,8 @@ ROUTES_ATTENDUES = {
     ("POST", "/api/enrich-week/{planning_id}"),
     ("POST", "/api/free-meal/{planning_id}"),
     ("POST", "/api/habitudes"),
+    ("POST", "/api/planning/{planning_id}/annuler"),
+    ("POST", "/api/planning/{planning_id}/deplacer"),
     ("POST", "/api/planning/{planning_id}/repas"),
     ("POST", "/api/propositions"),
     ("POST", "/api/rate/{page_id}"),

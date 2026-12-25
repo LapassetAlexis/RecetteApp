@@ -251,9 +251,9 @@ async def api_planning_meals(planning_id: int, request: Request):
     Corps JSON :
       {"slots": [{"jour": 1-7, "moment": "midi"|"soir", "persons": int?}, ...],
        "action": "set_main" | "add_plat" | "remove_plat" | "set_parts"
-                 | "add_side" | "remove_side",
+                 | "add_side" | "remove_side" | "vider",
        "nom": str,            # recette (plat ou accompagnement) ; inutile pour
-                              # remove_plat et set_parts
+                              # remove_plat, set_parts et vider (repas entier)
        "index": int?,         # plat visé du repas (0 = principal, défaut)
        "parts": [int]?,       # set_parts : parts de chaque plat (1..99), [] = défaut
        "unites": [int]?,      # set_parts : unités des plats à l'unité (1..20, 0 = plat en portions)
@@ -272,7 +272,7 @@ async def api_planning_meals(planning_id: int, request: Request):
     Toutes les mutations sont appliquées en mémoire, la liste de courses est
     régénérée une fois et le planning écrit une seule fois : en cas d'erreur
     (créneau manquant, exception…), rien n'est écrit.
-    Réponse : {"success": true, "liste_courses": [...], "plats": [...]} ;
+    Réponse : {"success": true, "liste_courses": [...], "plats": [...], "annuler": jeton} ;
     erreurs : {"error": "..."} avec un statut 400 (corps invalide),
     404 (planning ou repas introuvable) ou 500."""
     q = parse_meal_body(await lire_json(request))

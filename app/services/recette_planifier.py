@@ -1,14 +1,15 @@
 """Ajout d'une recette au planning depuis sa fiche : brouillons proposés par
-la modale « Ajouter au planning », brouillon neuf d'un jour, placement dans un
+la modale « Ajouter au planning », semaines validées pas encore finies, brouillon neuf d'un jour, placement dans un
 créneau (une seule écriture du planning, sous son verrou)."""
 
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 from app.deps import BASE_SERVINGS, db, notion
-from app.services.planning import attach_label, day_labels
+from app.services.planning import attach_label, day_labels, nb_jours_periode
 from app.services.planning_batch import apply_meals_batch
+from app.services.planning_vues import terminee, titre_court
 from app.services.recettes import positive
 from app.services.repas import repas_par_creneau
 from app.services.shopping import refresh_shopping_and_save
@@ -36,10 +37,34 @@ def draft_choices(drafts: list[dict]) -> list[dict]:
     return out
 
 
-async def draft_choices_safe() -> list[dict]:
-    """Brouillons de la modale, liste vide si la base est illisible."""
+def _nb_jours(planning: dict) -> int:
     try:
-        return draft_choices(await db.list_drafts())
+        return nb_jours_periode(json.loads(planning.get("data_json") or "{}"))
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        return 7
+
+
+def semaine_choices(valides: list[dict], today: date) -> list[dict]:
+    """Semaines validées pas encore finies, la plus proche d'abord : mêmes
+    clés que `draft_choices`, plus `valide`, sans les jours déjà passés."""
+    out = []
+    for p in sorted(valides, key=lambda p: p.get("week_start") or ""):
+        debut, nb = p.get("week_start") or "", _nb_jours(p)
+        if not debut or terminee(debut, nb, today):
+            continue
+        (c,) = draft_choices([p])
+        jour1 = date.fromisoformat(debut)
+        c["days"] = [d for d in c["days"] if d["jour"] <= nb and jour1 + timedelta(days=d["jour"] - 1) >= today]
+        out.append({**c, "label": titre_court(debut, nb), "valide": True})
+    return out
+
+
+async def draft_choices_safe() -> list[dict]:
+    """Semaines validées en cours ou à venir, puis brouillons ; liste vide si la
+    base est illisible."""
+    try:
+        return (semaine_choices(await db.list_plannings(limit=20), date.today())
+                + draft_choices(await db.list_drafts()))
     except Exception as e:
         logger.warning(f"Lecture des brouillons échouée: {e}")
         return []
@@ -56,7 +81,8 @@ async def new_draft(start: str, persons: int) -> int:
 
 
 async def planifier(page_id: str, body: dict) -> dict:
-    """Place une recette dans un brouillon : `planning_id` + `jour` (1-7) +
+    """Place une recette dans une semaine (brouillon, ou validée et pas
+    finie) : `planning_id` + `jour` (1-7) +
     `moment`, ou (`planning_id` absent ou « new ») un nouveau brouillon d'un
     jour démarrant à `date` (AAAA-MM-JJ, défaut aujourd'hui). Le plat du
     créneau est créé ou remplacé (même règle que POST /api/planning/{id}/meals,
@@ -89,8 +115,8 @@ async def planifier(page_id: str, body: dict) -> dict:
         planning_id = await new_draft(start.isoformat(), positive(body.get("persons"), BASE_SERVINGS))
 
     def mutate(planning: dict, data: dict) -> str | None:
-        if planning.get("valide"):
-            return "Brouillon introuvable"
+        if planning.get("valide") and terminee(planning.get("week_start"), nb_jours_periode(data), date.today()):
+            return "Cette semaine est terminée : choisis-en une autre."
         return apply_meals_batch(planning, data, [slot], "set_main", recette["nom"],
                                  resolved=recette)
 
@@ -103,10 +129,13 @@ async def planifier(page_id: str, body: dict) -> dict:
     if res.get("error"):
         if nouveau:
             await db.delete_planning(planning_id)
-        return {"error": "Brouillon introuvable" if res["error"] == "Planning introuvable"
+        return {"error": "Semaine introuvable" if res["error"] == "Planning introuvable"
                 else res["error"]}
     planning = await db.get_planning_with_recipes(planning_id) or {}
     # Entrée à jour de la modale (créneaux occupés, nouveau brouillon).
-    draft = draft_choices([{"id": planning_id, "week_start": planning.get("week_start", ""),
-                             "data_json": planning.get("data_json") or "{}"}])[0]
-    return {"success": True, "planning_id": planning_id, "url": f"/planifier?draft={planning_id}", "draft": draft}
+    ligne = {"id": planning_id, "week_start": planning.get("week_start", ""),
+             "data_json": planning.get("data_json") or "{}"}
+    valide = bool(planning.get("valide"))
+    draft = (semaine_choices([ligne], date.today()) if valide else draft_choices([ligne]))[0]
+    return {"success": True, "planning_id": planning_id, "draft": draft, "annuler": "" if nouveau else res["annuler"],
+            "url": f"/planning/{planning_id}" if valide else f"/planifier?draft={planning_id}"}

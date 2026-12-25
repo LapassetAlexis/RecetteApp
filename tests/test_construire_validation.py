@@ -213,16 +213,16 @@ def test_planifier_parametres_invalides_ne_cree_rien(client, monkeypatch):
     assert _nb_plannings() == 0
 
 
-def test_planifier_semaine_validee_refusee(client, monkeypatch):
+def test_planifier_semaine_terminee_refusee(client, monkeypatch):
     _fiche(monkeypatch)
     pid = _construire(client, [_case(1, "midi", POULET, persons=2)])
     asyncio.run(main.db.mark_planning_valid(pid))
     avant = _planning(pid)["data_json"]
     r = asyncio.run(planifier("c1", {"planning_id": pid, "jour": 1, "moment": "soir"}))
-    assert r == {"error": "Brouillon introuvable"}
+    assert "terminée" in r["error"]
     assert _planning(pid)["data_json"] == avant
     assert asyncio.run(planifier("c1", {"planning_id": 999, "jour": 1, "moment": "soir"})) \
-        == {"error": "Brouillon introuvable"}
+        == {"error": "Semaine introuvable"}
 
 
 def test_planifier_remplace_avec_les_convives_demandes(client, monkeypatch):

@@ -76,10 +76,10 @@
         loadAlternatives();
     }
     async function addPlat(slot, nom) {
-        if (await batchMeals([slot], 'add_plat', nom)) window.location.reload();
+        if (await batchMeals([slot], 'add_plat', nom)) recharger('Plat ajouté');
     }
-    async function platAction(slot, action, extra) {
-        if (await batchMeals([slot], action, '', extra)) window.location.reload();
+    async function platAction(slot, action, extra, msg) {
+        if (await batchMeals([slot], action, '', extra)) recharger(msg);
     }
     function openSidePicker(slot, replace, entree) {
         sideMode = true; sideEntree = !!entree; addMode = false; platMode = false; sideSlot = slot; sideReplace = replace || null;
@@ -89,6 +89,44 @@
         $('alt-list').innerHTML = '<p class="empty">⏳</p>';
         loadAlternatives();
     }
+    // Après une modification : la page se recharge au même endroit, puis dit ce
+    // qui a changé, avec « Annuler ». `jeton` : rendu par le serveur.
+    let jeton = '';
+    const SUITE = 'semaine-suite';
+    // Premier jour visible et sa hauteur à l'écran : les idées des cases vides
+    // arrivent après la page, une simple distance depuis le haut tomberait à côté.
+    const joursAffiches = () => [...document.querySelectorAll('.week-list .pl-day')].filter(j => j.offsetParent);
+    function repere() {
+        const i = joursAffiches().findIndex(j => j.getBoundingClientRect().bottom > 80);
+        return i < 0 ? null : {i, haut: joursAffiches()[i].getBoundingClientRect().top};
+    }
+    function recharger(msg) {
+        try {
+            sessionStorage.setItem(SUITE, JSON.stringify({pid, msg, jeton, y: window.scrollY,
+                h: document.documentElement.scrollHeight, repere: repere(), passes: !!document.querySelector('.pl-passes[open]')}));
+        } catch (e) { /* stockage plein ou refusé : rechargement simple */ }
+        window.addEventListener('pagehide', () => { history.scrollRestoration = 'manual'; });   // elle se replace seule
+        window.location.reload();
+    }
+    async function annuler(j) {
+        try {
+            const d = await postJson(`/api/planning/${pid}/annuler`, {jeton: j});
+            if (d.success) { jeton = ''; recharger('C\'est annulé'); return; }
+            toast(d.error || 'Erreur', 'error');
+        } catch (e) { toast('Pas de réseau : rien n\'a été annulé.', 'error'); }
+    }
+    (function () {
+        let s = null;
+        try { s = JSON.parse(sessionStorage.getItem(SUITE) || 'null'); sessionStorage.removeItem(SUITE); } catch (e) { /* rien */ }
+        if (!s || s.pid !== pid) return;
+        window.addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; }, {once: true});
+        const passes = document.querySelector('.pl-passes');
+        if (passes && s.passes) passes.open = true;
+        document.body.style.minHeight = s.h + 'px';   // même hauteur : on peut rester en bas de page
+        const jour = s.repere && joursAffiches()[s.repere.i];
+        window.scrollTo({top: jour ? window.scrollY + jour.getBoundingClientRect().top - s.repere.haut : s.y, behavior: 'instant'});
+        toast(s.msg, 'success', s.jeton ? {label: 'Annuler', onClick: () => annuler(s.jeton)} : null);
+    })();
     // Édition groupée : UNE requête pour tous les créneaux (jours fusionnés,
     // sélection multiple) ; le serveur applique tout ou rien.
     // sel = [{jours:[...], m}] ; extra = champs en plus (ex. remplace).
@@ -96,7 +134,7 @@
         const slots = toSlots(sel);
         try {
             const d = await postJson(`/api/planning/${pid}/meals`, Object.assign({slots, action, nom}, extra || {}));
-            if (d.success) return true;
+            if (d.success) { jeton = d.annuler || ''; return true; }
             toast(d.error || 'Erreur lors de la modification', 'error');
         } catch (e) { toast('Erreur réseau', 'error'); }
         return false;
@@ -104,10 +142,10 @@
     // Depuis le picker : ➕ append ; ↻ remplace (retire l'ancien puis ajoute).
     async function setSide(slot, nom) {
         const extra = sideReplace ? {remplace: sideReplace, entree: sideEntree} : null;
-        if (await batchMeals([slot], 'add_side', nom, extra)) window.location.reload();
+        if (await batchMeals([slot], 'add_side', nom, extra)) recharger(sideReplace ? 'Accompagnement changé' : 'Accompagnement ajouté');
     }
     async function removeSide(slot, nom) {
-        if (await batchMeals([slot], 'remove_side', nom)) window.location.reload();
+        if (await batchMeals([slot], 'remove_side', nom)) recharger('Accompagnement retiré');
     }
 
     // ── Alternatives (modale) ──────────────────────────────────────────
@@ -194,7 +232,7 @@
     }
     async function replaceMeals(n) {
         $('alt-list').innerHTML = '<p class="empty">⏳ Mise à jour...</p>';
-        if (await batchMeals(selection, 'set_main', n, changeIndex ? {index: changeIndex} : null)) window.location.reload();
+        if (await batchMeals(selection, 'set_main', n, changeIndex ? {index: changeIndex} : null)) recharger(addMode ? 'Repas ajouté' : 'Plat changé');
         else loadAlternatives();
     }
 
@@ -265,7 +303,7 @@
         // Créneau vide : `set_main` avec un nom hors catalogue = repas libre.
         if (addMode) {
             this.disabled = true; this.textContent = '⏳ Ajout...';
-            if (await batchMeals(selection, 'set_main', nom)) { window.location.reload(); return; }
+            if (await batchMeals(selection, 'set_main', nom)) { recharger('Repas ajouté'); return; }
             this.disabled = false; this.textContent = 'Ajouter';
             return;
         }
@@ -273,7 +311,7 @@
         // Une requête pour tous les jours (case fusionnée, sélection) : une
         // seule recette créée, appliquée à tous les créneaux ou à aucun.
         const ok = await postCreation(`/api/free-meal/${pid}`, {slots: toSlots(selection), nom, ingredients}, 'Erreur repas libre');
-        if (ok) { toast('Repas libre créé ✓', 'success'); window.location.reload(); }
+        if (ok) { jeton = ''; recharger('Repas libre créé'); }
         else { this.disabled = false; this.textContent = 'Créer et placer'; }
     }
 
@@ -289,7 +327,7 @@
         const slot = sideMode ? 'accompagnement' : 'plat';
         this.disabled = true; this.textContent = '⏳ Création...';
         const ok = await postCreation(`/api/brique/${pid}`, {slots: toSlots(slots), slot, nom, base, quantite, unite}, 'Erreur brique');
-        if (ok) { toast('Brique créée ✓', 'success'); window.location.reload(); }
+        if (ok) { jeton = ''; recharger('Brique créée'); }
         else { this.disabled = false; this.textContent = 'Créer et placer'; }
     }
 
@@ -380,15 +418,79 @@
     document.querySelectorAll('.side-ch').forEach(b => b.onclick = function () { openSidePicker(slotOf(this), this.dataset.nom, this.dataset.entree); });
     // Soupe avant le plat : la fiche habituelle si elle existe (serveur).
     document.querySelectorAll('.soupe-add').forEach(b => b.onclick = async function () {
-        if (await batchMeals([slotOf(this)], 'add_side', 'Soupe', {entree: true})) window.location.reload();
+        if (await batchMeals([slotOf(this)], 'add_side', 'Soupe', {entree: true})) recharger('Soupe ajoutée');
     });
     document.querySelectorAll('.side-rm').forEach(b => b.onclick = function () { removeSide(slotOf(this), this.dataset.nom); });
     // Plusieurs plats : ajouter, retirer, parts d'un plat (− / +).
     document.querySelectorAll('.plat-add').forEach(b => b.onclick = function () { openPlatPicker(slotOf(this)); });
     document.querySelectorAll('.plat-rm').forEach(b => b.onclick = function () {
-        platAction(slotOf(this), 'remove_plat', {index: Number(this.dataset.i)});
+        platAction(slotOf(this), 'remove_plat', {index: Number(this.dataset.i)}, 'Plat retiré');
     });
     document.querySelectorAll('.plat-parts-open').forEach(b => b.onclick = function () { openParts(this); });
+
+    // ── Retirer ou déplacer un repas entier ─────────────────────────────
+    document.querySelectorAll('.meal-rm').forEach(b => b.onclick = function () {
+        const slot = slotOf(this);
+        platAction(slot, 'vider', null, slot.jours.length > 1 ? `Repas retiré (${slot.jours.length} jours)` : 'Repas retiré');
+    });
+    const noms = cell => [...cell.querySelectorAll('.meal-name')].map(n => n.textContent.trim()).join(' & ');
+    // Ce qui est prévu dans un créneau (lu dans la grille, toujours complète).
+    function prevu(jour, m) {
+        const cell = [...document.querySelectorAll('.week-wrapper .meal[data-jours]')]
+            .find(c => c.dataset.moment === m && parseJours(c).includes(jour));
+        return cell ? noms(cell) : '';
+    }
+    let moveHandle = null;
+    function openMove(item) {
+        const cell = item.closest('.meal');
+        const de = {jour: Number(cell.dataset.jour || parseJours(cell)[0]), moment: cell.dataset.moment};
+        const jourDate = j => dayLong(j) + ' ' + ((DAY_LABELS[j - 1] || {}).date || '');
+        $('move-info').textContent = `« ${noms(cell)} », ${jourDate(de.jour).trim()} ${de.moment}. `
+            + 'Si la place est prise, les deux repas s\'échangent.';
+        const passes = DATA.passes || [];
+        const jours = Array.from({length: DATA.nb_jours || 7}, (_, i) => i + 1)
+            .filter(j => !passes.includes(j) || j === de.jour);
+        $('move-list').replaceChildren(...jours.map(j => {
+            const row = document.createElement('div');
+            row.className = 'move-j';
+            const h = document.createElement('h3');
+            h.textContent = jourDate(j);
+            row.append(h, ...['midi', 'soir'].map(m => {
+                const ici = j === de.jour && m === de.moment, nom = prevu(j, m);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'move-b' + (nom ? '' : ' move-libre');
+                b.disabled = ici;
+                const lib = document.createElement('small');
+                lib.textContent = m === 'midi' ? 'Midi' : 'Soir';
+                const quoi = document.createElement('span');
+                quoi.textContent = ici ? 'Ici' : (nom || 'Libre');
+                b.append(lib, quoi);
+                b.addEventListener('click', () => move(de, {jour: j, moment: m}, nom, jourDate(j)));
+                return b;
+            }));
+            return row;
+        }));
+        const sheet = $('move-sheet');
+        moveHandle = modal(sheet, {initialFocus: '[data-move-close].btn',
+            onClose: () => { sheet.hidden = true; moveHandle = null; }});
+    }
+    async function move(de, vers, nom, libelle) {
+        const boutons = [...$('move-list').querySelectorAll('button:not(:disabled)')];
+        boutons.forEach(b => { b.disabled = true; });
+        try {
+            const d = await postJson(`/api/planning/${pid}/deplacer`, {de, vers});
+            if (d.success) {
+                jeton = d.annuler || '';
+                recharger(nom ? 'Repas échangés' : `Déplacé à ${libelle.trim().toLowerCase()} ${vers.moment}`);
+                return;
+            }
+            toast(d.error || 'Erreur', 'error');
+        } catch (e) { toast('Pas de réseau : rien n\'a bougé.', 'error'); }
+        boutons.forEach(b => { b.disabled = false; });
+    }
+    document.querySelectorAll('.meal-move').forEach(b => b.onclick = function () { openMove(this); });
+    document.querySelectorAll('[data-move-close]').forEach(b => b.addEventListener('click', () => moveHandle && moveHandle.close()));
 
     // ── Parts par plat (feuille) : un compteur par plat, une seule requête ──
     let partsSlot = null, partsHandle = null, partsUnitesSeules = false;
@@ -454,7 +556,7 @@
     async function saveParts(parts, unites = []) {
         const btn = $('parts-ok');
         btn.disabled = true;
-        if (await batchMeals([partsSlot], 'set_parts', '', {parts, unites})) { window.location.reload(); return; }
+        if (await batchMeals([partsSlot], 'set_parts', '', {parts, unites})) { recharger('Quantités changées'); return; }
         btn.disabled = false;
     }
     // Plats à l'unité : leurs unités (0 pour un plat en portions) ; leurs

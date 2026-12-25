@@ -1,8 +1,8 @@
 // Fiche recette : « 📅 Ajouter au planning ».
 //
-// Modale : choix d'un brouillon (ou « Nouveau brouillon » démarrant à une
-// date), du jour et du moment, puis POST /api/recette/{id}/planifier.
-// Données serveur (#page-data) : {recette_id, drafts: [{id, label,
+// Modale : choix d'une semaine validée pas finie ou d'un brouillon (ou « Autre
+// date » : nouveau brouillon), du jour et du moment, puis POST /api/recette/{id}/planifier.
+// Données serveur (#page-data) : {recette_id, drafts: [{id, label, valide,
 // days: [{jour, label}], occupied: {"jour:moment": nom}}]}.
 (function () {
     'use strict';
@@ -31,11 +31,12 @@
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     };
     const currentDraft = () => drafts.find(d => String(d.id) === draftSel.value);
+    const fermer = document.getElementById('plan-cancel');
     const momentSel = document.getElementById('plan-moment');
     const moment = () => momentSel.value || 'midi';
 
     // Jours du brouillon choisi, ou date libre pour un nouveau brouillon.
-    function refreshDays() {
+    function refreshDays(auto) {
         const d = currentDraft();
         const keep = daySel.value;
         dayGroup.hidden = !d;
@@ -47,7 +48,10 @@
             o.textContent = day.label;
             daySel.appendChild(o);
         });
-        if (keep && daySel.querySelector(`option[value="${keep}"]`)) daySel.value = keep;
+        // Premier jour où ce moment est libre : le cas courant ne demande qu'un geste.
+        const libre = d && d.days.find(day => !(d.occupied || {})[`${day.jour}:${moment()}`]);
+        if (libre) daySel.value = libre.jour;
+        if (keep && !auto && daySel.querySelector(`option[value="${keep}"]`)) daySel.value = keep;
         refreshWarn();
     }
 
@@ -59,6 +63,7 @@
         warn.textContent = nom ? `Ce créneau contient « ${nom} » : il sera remplacé.` : '';
     }
 
+    const libelle = d => d.label + (d.valide ? '' : ' (brouillon)');
     // Met à jour (ou ajoute en tête) le brouillon renvoyé par le serveur et le
     // sélectionne : un second ajout voit les créneaux à jour.
     function upsertDraft(d) {
@@ -67,12 +72,12 @@
         if (i >= 0) {
             drafts[i] = d;
             const opt = draftSel.querySelector(`option[value="${d.id}"]`);
-            if (opt) opt.textContent = d.label;
+            if (opt) opt.textContent = libelle(d);
         } else {
             drafts.unshift(d);
             const o = document.createElement('option');
             o.value = d.id;
-            o.textContent = d.label;
+            o.textContent = libelle(d);
             draftSel.insertBefore(o, draftSel.firstChild);
         }
         draftSel.value = String(d.id);
@@ -84,7 +89,8 @@
     function open() {
         if (!dateInput.value) dateInput.value = today();
         done.hidden = true;
-        refreshDays();
+        fermer.textContent = 'Annuler';
+        refreshDays(true);
         handle = window.Common.modal(modal, {
             initialFocus: draftSel,
             onClose: () => { handle = null; },
@@ -96,7 +102,7 @@
     document.getElementById('plan-x')?.addEventListener('click', close);
     document.getElementById('plan-cancel')?.addEventListener('click', close);
     modal.querySelector('.modal-bg')?.addEventListener('click', close);
-    draftSel.addEventListener('change', refreshDays);
+    draftSel.addEventListener('change', () => refreshDays(true));
     daySel.addEventListener('change', refreshWarn);
     momentSel.addEventListener('change', refreshWarn);
 
@@ -112,11 +118,24 @@
         try {
             const r = await postJson(`/api/recette/${encodeURIComponent(data.recette_id)}/planifier`, body);
             if (r.success) {
+                const avant = d;
                 upsertDraft(r.draft);
                 doneText.textContent = `Ajoutée à « ${(r.draft || {}).label || 'brouillon'} ».`;
                 doneLink.href = r.url || `/planifier?draft=${r.planning_id}`;
                 done.hidden = false;
-                window.toast?.('Ajoutée au brouillon', 'success');
+                warn.hidden = true;   // le plat « à remplacer » est maintenant celui-ci
+                fermer.textContent = 'Fermer';
+                const annuler = r.annuler && {label: 'Annuler', onClick: async () => {
+                    try {
+                        const a = await postJson(`/api/planning/${r.planning_id}/annuler`, {jeton: r.annuler});
+                        if (!a.success) { window.toast(a.error || 'Erreur', 'error'); return; }
+                        if (avant) upsertDraft(avant);
+                        done.hidden = true;
+                        fermer.textContent = 'Annuler';
+                        window.toast('Ajout annulé', 'success');
+                    } catch (err) { window.toast('Pas de réseau : rien n\'a été annulé.', 'error'); }
+                }};
+                window.toast?.('Recette ajoutée', 'success', annuler);
                 doneLink.focus();
             } else {
                 window.toast?.(r.error || 'Erreur', 'error');

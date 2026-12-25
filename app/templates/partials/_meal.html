@@ -59,6 +59,8 @@
             <button type="button" class="menu-item side-rm" role="menuitem" data-nom="{{ acc.nom_recette }}">✕ Retirer « {{ acc.nom_recette | clean_title }} »</button>
             {% endfor %}
             {% if link and not multi %}<a class="menu-item" role="menuitem" href="{{ link }}"{% if not plat.notion_id %} target="_blank" rel="noopener"{% endif %}>📖 Ouvrir la recette</a>{% endif %}
+            <button type="button" class="menu-item meal-move" role="menuitem">⇄ Déplacer ce repas</button>
+            <button type="button" class="menu-item menu-item-danger meal-rm" role="menuitem">✕ Retirer ce repas</button>
         </div>
     </div>
     {# Repas en deux temps : la soupe, puis le plat ou les restes. #}

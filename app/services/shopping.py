@@ -9,7 +9,7 @@ import json
 import logging
 
 from app.deps import BASE_SERVINGS, db
-from app.services import restes, sous_recettes, store, unites
+from app.services import repas_deplacer, restes, sous_recettes, store, unites
 from app.services.planning import nb_jours_periode, per_day_list, plat_accompagnements
 from app.services.planning_builder import builder_from_plats
 from app.services.repas import entier, parts_par_defaut, repas_par_creneau
@@ -152,21 +152,27 @@ async def refresh_shopping(planning: dict, planning_data: dict) -> dict:
     return {"success": True, "liste_courses": liste_courses, "plats": plats}
 
 
-async def refresh_shopping_and_save(planning_id: int, mutate=None) -> dict:
+async def refresh_shopping_and_save(planning_id: int, mutate=None, annulable: bool = True) -> dict:
     """Modifie les repas d'un planning puis régénère et enregistre, sous verrou.
 
     `mutate(planning, data)` (synchrone ou asynchrone, sans appel à Notion)
     modifie `data["plats"]` en place et renvoie un message d'erreur, ou None.
     En cas d'erreur, rien n'est écrit. `data_json` et `planning_recipes` sont
-    écrits ensemble. Renvoie la réponse standard, ou {"error": …}."""
+    écrits ensemble. Renvoie la réponse standard, ou {"error": …}. Après une
+    modification `annulable`, `annuler` y porte le jeton à renvoyer pour revenir
+    en arrière (POST /api/planning/{id}/annuler)."""
     async def fn(planning: dict, data: dict):
+        avant = repas_deplacer.photo(data)
         if mutate is not None:
             erreur = mutate(planning, data)
             if inspect.isawaitable(erreur):
                 erreur = await erreur
             if erreur:
                 return store.NoWrite({"error": erreur})
-        return await refresh_shopping(planning, data)
+        res = await refresh_shopping(planning, data)
+        if mutate is not None and annulable:
+            res["annuler"] = repas_deplacer.retenir(data, avant)
+        return res
 
     data, res = await store.update_planning(planning_id, fn, recipes=True)
     if data is None:

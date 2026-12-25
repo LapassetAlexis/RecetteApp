@@ -15,12 +15,13 @@ from app.services.planning import (
 from app.services.profils import Catalogue
 from app.services.proteines import par_part
 from app.services.repas import convives_du_repas, repartir, repas_par_creneau
+from app.services.repas_deplacer import vider
 from app.services.unites import UNITES_MAX
 from app.text_utils import parse_ingredient_line
 
-MEAL_ACTIONS = ("set_main", "add_side", "remove_side", "add_plat", "remove_plat", "set_parts")
+MEAL_ACTIONS = ("set_main", "add_side", "remove_side", "add_plat", "remove_plat", "set_parts", "vider")
 # Actions qui ne portent pas de nom de recette (plat visé par `index`).
-SANS_NOM = ("remove_plat", "set_parts")
+SANS_NOM = ("remove_plat", "set_parts", "vider")
 PARTS_MAX = 99
 
 
@@ -137,6 +138,7 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
       fois possible) ; les convives se répartissent sur les plats ;
     - remove_plat : retire le plat n° `index` (un repas garde au moins un
       plat ; le suivant hérite des accompagnements du principal) ;
+    - vider : retire tout le repas, la case redevient libre ;
     - set_parts : parts de chaque plat du repas (`parts`, une par plat), ou
       parts par défaut si `parts` est vide ; `unites` (une valeur par plat,
       0 = plat en portions) : nombre de pizzas des plats à l'unité ;
@@ -146,6 +148,8 @@ def apply_meals_batch(planning: dict, data: dict, slots: list[dict], action: str
     - remove_side : retire l'accompagnement `nom`.
     Toutes les actions sauf set_main exigent un repas existant dans chaque
     créneau."""
+    if action == "vider":
+        return vider(data, slots)
     plats = data.setdefault("plats", [])
     repas = repas_par_creneau(plats)
     if action != "set_main" and any((s["jour"], s["moment"]) not in repas for s in slots):
