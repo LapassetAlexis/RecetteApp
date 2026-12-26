@@ -42,7 +42,14 @@
         } catch (e) { stockage = false; }
     }
     async function postCheck(item, checked) {
-        const d = await postJson(`/api/shopping-check/${pid}`, {item, checked});
+        // Sans réponse au bout de 10 s : comme une coupure, la file repart plus tard.
+        const stop = new AbortController();
+        const delai = setTimeout(() => stop.abort(), 10000);
+        let d;
+        try {
+            d = await requestJson(`/api/shopping-check/${pid}`, {method: 'POST', body: {item, checked}, signal: stop.signal});
+        } finally { clearTimeout(delai); }
+        if (stop.signal.aborted) throw new Error('Pas de réponse');   // coupé pendant la lecture de la réponse
         if (!d.success) throw Object.assign(new Error(d.error || 'Erreur serveur'), {refus: true});
     }
     function enqueue(item, checked) {
