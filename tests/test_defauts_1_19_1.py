@@ -188,6 +188,8 @@ def test_lecture_commencee_avant_une_ecriture_n_est_pas_gardee(monkeypatch):
 
 @pytest.mark.parametrize("ligne, attendu", [
     ("1 000 g de farine", ("farine", "1000", "g")),
+    ("1 000 grammes de farine", ("farine", "1000", "g")),
+    ("1 000 gr de farine", ("farine", "1000", "g")),
     ("1\u202f500 ml de lait", ("lait", "1500", "ml")),
     ("farine : 1 000 g", ("farine", "1000", "g")),
     ("1 1/2 l de lait", ("lait", "1.5", "l")),

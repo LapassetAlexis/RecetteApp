@@ -185,7 +185,8 @@ _QTY_UF_RE = re.compile(rf"^(?P<uf>{_UF})")
 _QTY_SIMPLE_RE = re.compile(rf"^(?P<n>{_SIMPLE_NUM})")
 # Espace des milliers : « 1 000 g », ou espace fine insécable « 1 500 g ». Avec une espace
 # ordinaire, « 1 500 g » reste ambigu (un paquet de 500 g ?) : pas touché.
-_MILLIERS_RE = re.compile(r"^(\d{1,3})(?:\s(?=000\s*(?:g|mg|ml)\b)|\u202f(?=\d{3}\s*(?:g|mg|ml)\b))", re.IGNORECASE)
+_MASSE = r"(?:g|grs?|grammes?|mg|ml)\b"
+_MILLIERS_RE = re.compile(rf"^(\d{{1,3}})(?:\s(?=000\s*{_MASSE})|\u202f(?=\d{{3}}\s*{_MASSE}))", re.IGNORECASE)
 
 
 # « Levure boulangère sèche: 1 g » : nom, deux-points, quantité en fin de ligne.
