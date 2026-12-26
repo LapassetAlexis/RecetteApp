@@ -183,6 +183,9 @@ _QTY_MIXED_RE = re.compile(r"^(?P<int>\d+)\s+(?P<num>\d+)/(?P<den>\d+)(?![\d/.,]
 _QTY_MIXED_UF_RE = re.compile(rf"^(?P<int>\d+)\s*(?P<uf>{_UF})")
 _QTY_UF_RE = re.compile(rf"^(?P<uf>{_UF})")
 _QTY_SIMPLE_RE = re.compile(rf"^(?P<n>{_SIMPLE_NUM})")
+# Espace des milliers : « 1 000 g », ou espace fine insécable « 1 500 g ». Avec une espace
+# ordinaire, « 1 500 g » reste ambigu (un paquet de 500 g ?) : pas touché.
+_MILLIERS_RE = re.compile(r"^(\d{1,3})(?:\s(?=000\s*(?:g|mg|ml)\b)|\u202f(?=\d{3}\s*(?:g|mg|ml)\b))", re.IGNORECASE)
 
 
 # « Levure boulangère sèche: 1 g » : nom, deux-points, quantité en fin de ligne.
@@ -195,6 +198,7 @@ def _split_leading_qty(s: str) -> tuple[str, str]:
     « 1 1/2 l » -> ("1.5", "l") ; « ½ citron » -> ("1/2", "citron") ;
     « 2-3 carottes » -> ("3", "carottes") ; « 1,5 kg » -> ("1.5", "kg").
     """
+    s = _MILLIERS_RE.sub(r"\1", s)
     m = _QTY_RANGE_RE.match(s)
     if m:
         return m.group("hi").replace(",", "."), s[m.end():].strip()

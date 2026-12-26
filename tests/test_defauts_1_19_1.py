@@ -13,6 +13,7 @@ from app.notion_client import NotionClient
 from app.services import coursesu
 from app.services.backup import ingredients_from_text
 from app.services.enrichissement import enrich_one
+from app.text_utils import parse_ingredient_line
 from tests.aides import _case, _construire, _recipe
 
 
@@ -180,3 +181,20 @@ def test_lecture_commencee_avant_une_ecriture_n_est_pas_gardee(monkeypatch):
         await lecture
         return await nc.get_all_recipes()
     assert asyncio.run(go()) == ["ancienne", "nouvelle"]
+
+
+# ── Quantités ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("ligne, attendu", [
+    ("1 000 g de farine", ("farine", "1000", "g")),
+    ("1\u202f500 ml de lait", ("lait", "1500", "ml")),
+    ("farine : 1 000 g", ("farine", "1000", "g")),
+    ("1 1/2 l de lait", ("lait", "1.5", "l")),
+    ("2 125 g de mozzarella", ("125 g de mozzarella", "2", "")),   # deux boules : inchangé
+    ("1 200", ("200", "1", "")),
+])
+def test_espace_des_milliers(ligne, attendu):
+    """« 1 000 g de farine » devenait 1 × « 000 g de farine »."""
+    i = parse_ingredient_line(ligne)
+    assert (i["nom"], i["quantite"], i["unite"]) == attendu
