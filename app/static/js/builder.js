@@ -1,4 +1,4 @@
-// Constructeur de planning (page « / ») : état, grille, groupes de midis,
+// Constructeur de planning (page « /planifier ») : état, grille, groupes de midis,
 // période « Du / Au », sérialisation et envoi du formulaire.
 // Données serveur lues dans #page-data : {builder, saved, valide, nb_jours}.
 //
