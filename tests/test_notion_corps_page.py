@@ -73,6 +73,19 @@ def test_suppression_refusee_est_signalee():
         _run(handler, lambda nc: nc.rewrite_recipe_body("p1", "Rôtir."))
 
 
+def test_une_suppression_refusee_n_arrete_pas_les_autres():
+    # Sinon toutes les anciennes étapes restaient en double avec les nouvelles.
+    normal, restants, _ = _page([_block("numbered_list_item", t) for t in ("A.", "B.", "C.")])
+
+    def handler(req):
+        if req.method == "DELETE" and req.url.path.endswith("/A."):
+            return httpx.Response(500, json={})
+        return normal(req)
+    with pytest.raises(httpx.HTTPStatusError):
+        _run(handler, lambda nc: nc.rewrite_recipe_body("p1", "Rôtir."))
+    assert restants == ["A."]
+
+
 def test_bloc_deja_supprime_n_est_pas_une_erreur():
     handler, _, ajouts = _page([_block("numbered_list_item", "Cuire.")], delete=404)
     _run(handler, lambda nc: nc.rewrite_recipe_body("p1", "Rôtir."))

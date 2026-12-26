@@ -517,10 +517,16 @@ class NotionClient:
         if blocks is None:
             raise httpx.HTTPError(f"Page {page_id} illisible : étapes non réécrites")
         res = await self.append_instructions(page_id, instructions_text)
-        for bid in blocs_a_reecrire(blocks):
-            resp = await self._http().delete(f"{BASE_URL}/blocks/{bid}", headers=self._headers, timeout=30)
-            if resp.status_code != 404:   # 404 : déjà supprimé
-                resp.raise_for_status()
+        echec: httpx.HTTPStatusError | None = None
+        for bid in blocs_a_reecrire(blocks):   # un refus n'arrête pas les suppressions suivantes
+            try:
+                resp = await self._http().delete(f"{BASE_URL}/blocks/{bid}", headers=self._headers, timeout=30)
+                if resp.status_code != 404:   # 404 : déjà supprimé
+                    resp.raise_for_status()
+            except httpx.HTTPStatusError as e:   # réseau coupé : levé tout de suite
+                echec = echec or e
+        if echec:
+            raise echec
         return res
 
     async def update_recipe_url(self, page_id: str, url: str) -> dict[str, Any]:
