@@ -47,7 +47,8 @@ from app.services.coursesu_texte import (
 
 logger = logging.getLogger(__name__)
 
-MAX_ARTICLES = 40   # articles cherchés automatiquement, et lignes par remplissage
+MAX_ARTICLES = 40          # articles cherchés automatiquement
+MAX_LIGNES_PANIER = 200    # lignes par remplissage (envoyées par lots)
 
 
 # ── Tâches de fond ───────────────────────────────────────────────────

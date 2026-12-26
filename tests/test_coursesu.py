@@ -379,6 +379,16 @@ def test_api_session_expiree_rend_le_lien(client, monkeypatch):
     assert r.status_code == 503 and r.json()["lien"].endswith("vnc.html?p=1")
 
 
+def test_api_remplit_une_liste_de_plus_de_40_articles(client, site):
+    """La fin d'une longue liste est affichée : elle doit aussi pouvoir partir."""
+    lignes = [{"article": f"a{i}", "pid": str(i), "quantite": 1, "libelle": f"A{i}"} for i in range(1, 46)]
+    r = client.post("/api/coursesu/remplir", json={"lignes": lignes})
+    assert r.status_code == 200
+    assert len(_attendre(client, r.json()["tache"])["resultat"]["ajoutes"]) == 45
+    trop = [{"pid": str(i)} for i in range(1, coursesu.MAX_LIGNES_PANIER + 2)]
+    assert client.post("/api/coursesu/remplir", json={"lignes": trop}).status_code == 400
+
+
 def test_api_refuse_les_corps_invalides(client):
     assert client.post("/api/coursesu/rapprocher", json={"texte": "  "}).status_code == 400
     assert client.post("/api/coursesu/remplir", json={"lignes": [{"pid": "abc"}]}).status_code == 400

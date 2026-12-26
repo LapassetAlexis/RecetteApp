@@ -99,8 +99,8 @@ async def remplir(request: Request):
     lignes = [lg for lg in lignes if isinstance(lg, dict) and str(lg.get("pid") or "").isdigit()]
     if not lignes:
         return erreur("Aucune ligne validée avec un produit.")
-    if len(lignes) > coursesu.MAX_ARTICLES:
-        return erreur(f"Trop de lignes (au plus {coursesu.MAX_ARTICLES}).")
+    if len(lignes) > coursesu.MAX_LIGNES_PANIER:
+        return erreur(f"Trop de lignes (au plus {coursesu.MAX_LIGNES_PANIER}).")
     if coursesu.occupe():
         return erreur(_OCCUPE, 409)
     return {"tache": coursesu.lancer("remplir", lambda s: coursesu.remplir_panier(s, lignes))}
