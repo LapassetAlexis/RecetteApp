@@ -9,6 +9,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -88,7 +89,8 @@ app.add_middleware(
     same_site="lax",
     https_only=False,                    # derrière un proxy éventuellement en HTTP
 )
-
+# Pages, CSS et JS compressés (les flux SSE ne le sont pas).
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 
 # ── Erreurs : toujours un statut HTTP et un corps {"error": …} (D4) ;

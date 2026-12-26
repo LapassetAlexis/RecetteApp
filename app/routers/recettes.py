@@ -1,6 +1,7 @@
 """Routes des recettes : liste, fiche, édition, ajout, ajout au planning,
 notation, analyse d'URL ou de texte et enrichissement par lot."""
 
+import asyncio
 import json
 import logging
 from urllib.parse import quote, urlencode
@@ -38,6 +39,7 @@ from app.services.recettes import (
     cached_ingredients,
     detail_base_servings,
     detail_nutrition,
+    etapes_ou_vide,
     form_options,
     portions_demandees,
     recipe_stats,
@@ -98,34 +100,27 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
         if garde:  # fiche fusionnée dans une autre : on y mène
             suite = "?" + urlencode({"portions": portions}) if portions else ""
             return RedirectResponse(url=f"/recette/{quote(garde)}{suite}", status_code=302)
-        recette = await notion.get_recipe(page_id)  # 1 appel, pas toute la base
-        if not recette:
-            return recette_introuvable(request)
-
         # Ingrédients structurés depuis le cache local
         cached = await db.get_enriched(page_id)
         ingredients = cached_ingredients(cached)
+        duree = cached.get("cuisson_minutes") if cached else 0
+        cache = await lire_cache()
+        sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
+        faites = [s for s in sous["sous_recettes"] if s["ok"]]
+
+        # Notion : la fiche, ses étapes et celles des sous-recettes, ensemble.
+        recette, instructions, *etapes = await asyncio.gather(
+            notion.get_recipe(page_id),
+            etapes_ou_vide(notion, page_id), *(etapes_ou_vide(notion, s["id"]) for s in faites))
+        if not recette:
+            return recette_introuvable(request)
+        for s in sous["sous_recettes"]:
+            s["etapes"] = etapes.pop(0) if s["ok"] else []
 
         # Base de portions de CETTE recette : priorité au cache, repli sur la
         # valeur Notion (Portions) lue par _parse_page, défaut 4.
         base_servings = detail_base_servings(cached, recette)
 
-        # Instructions depuis les blocks Notion (best-effort)
-        try:
-            instructions = await notion.get_recipe_instructions(page_id)
-        except Exception as e:
-            logger.warning(f"Instructions illisibles pour {page_id}: {e}")
-            instructions = []
-
-        duree = cached.get("cuisson_minutes") if cached else 0
-        cache = await lire_cache()
-        sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
-        for s in sous["sous_recettes"]:
-            try:
-                s["etapes"] = await notion.get_recipe_instructions(s["id"]) if s["ok"] else []
-            except Exception as e:
-                logger.warning(f"Étapes de la sous-recette {s['id']} illisibles : {e}")
-                s["etapes"] = []
         usage = (await recipe_usage()).get(page_id)
         return templates.TemplateResponse(
             request,
