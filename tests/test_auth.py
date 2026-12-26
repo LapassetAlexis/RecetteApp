@@ -103,3 +103,13 @@ def _cleanup_env():
     # fichiers de tests : le reload ci-dessus laisse sinon l'auth activée sur le
     # module partagé.
     _reload_app()
+
+
+@pytest.mark.parametrize("hote", ["exemple.test/static?", "exemple.test/courses/x?", "exemple.test/login#"])
+def test_en_tete_host_trafique_ne_contourne_pas_la_connexion(tmp_path, hote):
+    """Le chemin était relu dans `request.url`, reconstruite avec l'en-tête
+    Host : « Host: x/static? » faisait passer toute page pour un fichier public."""
+    with _client(tmp_path, "chef", "secret") as c:
+        r = c.get("/admin/export", headers={"host": hote}, follow_redirects=False)
+        assert r.status_code == 303 and "/login" in r.headers["location"]
+        assert c.get("/api/placard", headers={"host": hote}).status_code == 401

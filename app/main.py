@@ -63,14 +63,16 @@ if settings.auth_enabled:
 
     @app.middleware("http")
     async def session_auth(request: Request, call_next):
-        if request.url.path.startswith(_PUBLIC_PREFIXES) or request.session.get("authed"):
+        # Chemin routé, pas `request.url` : celle-ci dépend de l'en-tête Host.
+        chemin = request.scope["path"]
+        if chemin.startswith(_PUBLIC_PREFIXES) or request.session.get("authed"):
             return await call_next(request)
         # API → 401 JSON ; pages → redirection vers le formulaire de login.
-        if request.url.path.startswith("/api/"):
+        if chemin.startswith("/api/"):
             return erreur("Authentification requise", 401, "auth")
-        nxt = request.url.path
-        if request.url.query:
-            nxt += "?" + request.url.query
+        nxt = quote(chemin)
+        if request.scope["query_string"]:
+            nxt += "?" + request.scope["query_string"].decode("latin-1")
         return RedirectResponse(url=f"/login?next={quote(nxt, safe='')}", status_code=303)
 
     logger.info("🔒 Auth par session activée")
