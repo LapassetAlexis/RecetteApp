@@ -34,6 +34,13 @@ PLANNING_COLUMNS = ("id", "week_start", "created_at", "saison", "nb_personnes",
 PLANNING_RECIPE_COLUMNS = ("notion_id", "recipe_name", "repas_type", "jour", "moment")
 ENRICHED_COLUMNS = ("notion_id", "recipe_name", "ingredients", "cuisson_minutes", "saison",
                     "dernier_usage", "nutrition", "base_servings", "unite")
+# Courses U : {section exportée: (table, colonnes ; la première est la clé)}.
+COURSESU_TABLES = {
+    "produits": ("cu_produits", ("pid", "ean", "libelle", "marque", "format", "rayon", "prix", "unite_valeur",
+                                 "unite_per", "frequence", "quantite_totale", "dernier_achat", "maj_le")),
+    "commandes": ("cu_commandes", ("order_id", "date", "importee_le")),
+    "correspondances": ("cu_correspondances", ("article", "article_saisi", "pid", "libelle", "maj_le")),
+}
 
 
 async def _insert_planning_recipes(
@@ -504,7 +511,8 @@ class Database:
 
     async def dump_all(self) -> dict[str, Any]:
         """Lignes brutes de toutes les tables de données, pour l'export :
-        {"plannings": [... avec "recipes"], "enriched": [...], "prefs": {...}}."""
+        {"plannings": [... avec "recipes"], "enriched": [...], "prefs": {...},
+        "coursesu": {"produits": [...], "commandes": [...], "correspondances": [...]}}."""
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             plannings = [
@@ -527,7 +535,12 @@ class Database:
                 )
             ]
             prefs = await _read_prefs(db)
-        return {"plannings": plannings, "enriched": enriched, "prefs": prefs}
+            coursesu = {
+                nom: [_row_to_dict(r) for r in await db.execute_fetchall(
+                    f"SELECT {', '.join(cols)} FROM {table} ORDER BY {cols[0]}")]
+                for nom, (table, cols) in COURSESU_TABLES.items()
+            }
+        return {"plannings": plannings, "enriched": enriched, "prefs": prefs, "coursesu": coursesu}
 
     async def counts(self) -> dict[str, int]:
         """Nombre de plannings validés, de brouillons et de recettes en cache."""
@@ -545,6 +558,7 @@ class Database:
         enriched: list[dict[str, Any]],
         prefs: dict[str, Any],
         replace: bool,
+        coursesu: dict[str, list[dict[str, Any]]] | None = None,
     ) -> dict[str, int]:
         """Restaure des données exportées, en UNE transaction (tout ou rien).
 
@@ -554,6 +568,8 @@ class Database:
           week_start + created_at) sous un nouvel id, les recettes en cache
           absentes (une entrée locale n'est jamais écrasée) et les réglages
           dont la clé manque localement.
+        - `coursesu` : voir `_restore_coursesu` (None : tables laissées telles
+          quelles, sauvegarde d'avant la 1.19.1).
 
         Les données doivent avoir été validées en amont. Retourne le nombre de
         plannings et de recettes effectivement insérés."""
@@ -601,11 +617,39 @@ class Database:
                 merged_prefs = {**prefs, **current_prefs}
                 if merged_prefs:
                     await _write_prefs(db, merged_prefs)
+                if coursesu is not None:
+                    await _restore_coursesu(db, coursesu, replace)
                 await db.commit()
             except BaseException:
                 await db.rollback()
                 raise
         return added
+
+
+async def _restore_coursesu(
+    db: aiosqlite.Connection, coursesu: dict[str, list[dict[str, Any]]], replace: bool,
+) -> None:
+    """Tables Courses U (sans commit). Remplacement : vidées puis réinsérées.
+    Fusion : les choix locaux l'emportent ; l'historique d'achats (produits et
+    commandes déjà comptées, indissociables) n'est repris que si la base n'en a
+    aucun, sinon les fréquences seraient fausses."""
+    vide = True
+    if replace:
+        for table, _cols in COURSESU_TABLES.values():
+            await db.execute(f"DELETE FROM {table}")
+    else:
+        vide = not (await db.execute_fetchall(
+            "SELECT 1 FROM cu_produits UNION ALL SELECT 1 FROM cu_commandes LIMIT 1"))
+    for nom, (table, cols) in COURSESU_TABLES.items():
+        if nom != "correspondances" and not vide:
+            continue
+        for row in coursesu.get(nom, []):
+            presentes = [c for c in cols if row.get(c) is not None]   # absente : défaut SQL
+            await db.execute(
+                f"INSERT OR IGNORE INTO {table} ({', '.join(presentes)}) "
+                f"VALUES ({', '.join('?' * len(presentes))})",
+                [row[c] for c in presentes],
+            )
 
 
 async def _read_prefs(db: aiosqlite.Connection) -> dict[str, Any]:
