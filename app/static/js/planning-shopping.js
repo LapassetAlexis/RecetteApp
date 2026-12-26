@@ -13,13 +13,16 @@
     // ── Coches (côté serveur, file d'attente hors-ligne) ───────────────
     // Même format de file que la page publique : objet {clé: état voulu}.
     // On envoie l'ÉTAT voulu (pas une bascule) : rejouer ne change rien.
-    // Les changements non envoyés (réseau HS) sont rejoués au prochain
-    // chargement et à chaque rafraîchissement.
+    // Chaque coche passe par la file, envoyée un article après l'autre : le
+    // dernier geste gagne, même si le réseau hésite. Ce qui n'est pas parti
+    // (réseau HS) est rejoué au chargement et à chaque rafraîchissement.
     const SHOP_KEY = 'shop_checked_' + pid;      // ancien cache local, purgé à la régénération
     const SHOP_QUEUE = 'shop_queue_' + pid;      // file des coches en attente
-    const pending = new Set();                   // coches en cours d'envoi
+    let fileMem = {}, stockage = true;           // stockage refusé : file en mémoire
+    let envoi = false;                           // un seul envoi de la file à la fois
 
     function loadQueue() {
+        if (!stockage) return {...fileMem};
         let q;
         try { q = JSON.parse(localStorage.getItem(SHOP_QUEUE) || '{}'); } catch (e) { return {}; }
         // Ancienne file (liste [{item, checked}]) : reprise, le dernier état gagne.
@@ -32,14 +35,15 @@
         return q && typeof q === 'object' ? q : {};
     }
     function saveQueue(q) {
+        fileMem = q;
         try {
             if (Object.keys(q).length) localStorage.setItem(SHOP_QUEUE, JSON.stringify(q));
             else localStorage.removeItem(SHOP_QUEUE);
-        } catch (e) { /* mémoire seule */ }
+        } catch (e) { stockage = false; }
     }
     async function postCheck(item, checked) {
         const d = await postJson(`/api/shopping-check/${pid}`, {item, checked});
-        if (!d.success) throw new Error(d.error || 'Erreur serveur');
+        if (!d.success) throw Object.assign(new Error(d.error || 'Erreur serveur'), {refus: true});
     }
     function enqueue(item, checked) {
         saveQueue({...loadQueue(), [item]: checked});
@@ -111,25 +115,39 @@
         // Affiche d'abord l'état en attente (le serveur ne l'a pas encore).
         items.forEach(item => { const cb = checkbox(item); if (cb) cb.checked = !!q[item]; });
         rangerTout();
-        for (const item of items) {
-            try {
-                await postCheck(item, !!q[item]);
+        await envoyerFile();
+    }
+    // Envoie la file. Réseau coupé : on s'arrête là ; refus du serveur : on
+    // passe au suivant. Ce qui échoue reste dans la file.
+    async function envoyerFile() {
+        if (envoi) return;
+        envoi = true;
+        const refuses = new Set();
+        try {
+            for (;;) {
+                const q = loadQueue();
+                const item = Object.keys(q).find(k => !refuses.has(k));
+                if (item === undefined) break;
+                try { await postCheck(item, !!q[item]); }
+                catch (err) {
+                    if (!err.refus) break;
+                    refuses.add(item);
+                    continue;
+                }
                 const cur = loadQueue();
-                if (cur[item] === q[item]) { delete cur[item]; saveQueue(cur); }
-            } catch (err) { /* on garde ceux qui échouent encore */ }
-        }
+                if (cur[item] === q[item]) { delete cur[item]; saveQueue(cur); }   // pas recoché entre-temps
+            }
+        } finally { envoi = false; }
         horsLigne(Object.keys(loadQueue()).length > 0);
     }
-    async function onToggle(item, checked) {
-        pending.add(item);
-        try { await postCheck(item, checked); }
-        catch (err) { enqueue(item, checked); horsLigne(true); }  // réseau HS : on rejouera
-        finally { pending.delete(item); }
+    function onToggle(item, checked) {
+        enqueue(item, checked);
+        envoyerFile();
     }
 
     // Rafraîchissement : coches faites ailleurs (lien public, autre appareil)
     // appliquées toutes les 20 s quand l'onglet est visible. Les articles en
-    // file ou en cours d'envoi gardent leur état local.
+    // file gardent leur état local.
     async function poll() {
         if (document.visibilityState !== 'visible' || !$('shop-g')) return;
         await flushQueue();
@@ -140,7 +158,7 @@
         const checked = new Set(d.checked);
         document.querySelectorAll('#shop-g .shop-i').forEach(el => {
             const k = el.dataset.item;
-            if (k in q || pending.has(k)) return;
+            if (k in q) return;
             const cb = el.querySelector('.shop-c');
             if (cb && cb.checked !== checked.has(k)) cb.checked = checked.has(k);
         });
@@ -339,7 +357,7 @@
             if (d.success) {
                 // Nouveaux items : on repart de zéro côté cache local aussi.
                 localStorage.removeItem(SHOP_KEY);
-                localStorage.removeItem(SHOP_QUEUE);
+                saveQueue({});
                 if (d.non_enrichis && d.non_enrichis.length) {
                     sessionStorage.setItem('shop_warn_' + pid,
                         `${d.non_enrichis.length} recette(s) non enrichie(s), ingrédients manquants : ${d.non_enrichis.join(', ')}`);
