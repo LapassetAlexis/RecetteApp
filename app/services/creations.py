@@ -97,6 +97,18 @@ async def _archive(page_id: str) -> None:
         logger.exception("Archivage de la recette %s impossible", page_id)
 
 
+async def _ecrire_ingredients(page_id: str, nom: str, structured: list[dict]) -> None:
+    """Ingrédients d'une fiche tout juste créée : Notion + cache local structuré
+    (mise à l'échelle, nutrition, liste de courses). En cas d'échec, la fiche
+    est archivée puis l'erreur remonte."""
+    try:
+        await notion.update_ingredients(page_id, ingredients_to_text(structured))
+        await db.save_enriched(page_id, nom, ingredients=json.dumps(structured))
+    except Exception:
+        await _archive(page_id)
+        raise
+
+
 async def place_free_meal(planning_id: int, body: dict) -> dict:
     """Crée une recette minimale « repas libre » (nom + ingrédients, une ligne
     par ingrédient ; « sel, poivre » en donne deux) et la place comme plat dans
@@ -114,11 +126,8 @@ async def place_free_meal(planning_id: int, body: dict) -> dict:
         page_id = result.get("id", "")
         if not page_id:
             return "Création de la recette impossible"
-        # Ingrédients : Notion + cache local structuré (mise à l'échelle,
-        # nutrition, liste de courses).
         if structured:
-            await notion.update_ingredients(page_id, ingredients_to_text(structured))
-            await db.save_enriched(page_id, nom, ingredients=json.dumps(structured))
+            await _ecrire_ingredients(page_id, nom, structured)
         return page_id, result.get("url", "")
 
     def place(cible, page_id, url):
@@ -153,9 +162,7 @@ async def place_brique(planning_id: int, body: dict) -> dict:
         page_id = result.get("id", "")
         if not page_id:
             return "Création de la brique impossible"
-        structured = brique_ingredients(nom, quantite, unite)
-        await notion.update_ingredients(page_id, ingredients_to_text(structured))
-        await db.save_enriched(page_id, nom, ingredients=json.dumps(structured))
+        await _ecrire_ingredients(page_id, nom, brique_ingredients(nom, quantite, unite))
         return page_id, result.get("url", "")
 
     def place(cible, page_id, url):

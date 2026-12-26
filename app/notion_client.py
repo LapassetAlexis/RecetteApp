@@ -98,6 +98,7 @@ class NotionClient:
         }
         self._cache: list[dict[str, Any]] | None = None
         self._cache_ts: float = 0.0
+        self._cache_generation = 0   # +1 à chaque écriture (invalidate_cache)
         # Client HTTP partagé (connexions réutilisées), créé à la demande et
         # fermé par `aclose()` à l'arrêt de l'app (lifespan).
         self._client: httpx.AsyncClient | None = None
@@ -125,6 +126,7 @@ class NotionClient:
     def invalidate_cache(self) -> None:
         """Force le prochain get_all_recipes à refetch (après une écriture)."""
         self._cache = None
+        self._cache_generation += 1
 
     # ── Récupération des recettes ──────────────────────────────────
 
@@ -133,9 +135,12 @@ class NotionClient:
         re-paginer Notion à chaque page vue / génération."""
         if not force and self._cache is not None and (time.monotonic() - self._cache_ts) < CACHE_TTL:
             return self._cache
+        generation = self._cache_generation
         recipes = await self._fetch_all_recipes()
-        self._cache = recipes
-        self._cache_ts = time.monotonic()
+        # Une écriture pendant la lecture : résultat peut-être périmé, pas gardé.
+        if generation == self._cache_generation:
+            self._cache = recipes
+            self._cache_ts = time.monotonic()
         return recipes
 
     async def get_recipe(self, page_id: str) -> dict[str, Any] | None:

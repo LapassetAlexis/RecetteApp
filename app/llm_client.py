@@ -37,6 +37,7 @@ _FATAL_STATUS = {400, 401, 403, 404}   # erreurs client : inutile de réessayer
 _BACKOFF_BASE = 1.0                    # secondes (exponentiel : 1, 2, 4)
 _BACKOFF_CAP = 8.0
 _BACKOFF_JITTER = 0.5
+_RETRY_AFTER_MAX = 20.0                # au-delà, on n'attend pas plus (page ouverte)
 
 
 class LLMError(Exception):
@@ -147,8 +148,9 @@ async def _is_public_http_url(url: str) -> bool:
             ip = ipaddress.ip_address(info[4][0])
         except ValueError:
             return False
-        if (ip.is_private or ip.is_loopback or ip.is_link_local
-                or ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+        ip = getattr(ip, "ipv4_mapped", None) or ip   # ::ffff:10.0.0.1 → 10.0.0.1
+        # `is_global` écarte aussi 100.64.0.0/10 (réseaux privés type Tailscale).
+        if not ip.is_global or ip.is_reserved or ip.is_multicast:
             return False
     return True
 
@@ -519,6 +521,8 @@ def _extract_jsonld_recipe(html_text: str) -> dict[str, Any] | None:
             # "Ingrédients" comme 1re entrée du tableau : on l'écarte.
             _NOISE = {"ingrédients", "ingredients", "ingrédient", "ingredient"}
             raw_ings = node.get("recipeIngredient") or node.get("ingredients") or []
+            if isinstance(raw_ings, str):
+                raw_ings = raw_ings.splitlines()
             ingredients = [
                 c for c in (_clean_text(i) for i in raw_ings)
                 if c and c.lower() not in _NOISE
@@ -699,7 +703,7 @@ class LLMClient:
             ra = exc.response.headers.get("Retry-After")
             if ra:
                 try:
-                    return float(ra)
+                    return min(max(float(ra), 0.0), _RETRY_AFTER_MAX)
                 except ValueError:
                     return None
         return None
@@ -1042,14 +1046,17 @@ Réponds UNIQUEMENT ce JSON : {{"type_repas": "...", "base": ["..."], "tags": ["
                 }
 
         # 2) Repli LLM : texte visible de la page (plus large car pas de JSON-LD).
-        text = re.sub(r'<script[^>]*>.*?</script>', '', html_text, flags=re.DOTALL | re.IGNORECASE)
-        text = re.sub(r'<style[^>]*>.*?</style>', '', text, flags=re.DOTALL | re.IGNORECASE)
-        text = re.sub(r'<[^>]+>', ' ', text)
-        page_text = re.sub(r'\s+', ' ', text).strip()[:5000]
+        page_text = _visible_text(html_text)[:5000]
+        # Page refusée ou vide : rien à lire, et l'IA n'a pas même le nom.
+        illisible = {"nom": "", "type_repas": "", "tags": [], "base": [],
+                     "ingredients": scraped or [], "instructions": "",
+                     "image_url": og_image, "source": "error"}
+        if not page_text:
+            return illisible
 
         user_prompt = f"""Contenu d'une page de recette :
 
-{page_text or "Contenu inaccessible, utilise tes connaissances sur cette recette."}
+{page_text}
 
 Extrais sans rien inventer ni reformuler :
 - nom : titre exact de la recette
@@ -1070,9 +1077,7 @@ Réponds UNIQUEMENT ce JSON :
         except LLMError as e:
             logger.warning(f"Extraction LLM (URL) indisponible : {e}")
             # Dégradation : rien d'inventé, saisie manuelle possible côté /ajouter.
-            return {"nom": "", "type_repas": "", "tags": [], "base": [],
-                    "ingredients": scraped or [], "instructions": "",
-                    "image_url": og_image, "source": "error"}
+            return illisible
         type_repas = r.type_repas if r.type_repas in REPAS_OPTIONS else ""
         # Les ingrédients scrapés du HTML sont plus fiables que ceux du LLM.
         ingredients = scraped if scraped else r.ingredients

@@ -201,11 +201,10 @@ def ingredients_to_text(ings: list[dict]) -> str:
 
 
 def ing_lines(items: list[dict]) -> str:
-    """Formate des ingrédients en lignes « - nom : qté unité »."""
+    """Formate des ingrédients en lignes « - nom : qté unité » (sous-recette :
+    même mention que `ingredients_to_text`, relue à la restauration)."""
     return "\n".join(
+        ingredients_to_text([i]) if sous_recettes.lien(i) else
         f"- {i['nom']}" + (f" : {i.get('quantite','')} {i.get('unite','')}" if i.get('quantite') else "")
         for i in items
     )
-
-
-# ── Rappel des repas libres (sans ingrédients en cache) ─────────────────
