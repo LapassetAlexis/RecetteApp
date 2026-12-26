@@ -110,6 +110,16 @@ def cached_ingredients(cached: dict | None) -> list[dict]:
         return []
 
 
+async def etapes_ou_vide(notion, page_id: str) -> list[str]:
+    """Étapes d'une recette lues dans Notion ; [] si la lecture échoue (la
+    fiche s'affiche quand même)."""
+    try:
+        return await notion.get_recipe_instructions(page_id)
+    except Exception as e:
+        logger.warning(f"Étapes illisibles pour {page_id}: {e}")
+        return []
+
+
 def detail_base_servings(cached: dict | None, recette: dict) -> int:
     """Base de portions d'une recette : priorité au cache, repli sur la valeur
     Notion (Portions) lue par _parse_page, défaut BASE_SERVINGS."""

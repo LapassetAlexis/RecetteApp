@@ -1,6 +1,7 @@
 """Mode cuisine : une recette en plein écran, étape par étape, ingrédients
 cochables et minuteurs (le comportement est côté client, `js/cuisine.js`)."""
 
+import asyncio
 import logging
 from urllib.parse import urlencode
 
@@ -10,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from app import deps
 from app.http import erreur_html_exception, recette_introuvable
 from app.services import sous_recettes
-from app.services.recettes import cached_ingredients, detail_base_servings, portions_demandees
+from app.services.recettes import cached_ingredients, detail_base_servings, etapes_ou_vide, portions_demandees
 from app.services.shopping_list import fmt_quantite
 from app.text_utils import clean_recipe_title, scale_ingredients
 
@@ -26,19 +27,8 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
     `portions` et étapes une à une. `avec` (« id:portions,… ») : autres recettes
     du même repas, à un geste."""
     try:
-        recette = await deps.notion.get_recipe(page_id)
-        if not recette:
-            return recette_introuvable(request)
         cached = await deps.db.get_enriched(page_id)
-        base = detail_base_servings(cached, recette)
-        n = portions_demandees(portions, base)
-        ratio = n / base
         ingredients = cached_ingredients(cached)
-        try:
-            instructions = await deps.notion.get_recipe_instructions(page_id)
-        except Exception as e:
-            logger.warning(f"Instructions illisibles pour {page_id}: {e}")
-            instructions = []
         sous = []
         if any(sous_recettes.lien(i) for i in ingredients):
             try:
@@ -47,12 +37,17 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
                 logger.warning(f"Lecture du cache des recettes échouée : {e}")
                 cache = {}
             sous = [s for s in sous_recettes.directes(ingredients, cache, chemin=(page_id,)) if s["ok"]]
-        for s in sous:
-            try:
-                s["etapes"] = await deps.notion.get_recipe_instructions(s["id"])
-            except Exception as e:
-                logger.warning(f"Étapes de la sous-recette {s['id']} illisibles : {e}")
-                s["etapes"] = []
+        # Notion : la fiche, ses étapes et celles des sous-recettes, ensemble.
+        recette, instructions, *etapes_sous = await asyncio.gather(
+            deps.notion.get_recipe(page_id),
+            etapes_ou_vide(deps.notion, page_id), *(etapes_ou_vide(deps.notion, s["id"]) for s in sous))
+        if not recette:
+            return recette_introuvable(request)
+        for s, etapes in zip(sous, etapes_sous, strict=True):
+            s["etapes"] = etapes
+        base = detail_base_servings(cached, recette)
+        n = portions_demandees(portions, base)
+        ratio = n / base
         groupes, etapes = _groupes_et_etapes(recette, ingredients, instructions, sous, ratio)
         return deps.templates.TemplateResponse(
             request,

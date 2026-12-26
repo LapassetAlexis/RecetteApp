@@ -249,3 +249,21 @@ def test_statut_metier():
     assert statut_metier("Paramètres invalides") == 400
     assert depuis_service({"success": True}) == {"success": True}
     assert depuis_service({"error": "x"}, 409).status_code == 409
+
+
+def test_champ_vide_distinct_d_un_champ_absent(client, monkeypatch):
+    """« Modifier » avec un Moment vidé doit l'effacer : le champ vide arrive
+    comme "" et non comme absent (FastAPI récents : les deux valent None)."""
+    from app.routers import recettes
+    recus = []
+
+    async def _get(pid):
+        return {"id": pid, "nom": "Curry", "url": "", "repas": [], "tags": [], "base": []}
+
+    async def _enregistre(page_id, recette, f):
+        recus.append(f)
+    monkeypatch.setattr(main.notion, "get_recipe", _get)
+    monkeypatch.setattr(recettes, "enrichir_enregistrer", _enregistre)
+    for corps in ({"nom": "Curry", "moment": ""}, {"nom": "Curry"}):
+        client.post("/recette/r1/enrichir", data=corps, follow_redirects=False)
+    assert [f["moment"] for f in recus] == ["", None]

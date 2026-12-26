@@ -49,8 +49,8 @@
     // - réponse non JSON : {error: 'Réponse inattendue du serveur'} ;
     // - statut d'erreur sans champ `error` : `error` repris de `detail`.
     async function requestJson(url, opts) {
-        const {method = 'GET', body} = opts || {};
-        const init = {method, headers: {Accept: 'application/json'}};
+        const {method = 'GET', body, signal} = opts || {};
+        const init = {method, signal, headers: {Accept: 'application/json'}};
         if (body !== undefined) {
             init.headers['Content-Type'] = 'application/json';
             init.body = JSON.stringify(body);

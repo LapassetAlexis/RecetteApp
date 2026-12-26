@@ -29,7 +29,7 @@ def veut_html(request: Request) -> bool:
     """Navigation dans le navigateur (GET d'une page qui accepte du HTML) :
     les erreurs y sont rendues en page. Les routes `/api/...`, `/static/...`
     et les appels JS gardent le JSON."""
-    chemin = request.url.path
+    chemin = request.scope["path"]
     if request.method not in ("GET", "HEAD") or chemin.startswith(("/api/", "/static/")):
         return False
     return "text/html" in (request.headers.get("accept") or "")

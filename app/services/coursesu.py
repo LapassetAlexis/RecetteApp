@@ -47,7 +47,8 @@ from app.services.coursesu_texte import (
 
 logger = logging.getLogger(__name__)
 
-MAX_ARTICLES = 40
+MAX_ARTICLES = 40          # articles cherchés automatiquement
+MAX_LIGNES_PANIER = 200    # lignes par remplissage (envoyées par lots)
 
 
 # ── Tâches de fond ───────────────────────────────────────────────────
@@ -186,16 +187,22 @@ def fusionner_candidats(historique: list[dict], recherche: list[dict], limite: i
     return sortie[:limite]
 
 
+def _ligne_vide(article: str, quantite: int, besoin: dict | None = None,
+                texte: str | None = None, rayon: str | None = None) -> dict[str, Any]:
+    """Ligne de l'écran de validation, encore sans produit."""
+    return {"article": article, "quantite": quantite, "statut": "a_choisir",
+            "raison": "", "choix": None, "candidats": [], "promo": None,
+            "besoin": besoin, "texte": texte or article, "rayon": rayon,
+            "conversion": None}
+
+
 async def rapprocher_article(article: str, quantite: int, connus: list[dict],
                             besoin: dict | None = None, texte: str | None = None,
                             rayon: str | None = None) -> dict:
     """Un article → ligne de l'écran de validation. Les candidats sont triés
     du moins cher au plus cher au kg / L ; la quantité suit le conditionnement
     du produit choisi (voir `convertir_quantite`)."""
-    ligne: dict[str, Any] = {"article": article, "quantite": quantite, "statut": "a_choisir",
-                             "raison": "", "choix": None, "candidats": [], "promo": None,
-                             "besoin": besoin, "texte": texte or article, "rayon": rayon,
-                             "conversion": None}
+    ligne = _ligne_vide(article, quantite, besoin, texte, rayon)
 
     def vue(p):
         return _vue(p, article, besoin, quantite)
@@ -271,4 +278,8 @@ async def rapprocher(suivi: dict, texte: str) -> dict:
         lignes.append(await rapprocher_article(a["article"], a["quantite"], connus, a["besoin"],
                                                a["texte"], a["rayon"]))
         suivi["partiel"] = lignes
+    # Au-delà : pas de recherche (quota du site), mais l'article reste affiché,
+    # sans produit, avec sa recherche à la main.
+    lignes += [_ligne_vide(a["article"], a["quantite"], a["besoin"], a["texte"], a["rayon"])
+               for a in liste["articles"][MAX_ARTICLES:]]
     return {"lignes": lignes, **reste}

@@ -1,9 +1,11 @@
-fastapi==0.115.6
+# FastAPI récents : un champ de formulaire vidé vaut « absent » (Moment non
+# effaçable, cf. tests/test_erreurs_http.py). À vérifier avant de monter.
+fastapi==0.121.3
+starlette==0.50.0
 uvicorn[standard]==0.34.0
 httpx==0.28.1
-jinja2==3.1.4
-python-multipart==0.0.18
+jinja2==3.1.6
+python-multipart==0.0.31
 aiosqlite==0.20.0
 pydantic==2.10.3
-aiofiles==24.1.0
 itsdangerous==2.2.0

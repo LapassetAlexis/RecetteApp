@@ -5,7 +5,6 @@ from app.llm_client import (
     _first_image,
     _flatten_instructions,
     _handler_amandinecooking,
-    _ingredients_from_text,
     _join_fragments,
     _scrape_ingredient_list,
     _split_blob,
@@ -49,16 +48,16 @@ def test_scrape_ingredient_list_ignores_nav():
     assert _scrape_ingredient_list(html) == []
 
 
-def test_ingredients_from_text_blob():
+def test_ingredients_d_un_bloc_blob():
     # cas platetrecette : ingrédients en blob texte (séparés \n / \t)
     blob = ("Voici la recette ...\nIngrédients pour 4 personnes : 3 SP / personne -\n"
             "\t700 g d'épinards\n\t4 œufs\n\t30 g de parmesan\nPréparation :\nLavez et hachez...")
-    r = _ingredients_from_text(blob)
+    r = _split_blob(blob)[0]
     assert r == ["700 g d'épinards", "4 œufs", "30 g de parmesan"]
 
 
-def test_ingredients_from_text_none():
-    assert _ingredients_from_text("Texte sans liste d'ingrédients") == []
+def test_ingredients_d_un_bloc_none():
+    assert _split_blob("Texte sans liste d'ingrédients")[0] == []
 
 
 def test_first_image_variants():

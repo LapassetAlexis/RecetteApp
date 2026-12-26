@@ -8,6 +8,7 @@ import logging
 from app.deps import db, llm, notion
 from app.services.planning import plat_accompagnements
 from app.services.shopping import ing_lines
+from app.services.sous_recettes import base_portions
 from app.text_utils import normalize_title_case
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,8 @@ async def enrich_one(r: dict) -> str:
             logger.warning(f"Cache ingrédients illisible pour {nom}: {e}")
     if not ingredients_txt and r.get("url"):
         try:
-            d = await llm.extract_ingredients(nom, r.get("url", ""))
+            # Quantités pour la base de portions déjà réglée (4 par défaut).
+            d = await llm.extract_ingredients(nom, r.get("url", ""), base_portions(cached))
             ings = d.get("ingredients", [])
             if ings:
                 ingredients_txt = ing_lines(ings)

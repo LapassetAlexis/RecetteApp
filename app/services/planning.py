@@ -5,7 +5,7 @@ Le reste du planning vit dans des modules dédiés :
 - `planning_builder` : grille du constructeur reconstruite depuis les plats ;
 - `planning_construire` : planning construit depuis le constructeur, copie ;
 - `planning_batch` : édition groupée des repas, briques, recettes proposées ;
-- `shopping` : rappel des repas libres dans la liste de courses."""
+- `courses_repas` : rappel des repas sans recette dans la liste de courses."""
 
 import json
 from datetime import date, timedelta

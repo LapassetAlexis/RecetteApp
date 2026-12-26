@@ -17,7 +17,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from app.database import Database
+from app.database import COURSESU_TABLES, Database
 from app.text_utils import clean_recipe_title, parse_ingredient_lines
 
 logger = logging.getLogger(__name__)
@@ -124,6 +124,33 @@ def _check_enriched(i: int, e: Any) -> dict[str, Any]:
     return e
 
 
+_COURSESU_OBLIGATOIRES = {"produits": ("pid", "libelle"), "commandes": ("order_id",),
+                          "correspondances": ("article", "article_saisi", "pid")}
+
+
+def _check_coursesu(section: Any) -> dict[str, list[dict[str, Any]]] | None:
+    """Section « coursesu » (absente des sauvegardes d'avant la 1.19.1 : None)."""
+    if section is None:
+        return None
+    if not isinstance(section, dict):
+        raise BackupError("Section « coursesu » : objet attendu")
+    out: dict[str, list[dict[str, Any]]] = {}
+    for nom, (_table, cols) in COURSESU_TABLES.items():
+        lignes = section.get(nom, [])
+        if not isinstance(lignes, list):
+            raise BackupError(f"coursesu, {nom} : liste attendue")
+        for i, lg in enumerate(lignes):
+            if (not isinstance(lg, dict)
+                    or not all(isinstance(lg.get(c), str) for c in _COURSESU_OBLIGATOIRES[nom])
+                    or not lg[cols[0]]
+                    or not all(lg.get(c) is None or isinstance(lg[c], str | int | float) for c in cols)):
+                raise BackupError(f"coursesu, {nom} n°{i + 1} : ligne invalide")
+        if len({lg[cols[0]] for lg in lignes}) != len(lignes):
+            raise BackupError(f"coursesu, {nom} : lignes en double")
+        out[nom] = lignes
+    return out
+
+
 def validate_backup(data: Any) -> dict[str, Any]:
     """Vérifie un contenu de sauvegarde et le renvoie normalisé.
 
@@ -152,6 +179,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
         "plannings": plannings,
         "enriched": enriched,
         "prefs": prefs,
+        "coursesu": _check_coursesu(data.get("coursesu")),
     }
 
 
@@ -190,6 +218,7 @@ async def import_all(db: Database, data: Any, mode: str = "merge") -> dict[str, 
         await _retire_jetons_pris(db, clean["plannings"])
     return await db.restore_all(
         clean["plannings"], clean["enriched"], clean["prefs"], replace=(mode == "replace"),
+        coursesu=clean["coursesu"],
     )
 
 

@@ -15,6 +15,7 @@ NOTION_VERSION = "2022-06-28"
 BASE_URL = "https://api.notion.com/v1"
 CACHE_TTL = 60  # secondes : durée de vie du cache de la liste des recettes
 RICH_TEXT_MAX = 2000  # caractères max d'un segment rich_text Notion
+BLOCS_MAX = 100  # blocs max par requête d'ajout Notion
 
 
 def _rich_text_chunks(text: str, size: int = RICH_TEXT_MAX) -> list[dict[str, Any]]:
@@ -23,6 +24,11 @@ def _rich_text_chunks(text: str, size: int = RICH_TEXT_MAX) -> list[dict[str, An
     return [{"text": {"content": text[i:i + size]}} for i in range(0, len(text), size)] or [
         {"text": {"content": ""}}
     ]
+
+
+def _bloc(type_bloc: str, texte: str) -> dict[str, Any]:
+    """Bloc Notion à écrire ; le texte n'est jamais coupé."""
+    return {"object": "block", "type": type_bloc, type_bloc: {"rich_text": _rich_text_chunks(texte)}}
 
 
 def _texte_bloc(block: dict[str, Any]) -> str:
@@ -92,6 +98,7 @@ class NotionClient:
         }
         self._cache: list[dict[str, Any]] | None = None
         self._cache_ts: float = 0.0
+        self._cache_generation = 0   # +1 à chaque écriture (invalidate_cache)
         # Client HTTP partagé (connexions réutilisées), créé à la demande et
         # fermé par `aclose()` à l'arrêt de l'app (lifespan).
         self._client: httpx.AsyncClient | None = None
@@ -119,6 +126,7 @@ class NotionClient:
     def invalidate_cache(self) -> None:
         """Force le prochain get_all_recipes à refetch (après une écriture)."""
         self._cache = None
+        self._cache_generation += 1
 
     # ── Récupération des recettes ──────────────────────────────────
 
@@ -127,9 +135,12 @@ class NotionClient:
         re-paginer Notion à chaque page vue / génération."""
         if not force and self._cache is not None and (time.monotonic() - self._cache_ts) < CACHE_TTL:
             return self._cache
+        generation = self._cache_generation
         recipes = await self._fetch_all_recipes()
-        self._cache = recipes
-        self._cache_ts = time.monotonic()
+        # Une écriture pendant la lecture : résultat peut-être périmé, pas gardé.
+        if generation == self._cache_generation:
+            self._cache = recipes
+            self._cache_ts = time.monotonic()
         return recipes
 
     async def get_recipe(self, page_id: str) -> dict[str, Any] | None:
@@ -146,7 +157,8 @@ class NotionClient:
 
     async def _list_children(self, page_id: str) -> list[dict[str, Any]] | None:
         """Tous les blocs enfants d'une page, en suivant la pagination (100 par
-        appel). None si Notion refuse la lecture (page absente, droits)."""
+        appel). None si Notion refuse la lecture, même en cours de route : une
+        liste partielle passerait pour la page entière."""
         client = self._http()
         blocks: list[dict[str, Any]] = []
         cursor: str | None = None
@@ -156,7 +168,7 @@ class NotionClient:
                 url += f"&start_cursor={cursor}"
             resp = await client.get(url, headers=self._headers, timeout=30)
             if resp.status_code >= 400:
-                return None if not blocks else blocks
+                return None
             data = resp.json()
             blocks.extend(data.get("results", []))
             cursor = data.get("next_cursor")
@@ -214,10 +226,7 @@ class NotionClient:
         p = page.get("properties", {})
 
         # Nom (title)
-        nom = ""
-        title = p.get("Nom", {}).get("title") or []
-        if title:
-            nom = title[0].get("plain_text", "")
+        nom = "".join(t.get("plain_text", "") for t in (p.get("Nom", {}).get("title") or []))
 
         # URL
         url = p.get("URL", {}).get("url") or ""
@@ -398,36 +407,25 @@ class NotionClient:
         self, page_id: str, ingredients_text: str
     ) -> dict[str, Any]:
         """Fallback : écrit les ingrédients en blocks dans le corps de la page."""
-        lines = [ln.strip() for ln in ingredients_text.split("\n") if ln.strip()]
-        children = []
-        for line in lines:
-            text = line.lstrip("- ").strip()
-            if text:
-                children.append({
-                    "object": "block",
-                    "type": "bulleted_list_item",
-                    "bulleted_list_item": {
-                        "rich_text": [{"type": "text", "text": {"content": text[:200]}}]
-                    }
-                })
+        lines = [ln.strip().lstrip("- ").strip() for ln in ingredients_text.split("\n")]
+        children = [_bloc("bulleted_list_item", text) for text in lines if text]
         if not children:
             return {}
+        return await self._append_blocks(page_id, [_bloc("heading_3", "📝 Ingrédients"), *children])
 
-        blocks = [
-            {"object": "block", "type": "heading_3", "heading_3": {
-                "rich_text": [{"type": "text", "text": {"content": "📝 Ingrédients"}}]
-            }}
-        ] + children
-
-        client = self._http()
-        resp = await client.patch(
-            f"{BASE_URL}/blocks/{page_id}/children",
-            headers=self._headers,
-            json={"children": blocks},
-            timeout=30,
-        )
-        resp.raise_for_status()
-        return resp.json()
+    async def _append_blocks(self, page_id: str, blocks: list[dict[str, Any]]) -> dict[str, Any]:
+        """Ajoute des blocs en bas de la page, `BLOCS_MAX` par requête."""
+        res: dict[str, Any] = {}
+        for i in range(0, len(blocks), BLOCS_MAX):
+            resp = await self._http().patch(
+                f"{BASE_URL}/blocks/{page_id}/children",
+                headers=self._headers,
+                json={"children": blocks[i:i + BLOCS_MAX]},
+                timeout=30,
+            )
+            resp.raise_for_status()
+            res = resp.json()
+        return res
 
     async def ensure_ingredients_field(self) -> bool:
         """Vérifie/crée le champ Ingrédients + Moment dans la base Notion."""
@@ -498,35 +496,10 @@ class NotionClient:
     ) -> dict[str, Any]:
         """Ajoute les instructions comme blocks dans le corps de la page."""
         lines = [ln.strip() for ln in instructions_text.split("\n") if ln.strip()]
-        if not lines:
-            return {}
-        children = []
-        for text in nettoyer_textes(lines):
-            if text:
-                children.append({
-                    "object": "block",
-                    "type": "numbered_list_item",
-                    "numbered_list_item": {
-                        "rich_text": [{"type": "text", "text": {"content": text[:500]}}]
-                    }
-                })
+        children = [_bloc("numbered_list_item", text) for text in nettoyer_textes(lines) if text]
         if not children:
             return {}
-        blocks = [
-            {"object": "block", "type": "heading_3", "heading_3": {
-                "rich_text": [{"type": "text", "text": {"content": "👨‍🍳 Instructions"}}]
-            }}
-        ] + children
-
-        client = self._http()
-        resp = await client.patch(
-            f"{BASE_URL}/blocks/{page_id}/children",
-            headers=self._headers,
-            json={"children": blocks},
-            timeout=30,
-        )
-        resp.raise_for_status()
-        return resp.json()
+        return await self._append_blocks(page_id, [_bloc("heading_3", "👨‍🍳 Instructions"), *children])
 
     async def rewrite_recipe_body(self, page_id: str, instructions_text: str) -> dict[str, Any]:
         """Nettoie le corps de la page puis ré-écrit les instructions à jour.
@@ -535,12 +508,26 @@ class NotionClient:
         items numérotés hors liste d'ingrédients), plus les anciennes sections
         Ingrédients / Préparation / Instructions et leurs listes. Sans ça, un
         paragraphe hérité restait dans la page ET revenait en étape numérotée :
-        doublon à chaque « Modifier »."""
-        client = self._http()
+        doublon à chaque « Modifier ».
+
+        Les nouvelles étapes sont écrites AVANT de supprimer les anciennes : si
+        Notion coupe en route, la recette ne se retrouve jamais sans étapes, et
+        ré-enregistrer remet la page au propre. Tout échec est levé."""
         blocks = await self._list_children(page_id)
-        for bid in blocs_a_reecrire(blocks or []):
-            await client.delete(f"{BASE_URL}/blocks/{bid}", headers=self._headers, timeout=30)
-        return await self.append_instructions(page_id, instructions_text)
+        if blocks is None:
+            raise httpx.HTTPError(f"Page {page_id} illisible : étapes non réécrites")
+        res = await self.append_instructions(page_id, instructions_text)
+        echec: httpx.HTTPStatusError | None = None
+        for bid in blocs_a_reecrire(blocks):   # un refus n'arrête pas les suppressions suivantes
+            try:
+                resp = await self._http().delete(f"{BASE_URL}/blocks/{bid}", headers=self._headers, timeout=30)
+                if resp.status_code != 404:   # 404 : déjà supprimé
+                    resp.raise_for_status()
+            except httpx.HTTPStatusError as e:   # réseau coupé : levé tout de suite
+                echec = echec or e
+        if echec:
+            raise echec
+        return res
 
     async def update_recipe_url(self, page_id: str, url: str) -> dict[str, Any]:
         """Met à jour l'URL source d'une recette existante."""
