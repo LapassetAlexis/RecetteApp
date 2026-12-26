@@ -189,11 +189,6 @@ def parentes(recette_id: str, cache: dict) -> list[str]:
     return out
 
 
-def duree_totale(duree: int, sous: list[dict]) -> int:
-    """Durée propre + durées connues des sous-recettes (filtre « ≤ 30 min »)."""
-    return (duree or 0) + sum(s.get("duree") or 0 for s in sous if s.get("ok"))
-
-
 def fmt_duree(minutes) -> str:
     """« 25 min », « 1 h », « 1 h 30 »."""
     try:

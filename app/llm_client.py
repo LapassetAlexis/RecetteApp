@@ -339,13 +339,6 @@ def _split_blob(blob: str) -> tuple[list[str], list[str]]:
     return ings, _join_fragments(instrs)
 
 
-def _ingredients_from_text(blob: str) -> list[str]:
-    """Ingrédients seuls d'un bloc texte (cf. _split_blob)."""
-    if not blob or "ngr" not in blob.lower():
-        return []
-    return _split_blob(blob)[0]
-
-
 def _scrape_ingredient_list(html_text: str) -> list[str]:
     """Récupère la liste <ul><li> d'ingrédients du HTML, sans LLM. Utile quand le
     JSON-LD n'expose pas recipeIngredient (ex. platetrecette.fr).

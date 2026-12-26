@@ -4,7 +4,7 @@ la semaine et repas rangés par jour pour la vue mobile. Fonctions pures."""
 import json
 from datetime import date, timedelta
 
-from app.services.planning import day_labels, plat_accompagnements
+from app.services.planning import _jour1, day_labels, plat_accompagnements
 from app.services.repas import repas_par_creneau
 from app.text_utils import clean_recipe_title
 
@@ -15,13 +15,6 @@ VUES = ("repas", "courses", "nutrition")
 def vue_demandee(vue: str | None) -> str:
     """`?vue=` lu sans confiance : une des trois vues, « repas » par défaut."""
     return vue if vue in VUES else "repas"
-
-
-def _jour1(week_start: str) -> date | None:
-    try:
-        return date.fromisoformat(str(week_start or ""))
-    except ValueError:
-        return None
 
 
 def titre_court(week_start: str, nb_jours: int) -> str:
