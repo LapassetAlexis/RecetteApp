@@ -25,7 +25,7 @@ jobs:
 
       - name: Run tests with coverage
         # Seuil = garde anti-régression. Le code non couvert est surtout du
-        # plumbing HTTP (Notion/Ollama/Gemini), intestable sans services live ;
+        # plumbing HTTP (Notion/DeepSeek), intestable sans services live ;
         # toute la logique métier est couverte.
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=65
 

@@ -88,7 +88,8 @@ sur une base temporaire, avec un faux Notion (`tests/e2e/fake_notion.py`).
 
 Le service worker est bloqué dans ces tests, sauf dans
 `test_parcours_hors_ligne.py` qui ouvre son propre contexte pour le vérifier.
-En CI, le job `e2e` tourne à part et n'est pas encore bloquant.
+En CI, le job `e2e` tourne à part ; un parcours en échec fait
+échouer la CI, comme les tests rapides.
 
 Pour essayer l'app à la main avec ce faux Notion (sans clé ni réseau) :
 
@@ -334,7 +335,8 @@ ingrédients structurés et réglages du foyer n'existent que dans la base SQLit
 du volume `/data`. La page **Données** (lien en pied de page, protégée par la
 connexion quand elle est active) permet de :
 
-- **Exporter** toute la base locale dans un fichier JSON ;
+- **Exporter** toute la base locale, correspondances Courses U comprises, dans
+  un fichier JSON ;
 - **Importer** un tel fichier, en **fusion** ou en **remplacement** : le
   fichier est d'abord validé et un récapitulatif est affiché ; rien n'est écrit
   avant la confirmation, puis tout s'applique en une seule transaction ;
@@ -583,6 +585,7 @@ RecetteApp/
 │   │   ├── cuisine.py           # Mode cuisine
 │   │   ├── catalogue.py         # Catalogue JSON du sélecteur
 │   │   ├── admin.py             # Page « Données » : export, import, réhydratation
+│   │   ├── coursesu.py          # Courses U : liste préparée, recherche, remplissage du panier
 │   │   ├── pont.py              # API pont serveur à serveur (MuscuApp), clé partagée
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
@@ -598,7 +601,9 @@ RecetteApp/
 │   │   ├── propositions_semaine.py  # Propositions d'une semaine réelle, « Garder »
 │   │   ├── creations.py         # Briques et repas libres
 │   │   ├── shopping.py          # Calcul de la liste, coches, masques, placard
-│   │   ├── recettes.py          # Recettes : détail, enrichissement, import
+│   │   ├── recettes.py          # Recettes : détail, étapes, import
+│   │   ├── enrichissement.py    # Enrichissement d'une recette par le LLM
+│   │   ├── coursesu*.py         # Courses U : client MCP, liste, historique, remplissage du panier
 │   │   ├── nutrition_week.py    # Nutrition de la semaine
 │   │   ├── pont.py              # API pont : fiches, recherche tolérante, import idempotent
 │   │   ├── pont_ingredients.py  # API pont : ingrédients d'une ou plusieurs recettes
