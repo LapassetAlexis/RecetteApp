@@ -20,6 +20,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "app/services/retours_envoi.py" = ["E501"]   # copié tel quel du service de retours
+"app/oidc.py" = ["E501"]                      # copié tel quel de l'essai du compte commun
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "scripts", "tests"]

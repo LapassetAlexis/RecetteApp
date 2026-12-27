@@ -49,10 +49,11 @@ logger = logging.getLogger(__name__)
 # Chemins accessibles sans session quand l'auth est active : sondes et assets,
 # service worker (enregistré par toutes les pages, y compris le login), page de
 # login, /courses/<token> et /partage/recette/<jeton> (partages publics : le
-# jeton fait office d'accès, à cette liste ou à cette recette seulement) et
-# l'API pont /api/pont/ (serveur à serveur, protégée par sa propre clé).
+# jeton fait office d'accès, à cette liste ou à cette recette seulement),
+# l'API pont /api/pont/ (serveur à serveur, protégée par sa propre clé) et la
+# connexion par le compte commun. Pas « /compte/ » : « Déconnecter partout » y est.
 _PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/logout", pont.PREFIXE + "/",
-                    partage.PREFIXE)
+                    partage.PREFIXE, *compte.PUBLICS)
 
 
 @asynccontextmanager

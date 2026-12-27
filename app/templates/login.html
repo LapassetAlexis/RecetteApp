@@ -3,19 +3,26 @@
 {% block content %}
 <div class="hero"><h1>🔒 Connexion</h1></div>
 
+{% if compte_url %}
+<div class="card login-card">
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <a href="{{ compte_url }}?next={{ next | urlencode | replace('/', '%2F') }}" class="btn btn-primary btn-lg">Entrer avec mon compte</a>
+</div>
+{% endif %}
 <form method="POST" action="/login" class="card login-card" autocomplete="on">
     <input type="hidden" name="next" value="{{ next }}">
-    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    {% if compte_url %}<p class="login-note">Ou avec le mot de passe</p>
+    {% elif error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
     <div class="form-g">
         <label for="username">Identifiant</label>
         <input type="text" id="username" name="username" class="inp" autocomplete="username"
-               autofocus required>
+               {% if not compte_url %}autofocus {% endif %}required>
     </div>
     <div class="form-g">
         <label for="password">Mot de passe</label>
         <input type="password" id="password" name="password" class="inp"
                autocomplete="current-password" required>
     </div>
-    <button type="submit" class="btn btn-primary btn-lg login-submit">Se connecter</button>
+    <button type="submit" class="btn {{ 'btn-secondary' if compte_url else 'btn-primary' }} btn-lg login-submit">Se connecter</button>
 </form>
 {% endblock %}
