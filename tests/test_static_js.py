@@ -86,7 +86,8 @@ def test_page_data_constructeur_echappe(client, monkeypatch):
     assert data["saved"] is True
     assert data["builder"][0]["main"]["nom"] == "Poulet </script><b>x</b>"
     assert _page_data(client.get("/planifier").text) == {
-        "builder": [], "saved": False, "valide": False, "nb_jours": 0, "prevues": [], "convives": None}
+        "builder": [], "saved": False, "non_enregistre": False, "valide": False, "nb_jours": 0,
+        "prevues": [], "convives": None}
 
 
 def test_fonctions_pures_du_constructeur_exposees():
@@ -96,7 +97,7 @@ def test_fonctions_pures_du_constructeur_exposees():
         assert re.search(rf"function {fn}\(state|function {fn}\(", src), fn
     common = (STATIC / "js" / "common.js").read_text(encoding="utf-8")
     # Une seule définition de l'API commune (plus d'ajout par Object.assign).
-    api = "esc, copyText, requestJson, postJson, modal, confirmModal, sessionExpired, pageData, qtyFr, menu"
+    api = "esc, copyText, requestJson, postJson, postRepas, modal, confirmModal, sessionExpired, pageData, qtyFr, menu"
     assert f"window.Common = {{{api}}};" in common
     assert common.count("window.Common =") == 1 and "Object.assign(window.Common" not in common
 

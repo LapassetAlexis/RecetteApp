@@ -12,6 +12,15 @@
 <div class="alert alert-error">{{ error }}</div>
 {% endif %}
 
+{% if conflit %}
+<div class="alert alert-warn b-conflit" role="alert" id="b-conflit">
+    <strong>Cette semaine a été modifiée ailleurs depuis que tu l'as ouverte.</strong>
+    <p>Enregistré entre-temps, et différent de ta grille :</p>
+    <ul>{% for c in conflit %}<li>{{ c }}</li>{% endfor %}</ul>
+    <p>Ta saisie est gardée ci-dessous, rien n'est encore enregistré. Enregistre à nouveau pour garder ta version.</p>
+    <a class="btn btn-secondary btn-sm" href="/planning/{{ draft_id }}" target="_blank" rel="noopener">Voir la version enregistrée</a>
+</div>
+{% endif %}
 {% if brouillon %}
 <div class="alert alert-warn b-reprendre" id="b-reprendre">
     <span>Tu as déjà commencé : {{ brouillon.titre }}</span>
@@ -68,6 +77,7 @@
     <input type="hidden" name="action" id="action-input" value="valider">
     <input type="hidden" name="draft_id" id="draft-id-input" value="{{ draft_id }}">
     <input type="hidden" name="nb_jours" id="nb-jours-input">
+    {% if vu %}<input type="hidden" name="vu" value="{{ vu | tojson | forceescape }}">{% endif %}
 
     {# « valider » enregistre puis ouvre la page planning ; la validation du
        brouillon se fait là-bas (décision D1). Semaine validée rouverte : elle
@@ -89,7 +99,7 @@
 
 {% block scripts %}
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
-<script type="application/json" id="page-data">{{ {"builder": builder, "saved": saved | default(false), "valide": valide | default(false), "nb_jours": nb_jours | default(0), "prevues": prevues | default([]), "convives": convives | default(none)} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"builder": builder, "saved": saved | default(false), "non_enregistre": non_enregistre | default(false), "valide": valide | default(false), "nb_jours": nb_jours | default(0), "prevues": prevues | default([]), "convives": convives | default(none)} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
 <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder.js?v={{ asset_version }}"></script>

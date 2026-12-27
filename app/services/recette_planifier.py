@@ -7,6 +7,7 @@ import logging
 from datetime import date, timedelta
 
 from app.deps import BASE_SERVINGS, db, notion
+from app.services import conflits
 from app.services.planning import attach_label, day_labels, nb_jours_periode
 from app.services.planning_batch import apply_meals_batch
 from app.services.planning_vues import terminee, titre_court
@@ -33,7 +34,8 @@ def draft_choices(drafts: list[dict]) -> list[dict]:
                     for (j, m), repas in repas_par_creneau(data.get("plats") or []).items()}
         days = [{"jour": j["jour"], "label": f"{j['long']} {j['date']}".strip()}
                 for j in day_labels(d.get("week_start", ""))]
-        out.append({"id": d["id"], "label": d["label"], "days": days, "occupied": occupied})
+        out.append({"id": d["id"], "label": d["label"], "days": days, "occupied": occupied,
+                    "vu": conflits.empreintes(d.get("week_start", ""), data)})
     return out
 
 
@@ -117,8 +119,8 @@ async def planifier(page_id: str, body: dict) -> dict:
     def mutate(planning: dict, data: dict) -> str | None:
         if planning.get("valide") and terminee(planning.get("week_start"), nb_jours_periode(data), date.today()):
             return "Cette semaine est terminée : choisis-en une autre."
-        return apply_meals_batch(planning, data, [slot], "set_main", recette["nom"],
-                                 resolved=recette)
+        return conflits.verifier(planning, data, body, [(jour, moment)]) or apply_meals_batch(
+            planning, data, [slot], "set_main", recette["nom"], resolved=recette)
 
     try:
         res = await refresh_shopping_and_save(planning_id, mutate)

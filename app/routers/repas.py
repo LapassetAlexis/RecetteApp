@@ -6,7 +6,7 @@ import logging
 from fastapi import APIRouter, Request
 
 from app.http import depuis_service, erreur_exception, lire_json
-from app.services import repas_deplacer
+from app.services import conflits, repas_deplacer
 from app.services.shopping import refresh_shopping_and_save
 
 logger = logging.getLogger(__name__)
@@ -16,11 +16,13 @@ router = APIRouter()
 @router.post("/api/planning/{planning_id}/deplacer")
 async def api_deplacer(planning_id: int, request: Request):
     """Corps : {"de": {"jour", "moment"}, "vers": {"jour", "moment"}}. Créneau
-    d'arrivée occupé : les deux repas s'échangent."""
+    d'arrivée occupé : les deux repas s'échangent. `vu` et `forcer` : cf.
+    `services.conflits`."""
     body = await lire_json(request)
     try:
         return depuis_service(await refresh_shopping_and_save(
-            planning_id, lambda planning, data: repas_deplacer.deplacer(planning, data, body)))
+            planning_id, lambda planning, data: conflits.verifier(planning, data, body, repas_deplacer.creneaux(body))
+            or repas_deplacer.deplacer(planning, data, body)))
     except Exception as e:
         logger.exception("Erreur déplacement d'un repas")
         return erreur_exception(e)

@@ -81,6 +81,7 @@
     // rend le focus à l'élément qui l'avait à l'ouverture.
     // Renvoie {close()} ; `onClose` est appelé à chaque fermeture.
     const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const modalesOuvertes = [];   // la dernière ouverte reçoit seule le clavier
     function modal(el, opts) {
         const {onClose, initialFocus} = opts || {};
         // Ouverte depuis une entrée de menu « ⋯ » : le focus revient au bouton du menu.
@@ -91,6 +92,7 @@
             .filter(f => !f.disabled && f.offsetParent !== null);
 
         function onKey(e) {
+            if (modalesOuvertes[modalesOuvertes.length - 1] !== el) return;
             if (e.key === 'Escape') { e.preventDefault(); close(); return; }
             if (e.key !== 'Tab') return;
             const f = focusables();
@@ -104,6 +106,8 @@
             if (!open) return;
             open = false;
             document.removeEventListener('keydown', onKey);
+            // Après les autres écouteurs de cette touche : Échap ne ferme qu'une modale.
+            setTimeout(() => modalesOuvertes.splice(modalesOuvertes.lastIndexOf(el), 1), 0);
             el.style.display = 'none';
             if (opener && opener.focus && document.contains(opener)) opener.focus();
             if (onClose) onClose();
@@ -111,6 +115,7 @@
 
         el.hidden = false;
         el.style.display = 'flex';
+        modalesOuvertes.push(el);
         document.addEventListener('keydown', onKey);
         const target = typeof initialFocus === 'string' ? el.querySelector(initialFocus) : initialFocus;
         (target || focusables()[0])?.focus();
@@ -138,6 +143,30 @@
             okBtn.addEventListener('click', onOk);
             cancels.forEach(c => c.addEventListener('click', onCancel));
         });
+    }
+
+    // Modification d'un repas. `body.vu` : empreintes reçues avec la page. Si le
+    // repas a changé ailleurs entre-temps, on montre ce qui y est maintenant et
+    // la personne choisit ; « Annuler » laisse sa saisie à l'écran.
+    async function postRepas(url, body, pid) {
+        const d = await postJson(url, body);
+        if (d.code !== 'conflit' && d.code !== 'conflit-dates') return d;
+        const el = document.createElement('div');
+        el.className = 'modal';
+        el.id = 'modal-conflit';
+        el.innerHTML = `<div class="modal-bg" data-cancel></div>
+            <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="conflit-t" aria-describedby="conflit-m">
+            <div class="modal-top"><h3 id="conflit-t">Semaine modifiée ailleurs</h3></div>
+            <div class="modal-body"><p id="conflit-m">${esc(d.error)}</p>
+            <p><a href="/planning/${encodeURIComponent(pid)}" target="_blank" rel="noopener">Voir la version à jour</a></p></div>
+            <div class="modal-foot"><button type="button" class="btn btn-ghost btn-sm" data-cancel>Annuler</button>
+            <button type="button" class="btn btn-primary btn-sm" data-ok>Remplacer quand même</button></div></div>`;
+        if (d.code === 'conflit-dates') el.querySelector('[data-ok]').hidden = true;
+        document.body.appendChild(el);
+        const remplacer = await confirmModal(el);
+        el.remove();
+        if (remplacer) return postJson(url, {...body, forcer: true});
+        return {...d, error: 'Rien n\'a été changé.'};
     }
 
     // Quantité affichée avec la virgule décimale française : un nombre est
@@ -211,5 +240,5 @@
         el.addEventListener('click', e => { if (e.target.closest('.menu-item')) fermerMenu(false); });
     }
 
-    window.Common = {esc, copyText, requestJson, postJson, modal, confirmModal, sessionExpired, pageData, qtyFr, menu};
+    window.Common = {esc, copyText, requestJson, postJson, postRepas, modal, confirmModal, sessionExpired, pageData, qtyFr, menu};
 })();

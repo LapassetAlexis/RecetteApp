@@ -3,7 +3,7 @@
 // Données serveur lues dans #page-data : {pid, day_labels}.
 (function () {
     'use strict';
-    const {copyText, requestJson, postJson, pageData, modal, menu} = window.Common;
+    const {copyText, requestJson, postJson, postRepas, pageData, modal, menu} = window.Common;
     const DATA = pageData();
     const pid = DATA.pid;
     const $ = id => document.getElementById(id);
@@ -135,7 +135,7 @@
     async function batchMeals(sel, action, nom, extra) {
         const slots = toSlots(sel);
         try {
-            const d = await postJson(`/api/planning/${pid}/meals`, Object.assign({slots, action, nom}, extra || {}));
+            const d = await postRepas(`/api/planning/${pid}/meals`, {slots, action, nom, vu: DATA.vu, ...extra}, pid);
             if (d.success) { retenir(d); return true; }
             toast(d.error || 'Erreur lors de la modification', 'error');
         } catch (e) { toast('Erreur réseau', 'error'); }
@@ -246,7 +246,7 @@
     // POST d'une création (repas libre, brique) : true si réussie, sinon toast.
     async function postCreation(url, body, fallback) {
         try {
-            const d = await postJson(url, body);
+            const d = await postRepas(url, {...body, vu: DATA.vu}, pid);
             if (d.success) return true;
             toast(d.error || fallback, 'error');
         } catch (e) { toast('Erreur réseau', 'error'); }
@@ -484,7 +484,7 @@
         const boutons = [...$('move-list').querySelectorAll('button:not(:disabled)')];
         boutons.forEach(b => { b.disabled = true; });
         try {
-            const d = await postJson(`/api/planning/${pid}/deplacer`, {de, vers});
+            const d = await postRepas(`/api/planning/${pid}/deplacer`, {de, vers, vu: DATA.vu}, pid);
             if (d.success) {
                 retenir(d);
                 recharger(nom ? 'Repas échangés' : `Déplacé à ${libelle.trim().toLowerCase()} ${vers.moment}`);

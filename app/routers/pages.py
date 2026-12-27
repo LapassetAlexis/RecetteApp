@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app.config import settings
 from app.deps import BASE_DIR, db, templates
-from app.services import restes, semaines, sous_recettes, unites
+from app.services import conflits, restes, semaines, sous_recettes, unites
 from app.services.accueil import date_longue, jour_vue, suite_a_prevoir
 from app.services.planning import attach_label, nb_jours_periode
 from app.services.planning_builder import builder_from_plats
@@ -95,6 +95,7 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
     # Réouverture d'un brouillon : on hydrate la grille depuis data["builder"].
     builder: list = []
     draft_id = ""
+    vu = None
     nb_jours = 0
     valide = False
     # ?planning= : tout planning ; ?draft= : uniquement un brouillon (valide=0).
@@ -121,6 +122,7 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
                     draft_id = str(did)
                     week_start = existing.get("week_start") or week_start
                     valide = bool(existing.get("valide", 0))
+                    vu = conflits.empreintes(existing.get("week_start", ""), data)
                     # Période enregistrée (un dernier jour absent en fait partie).
                     if data.get("nb_jours"):
                         nb_jours = nb_jours_periode(data)
@@ -135,6 +137,7 @@ async def planifier_page(request: Request, draft: str = "", planning: str = "", 
             "planning_id": planning_id,
             "builder": builder,
             "draft_id": draft_id,
+            "vu": vu,
             "nb_jours": nb_jours,
             "valide": valide,
             "saved": bool(saved),

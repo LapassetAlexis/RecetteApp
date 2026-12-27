@@ -6,6 +6,7 @@ un corps `{"error": "message lisible", "code"?: "..."}`. Jamais de 200 avec
 
 - 400 : corps ou paramètres invalides ;
 - 404 : planning, recette ou article introuvable ;
+- 409 : repas modifié ailleurs entre-temps (`code` « conflit ») ;
 - 413 : corps trop volumineux ;
 - 429 : trop de requêtes ;
 - 502 : Notion ou le LLM en échec ;
@@ -108,6 +109,8 @@ def depuis_service(res: dict, status_echec: int | None = None) -> dict | JSONRes
     au statut `status_echec` (par défaut déduit du message)."""
     if isinstance(res, dict) and res.get("error"):
         msg = str(res["error"])
+        if code := getattr(res["error"], "code", None):     # conflit : cf. `services.conflits`
+            return erreur(msg, res["error"].statut, code)
         return erreur(msg, status_echec or statut_metier(msg))
     return res
 

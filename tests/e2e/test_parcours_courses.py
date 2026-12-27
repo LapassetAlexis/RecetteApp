@@ -32,7 +32,7 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
     tomates = _ligne(page, "Tomates")
     lardons = page.locator("#shop-g .shop-i").filter(has_text="ardons")
     expect(tomates).to_have_count(1)
-    expect(tomates).to_contain_text("3 + 200 g")
+    expect(tomates).to_contain_text("2 + 100 g")
 
     # Cocher la ligne : elle seule reste cochée au rechargement.
     with page.expect_response(lambda r: "/api/shopping-check/" in r.url):

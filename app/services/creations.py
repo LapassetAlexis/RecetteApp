@@ -13,6 +13,7 @@ import json
 import logging
 
 from app.deps import db, notion
+from app.services import conflits
 from app.services.planning import set_main
 from app.services.planning_batch import brique_ingredients, parse_slots, place_brique_repas
 from app.services.repas import premiers_par_creneau
@@ -42,7 +43,7 @@ def _cibles(data: dict, slots: list[tuple[int, str]]) -> list[dict] | None:
     return cibles if all(cibles) else None
 
 
-async def _check_slots(planning_id: int, slots: list[tuple[int, str]]) -> str | None:
+async def _check_slots(planning_id: int, slots: list[tuple[int, str]], body: dict) -> str | None:
     """Vérifie, avant toute création Notion, que le planning et les repas
     visés existent. Renvoie un message d'erreur, ou None."""
     planning = await db.get_planning_with_recipes(planning_id)
@@ -52,17 +53,17 @@ async def _check_slots(planning_id: int, slots: list[tuple[int, str]]) -> str | 
         data = json.loads(planning["data_json"] or "{}")
     except (json.JSONDecodeError, TypeError):
         data = {}
-    return None if _cibles(data, slots) else _MANQUANT
+    return conflits.verifier(planning, data, body, slots) or (None if _cibles(data, slots) else _MANQUANT)
 
 
-async def _create_and_place(planning_id: int, slots, create, place) -> dict:
+async def _create_and_place(planning_id: int, body: dict, slots, create, place) -> dict:
     """Vérifie les créneaux, crée la recette dans Notion HORS verrou (`create`
     → (page_id, url) ou message d'erreur), puis, sous le verrou du planning,
     relit le planning, place la recette dans chaque cible
     (`place(cible, page_id, url)`) et écrit UNE fois. Si l'écriture échoue
     (créneau retiré entre-temps, exception…), la page Notion est archivée (pas
     de recette orpheline)."""
-    erreur = await _check_slots(planning_id, slots)
+    erreur = await _check_slots(planning_id, slots, body)
     if erreur:
         return {"error": erreur}
     created = await create()
@@ -70,7 +71,9 @@ async def _create_and_place(planning_id: int, slots, create, place) -> dict:
         return {"error": created}
     page_id, url = created
 
-    def mutate(_planning: dict, data: dict) -> str | None:
+    def mutate(planning: dict, data: dict) -> str | None:
+        if conflit := conflits.verifier(planning, data, body, slots):
+            return conflit
         cibles = _cibles(data, slots)
         if cibles is None:
             return _MANQUANT
@@ -137,7 +140,7 @@ async def place_free_meal(planning_id: int, body: dict) -> dict:
                               "repas": ["Plat"], "tags": []})
         cible["libre"] = False
 
-    return await _create_and_place(planning_id, slots, create, place)
+    return await _create_and_place(planning_id, body, slots, create, place)
 
 
 async def place_brique(planning_id: int, body: dict) -> dict:
@@ -168,4 +171,4 @@ async def place_brique(planning_id: int, body: dict) -> dict:
     def place(cible, page_id, url):
         place_brique_repas(cible, slot, nom, page_id, url, base)
 
-    return await _create_and_place(planning_id, slots, create, place)
+    return await _create_and_place(planning_id, body, slots, create, place)

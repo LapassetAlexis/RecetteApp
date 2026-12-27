@@ -23,6 +23,7 @@ from app.routers import (
     admin,
     auth,
     catalogue,
+    construire,
     courses,
     coursesu,
     cuisine,
@@ -136,7 +137,7 @@ async def _interne(request: Request, exc: Exception):
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-for _router in (pages.router, planning.router, courses.router, recettes.router, repas.router,
+for _router in (pages.router, planning.router, construire.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
                 coursesu.router, propositions.router):
     app.include_router(_router)
