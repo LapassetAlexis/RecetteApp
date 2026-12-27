@@ -22,7 +22,7 @@ from app.http import (
     lire_json,
     recette_introuvable,
 )
-from app.services import fusions, sous_recettes, unites
+from app.services import corbeille, fusions, partage_recette, sous_recettes, unites
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
 from app.services.proteines import par_part
 from app.services.recette_copie import dupliquer_form
@@ -137,6 +137,8 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
                 **sous,
                 "usage_label": usage_label(usage),
                 "drafts": await draft_choices_safe(),
+                "partagee": bool(await partage_recette.jeton_de(page_id)),
+                "restaurable": bool(recette.get("archive") and await corbeille.trouver(page_id)),
             },
         )
     except Exception as e:
@@ -218,10 +220,10 @@ async def api_planifier(page_id: str, request: Request):
 
 @router.post("/recette/{page_id}/supprimer")
 async def supprimer_recette(page_id: str):
-    """Supprime une recette : archive la page Notion + purge le cache local.
-    Renvoie du JSON (appelée en fetch depuis la fiche détail)."""
+    """Supprime une recette : archive la page Notion + purge le cache local, mis
+    de côté pour « Annuler ». Renvoie du JSON (appelée depuis la fiche)."""
     try:
-        await notion.archive_recipe(page_id)
+        await corbeille.archiver(page_id)
     except Exception:
         logger.exception("Erreur suppression recette (Notion)")
         return erreur("Impossible de supprimer la recette : Notion est injoignable.", 502)
@@ -230,6 +232,18 @@ async def supprimer_recette(page_id: str):
     except Exception:
         logger.exception("Erreur suppression recette (cache)")
         return erreur(ERREUR_INTERNE, 500)
+    return {"success": True}
+
+
+@router.post("/recette/{page_id}/restaurer")
+async def restaurer_recette(page_id: str):
+    """Annule une suppression faite dans l'app (les 20 dernières)."""
+    try:
+        if not await corbeille.restaurer(page_id):
+            return erreur("Recette introuvable dans les suppressions récentes.", 404)
+    except Exception as e:
+        logger.exception("Erreur restauration recette")
+        return erreur_exception(e, "Rien n'est restauré : Notion est injoignable, réessaie.")
     return {"success": True}
 
 

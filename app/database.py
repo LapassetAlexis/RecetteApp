@@ -467,6 +467,15 @@ class Database:
             )
             await db.commit()
 
+    async def restore_enriched(self, ligne: dict[str, Any]) -> None:
+        """Remet la ligne d'une recette restaurée ; sans effet si elle en a une."""
+        cols = [c for c in ENRICHED_COLUMNS if c in ligne]
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute(
+                f"INSERT OR IGNORE INTO enriched_recipes ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                tuple(ligne[c] for c in cols))
+            await db.commit()
+
     async def get_all_enriched_ingredients(self) -> dict[str, str]:
         """{notion_id: noms d'ingrédients en minuscules} pour la recherche par
         ingrédient (1 seule requête au lieu de N)."""

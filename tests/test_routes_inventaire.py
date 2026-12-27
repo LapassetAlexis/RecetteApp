@@ -86,6 +86,9 @@ ROUTES_ATTENDUES = {
     ("POST", "/planning/{planning_id}/valider"),
     ("POST", "/recette/{page_id}/enrichir"),
     ("POST", "/recette/{page_id}/supprimer"),
+    ("POST", "/recette/{page_id}/restaurer"),
+    ("POST", "/api/recette/{page_id}/partage"),
+    ("GET", "/partage/recette/{jeton}"),
 }
 
 # Routes sans appelant dans l'interface, supprimées au découpage.

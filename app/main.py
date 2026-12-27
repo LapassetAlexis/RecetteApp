@@ -28,6 +28,7 @@ from app.routers import (
     coursesu,
     cuisine,
     pages,
+    partage,
     planning,
     pont,
     propositions,
@@ -42,9 +43,11 @@ logger = logging.getLogger(__name__)
 
 # Chemins accessibles sans session quand l'auth est active : sondes et assets,
 # service worker (enregistré par toutes les pages, y compris le login), page de
-# login, /courses/<token> (partage public, le token fait office d'accès) et
+# login, /courses/<token> et /partage/recette/<jeton> (partages publics : le
+# jeton fait office d'accès, à cette liste ou à cette recette seulement) et
 # l'API pont /api/pont/ (serveur à serveur, protégée par sa propre clé).
-_PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/logout", pont.PREFIXE + "/")
+_PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/logout", pont.PREFIXE + "/",
+                    partage.PREFIXE)
 
 
 @asynccontextmanager
@@ -139,5 +142,5 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 for _router in (pages.router, planning.router, construire.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
-                coursesu.router, propositions.router):
+                coursesu.router, propositions.router, partage.router):
     app.include_router(_router)
