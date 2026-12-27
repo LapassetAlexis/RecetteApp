@@ -184,6 +184,11 @@ async def enrichir_submit(
     recette = await notion.get_recipe(page_id)
     if not recette:
         return RedirectResponse(url="/recettes", status_code=303)
+    # FastAPI donne None pour un champ vidé comme pour un champ absent : vidé
+    # (« Moment » effacé) il vaut "", absent il ne change rien.
+    recus = await request.form()
+    moment = "" if moment is None and "moment" in recus else moment
+    etat = "" if etat is None and "etat" in recus else etat
     erreur = await enrichir_enregistrer(page_id, recette, {
         "nom": nom, "repas": repas, "tags": tags, "base": base, "nature": nature,
         "moment": moment, "etat": etat, "ingredients_text": ingredients_text, "steps": steps,

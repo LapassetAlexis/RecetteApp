@@ -25,6 +25,9 @@ services:
     volumes:
       - menu-planner-data:/data
     restart: unless-stopped
+    # Usage mesuré : environ 70 Mo au repos, 135 Mo au plus haut.
+    mem_limit: 512m
+    memswap_limit: 512m
     networks:
       - menu-planner-net
 

@@ -14,6 +14,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
 from app import deps
+from app.limites import MAX_SAUVEGARDE
 from app.services import backup
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ _PENDING: dict[str, tuple[float, dict[str, Any], str]] = {}
 _PENDING_TTL = 15 * 60
 _PENDING_MAX = 5
 
-MAX_UPLOAD = 50 * 1024 * 1024  # 50 Mo : très au-delà d'une base de foyer
+MAX_UPLOAD = MAX_SAUVEGARDE  # 20 Mo : très au-delà d'une base de foyer
 
 
 def _purge_pending() -> None:

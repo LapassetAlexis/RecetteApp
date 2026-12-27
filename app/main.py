@@ -18,6 +18,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import settings
 from app.deps import BASE_DIR, VERSION, db, llm, notion, templates
 from app.http import ERREUR_INTERNE, CorpsInvalide, erreur, erreur_html, veut_html
+from app.limites import LimiteCorps
 from app.routers import (
     admin,
     auth,
@@ -91,6 +92,8 @@ app.add_middleware(
 )
 # Pages, CSS et JS compressés (les flux SSE ne le sont pas).
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
+# Ajoutée en dernier : la première à voir la requête, avant session et connexion.
+app.add_middleware(LimiteCorps)
 
 
 # ── Erreurs : toujours un statut HTTP et un corps {"error": …} (D4) ;

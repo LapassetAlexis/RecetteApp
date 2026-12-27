@@ -339,7 +339,8 @@ connexion quand elle est active) permet de :
   un fichier JSON ;
 - **Importer** un tel fichier, en **fusion** ou en **remplacement** : le
   fichier est d'abord validé et un récapitulatif est affiché ; rien n'est écrit
-  avant la confirmation, puis tout s'applique en une seule transaction ;
+  avant la confirmation, puis tout s'applique en une seule transaction (20 Mo
+  au plus ; les autres envois sont limités à 2 Mo) ;
 - **Réhydrater** le cache d'ingrédients depuis Notion : les ingrédients
   manquants en local sont reconstruits à partir de la copie texte que Notion
   garde de chaque recette.
