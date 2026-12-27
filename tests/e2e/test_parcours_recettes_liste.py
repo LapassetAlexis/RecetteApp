@@ -7,7 +7,7 @@ import re
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import contexte, pas_de_defilement_horizontal, semaine, semaine_validee
+from tests.e2e.outils import attendre, contexte, pas_de_defilement_horizontal, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -173,7 +173,7 @@ def test_retour_garde_la_recherche_et_le_defilement(browser: Browser, server):
         page.locator(".ck-close").click()
         page.locator("#detail-back").click()
         expect(page).to_have_url(re.compile(r"/recettes\?q=p$"))
-        page.wait_for_function("scrollY > 200")
+        attendre(page, "scrollY > 200")
         assert not erreurs, erreurs
     finally:
         ctx.close()

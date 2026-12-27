@@ -11,7 +11,7 @@ import re
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import pas_de_defilement_horizontal
+from tests.e2e.outils import attendre, pas_de_defilement_horizontal
 
 pytestmark = pytest.mark.e2e
 
@@ -130,7 +130,7 @@ def test_trois_etapes_de_la_liste_au_panier(mobile: Page, server_isole):
     expect(mobile.locator("#cu-ouvrir-panier")).to_have_text("Ouvrir mon panier Courses U")
     expect(mobile.locator("#cu-etape-3")).to_contain_text("Le créneau et la validation se font sur le site.")
 
-    mobile.wait_for_function("JSON.parse(localStorage.getItem('cu-a-confirmer') || '[]').length === 1")
+    attendre(mobile, "JSON.parse(localStorage.getItem('cu-a-confirmer') || '[]').length === 1")
     mobile.unroute("**/api/coursesu/recu")      # repart avant le prochain remplissage
 
     # « Choisir un autre produit » : étape 2 sur la ligne en échec.
@@ -148,7 +148,7 @@ def test_trois_etapes_de_la_liste_au_panier(mobile: Page, server_isole):
     expect(mobile.locator("#cu-etape-3")).to_be_visible(timeout=30_000)
     expect(mobile.locator("#cu-cr")).to_contain_text("✅ 1 produit ajouté")
     expect(mobile.locator(".cu-echecs")).to_have_count(0)
-    mobile.wait_for_function("JSON.parse(localStorage.getItem('cu-a-confirmer')).length === 0")
+    attendre(mobile, "JSON.parse(localStorage.getItem('cu-a-confirmer')).length === 0")
     # Tout est confirmé, sauf le produit en échec : c'est lui seul qu'une relance reprendrait.
     prefs = mobile.request.get(f"{server_isole}/admin/export").json()["prefs"]
     assert set(prefs["coursesu_remplissage"]) == {"6"}

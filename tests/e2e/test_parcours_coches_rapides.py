@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.outils import semaine, semaine_validee
+from tests.e2e.outils import attendre, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -37,7 +37,7 @@ def test_cocher_puis_decocher_aussitot(page: Page, server, mode, debut):
     page.evaluate(_RESEAU, mode)
     case.check()
     case.uncheck()
-    page.wait_for_function("window.envois >= 2")
+    attendre(page, "window.envois >= 2")
     page.reload()   # la file restante est rejouée au chargement
     page.wait_for_load_state("networkidle")
     assert page.request.get(f"{server}/api/courses/{pid}/etat").json()["checked"] == []
@@ -53,5 +53,5 @@ def test_envoi_sans_reponse_ne_retient_pas_les_coches_suivantes(page: Page, serv
     cases.nth(0).check()
     expect(page.locator("#shop-offline")).to_be_visible()   # on le dit, comme sans réseau
     cases.nth(1).check()
-    page.wait_for_function("window.envois >= 2")
+    attendre(page, "window.envois >= 2")
     assert len(page.request.get(f"{server}/api/courses/{pid}/etat").json()["checked"]) == 2

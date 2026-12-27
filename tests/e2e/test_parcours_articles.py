@@ -6,7 +6,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.outils import action_courses, construire, semaine, semaine_validee
+from tests.e2e.outils import action_courses, attendre, construire, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
@@ -87,7 +87,7 @@ _OBSERVER = """() => {
 def _spinner_conserve(page: Page, bouton: str) -> None:
     page.evaluate(_OBSERVER)
     page.click(bouton)
-    page.wait_for_function("window.__etat !== null")
+    attendre(page, "window.__etat !== null")
     etat = page.evaluate("window.__etat")
     assert etat["loading"] and etat["disabled"] and etat["nav"], etat
 

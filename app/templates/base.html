@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +12,8 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
     <link rel="manifest" href="/static/manifest.json">
+    {% set avec_retours = retours_actif and (request.session.get('authed') or not auth_enabled) %}
+    {% if avec_retours %}<link rel="stylesheet" href="/static/css/retours.css?v={{ asset_version }}">{% endif %}
     <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
     {% block head %}{% endblock %}
 </head>
@@ -63,7 +65,11 @@
             <a class="menu-item nav-plus-mobile" href="/historique"{% if actif == 'historique' %} aria-current="page"{% endif %}><span aria-hidden="true">📚</span> Historique</a>
             <a class="menu-item" href="/ajouter"{% if path == '/ajouter' %} aria-current="page"{% endif %}><span aria-hidden="true">➕</span> Ajouter une recette</a>
             <a class="menu-item" href="/admin"{% if actif == 'admin' %} aria-current="page"{% endif %}><span aria-hidden="true">💾</span> Données</a>
-            {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" class="menu-item" title="Se déconnecter"><span aria-hidden="true">🚪</span> Déconnexion</button></form>{% endif %}
+            {% if request.session.get('authed') %}<form method="post" action="/logout" class="nav-logout"><button type="submit" class="menu-item" title="Se déconnecter"><span aria-hidden="true">🚪</span> Déconnexion</button></form>
+            <details class="nav-partout"><summary class="menu-item"><span aria-hidden="true">📴</span> Déconnecter partout</summary>
+                <p>Tous les téléphones et ordinateurs devront se reconnecter.</p>
+                <form method="post" action="/compte/deconnecter-partout"><button type="submit" class="btn btn-danger btn-sm">Déconnecter partout</button></form>
+            </details>{% endif %}
         </div>
     </div>
 
@@ -71,7 +77,7 @@
        pages. Script chargé ici : le bandeau est là avant l'affichage. #}
     <div class="minuteurs" id="minuteurs" hidden></div>
     <script src="/static/js/minuteurs.js?v={{ asset_version }}"></script>
-    <script>window.Minuteurs?.afficher(document.getElementById('minuteurs'), {change: n => document.body.classList.toggle('a-minuteurs', n > 0)});</script>
+    <script nonce="{{ request.state.nonce }}">window.Minuteurs?.afficher(document.getElementById('minuteurs'), {change: n => document.body.classList.toggle('a-minuteurs', n > 0)});</script>
 
     <main class="container">
         {% if path.startswith('/admin') and not auth_enabled %}
@@ -88,7 +94,7 @@
     <div id="nav-progress"></div>
     <!-- Conteneur de notifications (toasts) -->
     <div id="toast-zone" class="toast-zone" aria-live="polite"></div>
-    <script>
+    <script nonce="{{ request.state.nonce }}">
     // Barre de progression : affichée dès qu'on quitte la page (clic lien,
     // soumission de formulaire, navigation JS). Donne un retour visuel pendant
     // les chargements serveur (fiche recette, enrichissement, etc.).
@@ -203,5 +209,9 @@
     }
     </script>
     {% block scripts %}{% endblock %}
+    {% if avec_retours %}
+    <script src="/static/js/retours.js?v={{ asset_version }}"></script>
+    <script src="/static/js/retours-bouton.js?v={{ asset_version }}" data-version="{{ version }}"></script>
+    {% endif %}
 </body>
 </html>

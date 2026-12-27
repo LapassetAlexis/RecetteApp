@@ -4,7 +4,7 @@ supprimer puis annuler."""
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import contexte, pas_de_defilement_horizontal
+from tests.e2e.outils import attendre, contexte, pas_de_defilement_horizontal
 
 pytestmark = pytest.mark.e2e
 
@@ -23,7 +23,7 @@ def test_texte_partage_aux_portions_affichees(page: Page, server):
     page.goto(f"{server}/recette/c1")
     page.click("#srv-plus")   # 4 → 5 personnes
     _menu(page, "#btn-share")
-    page.wait_for_function("window.__partage !== null")
+    attendre(page, "window.__partage !== null")
     d = page.evaluate("window.__partage")
     assert d["title"] == "Curry de lentilles"
     assert d["text"].startswith("Curry de lentilles\nPour 5 personnes")
@@ -32,7 +32,7 @@ def test_texte_partage_aux_portions_affichees(page: Page, server):
     # Sous-recette : une ligne, sans ses ingrédients.
     page.goto(f"{server}/recette/pz")
     _menu(page, "#btn-share")
-    page.wait_for_function("window.__partage !== null")
+    attendre(page, "window.__partage !== null")
     texte = page.evaluate("window.__partage.text")
     assert "- Pâte à pizza : 1 recette (4 portions)" in texte and "farine" not in texte
 

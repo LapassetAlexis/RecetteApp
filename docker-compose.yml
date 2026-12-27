@@ -19,6 +19,12 @@ services:
       # Courses U : serveur MCP du réseau local (vide = page /coursesu inactive)
       COURSESU_MCP_URL: "${COURSESU_MCP_URL:-}"
       COURSESU_MCP_TOKEN: "${COURSESU_MCP_TOKEN:-}"
+      # Relais (Caddy) dont la vraie adresse du visiteur et le https sont crus : cf. README
+      RELAIS_CLE: "${RELAIS_CLE:-}"
+      RELAIS_ADRESSES: "${RELAIS_ADRESSES:-}"
+      # « Faire un retour » : vide = pas de bouton
+      RETOURS_URL: "${RETOURS_URL:-}"
+      RETOURS_CLE: "${RETOURS_CLE:-}"
       # IA (import de recettes, choix des articles Courses U) : vide = pas d'IA
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       DEEPSEEK_MODEL: "${DEEPSEEK_MODEL:-deepseek-flash}"
@@ -30,9 +36,16 @@ services:
     memswap_limit: 512m
     networks:
       - menu-planner-net
+      - retours
 
 volumes:
   menu-planner-data:
 
 networks:
   menu-planner-net:
+  # Service de retours. Par défaut, un réseau vide propre à l'app : elle démarre
+  # sans lui. RETOURS_RESEAU=retours-recettes et RETOURS_RESEAU_EXISTE=true :
+  # rejoint celui du service, qui doit alors exister.
+  retours:
+    name: "${RETOURS_RESEAU:-${COMPOSE_PROJECT_NAME:-recetteapp}_sans-retours}"
+    external: ${RETOURS_RESEAU_EXISTE:-false}

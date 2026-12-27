@@ -117,6 +117,13 @@ class Database:
                     data_json TEXT NOT NULL
                 );
 
+                -- Sessions fermées (cf. `services.sessions`). Absente de la sauvegarde
+                -- JSON : une restauration rouvrirait des sessions fermées.
+                CREATE TABLE IF NOT EXISTS coupures (
+                    qui TEXT PRIMARY KEY,
+                    quand REAL NOT NULL
+                );
+
                 -- Courses U : produits déjà achetés (achats récents + commandes)
                 CREATE TABLE IF NOT EXISTS cu_produits (
                     pid TEXT PRIMARY KEY,
@@ -501,6 +508,17 @@ class Database:
                 "WHERE cuisson_minutes IS NOT NULL AND cuisson_minutes > 0"
             )
         return {nid: int(m) for nid, m in rows}
+
+    # ── Sessions fermées (table coupures) ─────────────────────────
+
+    async def lire_coupures(self) -> dict[str, float]:
+        async with aiosqlite.connect(self.path) as db:
+            return {q: float(t) for q, t in await db.execute_fetchall("SELECT qui, quand FROM coupures")}
+
+    async def noter_coupure(self, qui: str, quand: float) -> None:
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("INSERT OR REPLACE INTO coupures (qui, quand) VALUES (?, ?)", (qui, quand))
+            await db.commit()
 
     # ── Réglages du foyer (table app_prefs, une seule ligne) ──────
 

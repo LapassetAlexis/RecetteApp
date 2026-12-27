@@ -18,6 +18,10 @@ body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; back
 .nav-links a.active, .nav-more.active { background:var(--accent-soft); color:var(--accent-text); }
 /* Déconnexion : formulaire POST, bouton présenté comme une entrée du menu. */
 .nav-logout { display:contents; }
+.nav-partout > summary { list-style:none; cursor:pointer; }
+.nav-partout > summary::-webkit-details-marker { display:none; }
+.nav-partout p { margin:0; padding:0 12px 8px; color:var(--text-2); font-size:var(--fs-sm); }
+.nav-partout form { padding:0 12px 12px; }
 .nav-plus .menu-item { font-size:var(--fs-md); }
 .nav-plus .menu-item[aria-current="page"] { background:var(--accent-soft); color:var(--accent-text); font-weight:600; }
 .nav-plus h2 { font-size:var(--fs-lg); margin:0; }
@@ -616,3 +620,9 @@ body:has(.build-actions, .detail-actions, .actionbar, .rf-actions, .cu-barre-act
 body:has(#plan-modal:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 16px); }
 /* Feuille ouverte en bas : le message (7 s avec « Annuler ») ne couvre pas ses boutons. */
 body:has(.sheet:not([hidden])) .toast-zone { bottom:auto; top:16px; }
+
+/* ── « Faire un retour » (retours.css) : couleurs de l'app, au-dessus des barres ─ */
+:root { --fb-surface:var(--surface); --fb-surface-2:var(--surface-2); --fb-texte:var(--text); --fb-doux:var(--text-2); --fb-trait:var(--line-strong); --fb-accent:var(--accent); --fb-sur-accent:var(--text); --fb-alerte:var(--danger); }
+.fb-backdrop { z-index:2500; }
+.fb-modal { z-index:2501; }
+.fb-toast { z-index:3000; }

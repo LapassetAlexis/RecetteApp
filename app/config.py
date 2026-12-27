@@ -41,6 +41,15 @@ class Settings:
     coursesu_mcp_url: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_URL", "").strip())
     coursesu_mcp_token: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_TOKEN", "").strip())
 
+    # Relais (Caddy) dont les en-têtes « vraie adresse » et « https » sont crus,
+    # cf. `app.relais`. Vides = en-têtes ignorés.
+    relais_cle: str = field(default_factory=lambda: os.getenv("RELAIS_CLE", "").strip())
+    relais_adresses: str = field(default_factory=lambda: os.getenv("RELAIS_ADRESSES", "").strip())
+
+    # « Faire un retour » : service de retours de la maison. Vides = pas de bouton.
+    retours_url: str = field(default_factory=lambda: os.getenv("RETOURS_URL", "").strip())
+    retours_cle: str = field(default_factory=lambda: os.getenv("RETOURS_CLE", "").strip())
+
     # DeepSeek : seule IA de l'app (import/enrichissement des recettes, choix
     # du produit Courses U). Vide = pas d'IA : import par JSON-LD seulement,
     # l'article Courses U reste « À choisir ».

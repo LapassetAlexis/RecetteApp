@@ -3,6 +3,7 @@ du constructeur (picker, menu « ⋯ »)."""
 
 import json
 import re
+import time
 from datetime import date, timedelta
 from urllib.parse import quote
 
@@ -165,3 +166,12 @@ def action_courses(page: Page, bouton: str) -> None:
     (Copier, Imprimer, Régénérer, Placard, Révoquer le lien)."""
     page.locator("#shop-menu-btn").click()
     page.locator(f"#shop-menu {bouton}").click()
+
+
+def attendre(page: Page, expression: str, delai: float = 10) -> None:
+    """Attend que l'expression soit vraie. `page.wait_for_function` la relit par
+    `eval`, que la politique de contenu de l'app interdit."""
+    fin = time.monotonic() + delai
+    while not page.evaluate(expression):
+        assert time.monotonic() < fin, f"jamais vrai : {expression}"
+        page.wait_for_timeout(50)
