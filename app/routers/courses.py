@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from app.deps import db, templates
 from app.http import ERREUR_INTERNE, erreur, lire_json
 from app.services import store
+from app.services.courses_partage import share_action
 from app.services.placard import get_placard, set_placard
 from app.services.planning import per_day_list
 from app.services.shopping import collect_shopping, finalize_items, purge_orphans
@@ -25,7 +26,6 @@ from app.services.shopping_list import (
     reset_checks,
     set_extra_rayon,
     set_masque,
-    share_action,
 )
 from app.text_utils import merge_ingredients
 

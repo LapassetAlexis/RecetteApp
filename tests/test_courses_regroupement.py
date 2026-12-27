@@ -3,7 +3,7 @@
 import pytest
 
 from app.services.coursesu_liste import analyser_liste
-from app.services.shopping_list import apply_check, set_masque, shopping_view
+from app.services.shopping_list import apply_check, purge_orphans, set_masque, shopping_view
 from app.text_utils import round_for_shopping
 
 TOMATES = "tomate|+tomate|masse"
@@ -43,6 +43,23 @@ def test_partie_deja_prise_gardee():
     apply_check(data, ligne["key"], True, strict=True)
     [ligne] = _tomates(data)
     assert ligne["checked"] and ligne["qte"] == "3 + 150 g"
+    # Décochée après rechargement : seul ce que cette coche avait pris revient.
+    apply_check(data, ligne["key"], False, strict=True)
+    [ligne] = _tomates(data)
+    assert (ligne["key"], ligne["qte"], ligne["deja_pris"], ligne["checked"]) == ("tomate|masse", "150 g", "3", False)
+
+
+def test_le_dernier_geste_seulement_puis_toute_la_ligne():
+    data = _data()
+    apply_check(data, "tomate|masse", True, strict=True)
+    apply_check(data, "tomate|", True, strict=True)
+    assert _tomates(data)[0]["key"] == "tomate|"
+    apply_check(data, "tomate|", False, strict=True)
+    apply_check(data, "tomate|masse", False, strict=True)
+    apply_check(data, TOMATES, True, strict=True)          # un seul geste : une seule clé, comme avant
+    assert _tomates(data)[0]["key"] == TOMATES
+    purge_orphans(data)
+    assert set(data["courses_lots"]) == {"tomate|", "tomate|masse"}
 
 
 def test_masquer_la_ligne_masque_les_deux():

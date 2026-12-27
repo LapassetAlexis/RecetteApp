@@ -183,6 +183,7 @@ def test_lien_public_ne_modifie_que_les_coches(client, monkeypatch):
     assert r.status_code == 200
     apres = data_of(pid)
     assert apres.pop("courses_checked") == ["lait|pot"]
+    assert apres.pop("courses_lots") == {"lait|pot": 1}
     avant.pop("courses_checked", None)
     assert apres == avant
     # aucune route d'ajout ou de masque sous /courses/<jeton>

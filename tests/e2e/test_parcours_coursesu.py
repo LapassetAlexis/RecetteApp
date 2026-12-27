@@ -116,6 +116,8 @@ def test_trois_etapes_de_la_liste_au_panier(mobile: Page, server_isole):
     expect(modale).to_be_hidden()
     expect(mobile.locator("#cu-etape-2")).to_be_visible()
 
+    # La confirmation du compte rendu ne passe pas : la page la garde.
+    mobile.route("**/api/coursesu/recu", lambda r: r.fulfill(status=503, json={"error": "panne"}))
     mobile.locator("#cu-remplir").click()
     mobile.locator("#cu-confirm-ok").click()
     # Étape 3 : échecs d'abord, jauge du minimum, ouvrir le panier.
@@ -127,6 +129,9 @@ def test_trois_etapes_de_la_liste_au_panier(mobile: Page, server_isole):
     expect(cr).to_contain_text("Il manque 31,60 € pour atteindre 50,00 €")
     expect(mobile.locator("#cu-ouvrir-panier")).to_have_text("Ouvrir mon panier Courses U")
     expect(mobile.locator("#cu-etape-3")).to_contain_text("Le créneau et la validation se font sur le site.")
+
+    mobile.wait_for_function("JSON.parse(localStorage.getItem('cu-a-confirmer') || '[]').length === 1")
+    mobile.unroute("**/api/coursesu/recu")      # repart avant le prochain remplissage
 
     # « Choisir un autre produit » : étape 2 sur la ligne en échec.
     mobile.locator("#cu-autre-produit").click()
@@ -143,6 +148,10 @@ def test_trois_etapes_de_la_liste_au_panier(mobile: Page, server_isole):
     expect(mobile.locator("#cu-etape-3")).to_be_visible(timeout=30_000)
     expect(mobile.locator("#cu-cr")).to_contain_text("✅ 1 produit ajouté")
     expect(mobile.locator(".cu-echecs")).to_have_count(0)
+    mobile.wait_for_function("JSON.parse(localStorage.getItem('cu-a-confirmer')).length === 0")
+    # Tout est confirmé, sauf le produit en échec : c'est lui seul qu'une relance reprendrait.
+    prefs = mobile.request.get(f"{server_isole}/admin/export").json()["prefs"]
+    assert set(prefs["coursesu_remplissage"]) == {"6"}
 
 
 def test_session_expiree_un_seul_bandeau_puis_reessayer(mobile: Page, server_isole):

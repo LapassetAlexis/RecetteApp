@@ -9,8 +9,9 @@ Remplissage interrompu (coupure, app redémarrée, page fermée avant le compte
 rendu) puis relancé : ce que le panier contenait avant le premier envoi est
 noté dans `app_prefs["coursesu_remplissage"]`. La relance repart de là, pas du
 panier déjà en partie rempli : rien n'est ajouté deux fois. La note d'un
-produit s'efface quand son compte rendu est arrivé jusqu'à la page."""
+produit s'efface quand la page confirme avoir affiché le compte rendu."""
 
+import secrets
 from datetime import datetime, timedelta
 
 from app.deps import db
@@ -38,22 +39,36 @@ def _lire_journal(prefs: dict) -> dict[str, dict]:
             if isinstance(n, dict) and type(n.get("avant")) is int and str(n.get("le") or "") > limite}
 
 
-async def _noter(notes: dict[str, int]) -> None:
+async def _noter(notes: dict[str, int], envoi: str) -> None:
     async with store.prefs_lock():
         prefs = await db.get_app_prefs()
         le = datetime.now().isoformat(timespec="seconds")
-        prefs[CLE_JOURNAL] = {**_lire_journal(prefs), **{p: {"avant": n, "le": le} for p, n in notes.items()}}
+        nouvelles = {p: {"avant": n, "le": le, "envoi": envoi} for p, n in notes.items()}
+        prefs[CLE_JOURNAL] = {**_lire_journal(prefs), **nouvelles}
         await db.save_app_prefs(prefs)
 
 
-async def compte_rendu_recu(resultat: dict) -> None:
-    """La page a le compte rendu : les produits bien au panier ne sont plus notés
-    (les redemander en ajoute). Un échec le reste, pour repartir du même point."""
-    faits = {x["pid"] for x in [*resultat["ajoutes"], *resultat["deja"]]}
+async def _noter_faits(envoi: str, pids: set[str]) -> None:
+    """Produits vus au panier : leur note s'effacera à la confirmation. Un échec
+    n'en est pas, pour repartir du même point."""
     async with store.prefs_lock():
         prefs = await db.get_app_prefs()
         journal = _lire_journal(prefs)
-        reste = {pid: n for pid, n in journal.items() if pid not in faits}
+        for pid in pids:
+            if journal.get(pid, {}).get("envoi") == envoi:
+                journal[pid]["fait"] = True
+        await db.save_app_prefs({**prefs, CLE_JOURNAL: journal})
+
+
+async def compte_rendu_recu(envoi: str) -> None:
+    """La page a affiché le compte rendu de cet envoi : ses produits ne sont plus
+    notés (les redemander en ajoute). Répété ou en retard : sans effet, les notes
+    d'un envoi plus récent portent un autre identifiant."""
+    async with store.prefs_lock():
+        prefs = await db.get_app_prefs()
+        journal = _lire_journal(prefs)
+        reste = {pid: n for pid, n in journal.items()
+                 if not (n.get("fait") and n.get("envoi") == envoi)}
         if reste == prefs.get(CLE_JOURNAL, {}):
             return
         prefs.pop(CLE_JOURNAL, None)
@@ -87,7 +102,8 @@ async def remplir_panier(suivi: dict, lignes: list[dict]) -> dict:
     demandes = preparer_panier(lignes, depart)
     deja = [d for d in demandes if d["pid"] in journal and avant.get(d["pid"], 0) >= d["quantity"]]
     demandes = [d for d in demandes if d not in deja]   # jamais une quantité plus basse que celle du panier
-    await _noter(depart)
+    envoi = secrets.token_hex(8)
+    await _noter(depart, envoi)
     changements: list[dict] = []
     for i in range(0, len(demandes), LOT_PANIER):
         lot = demandes[i:i + LOT_PANIER]
@@ -109,7 +125,8 @@ async def remplir_panier(suivi: dict, lignes: list[dict]) -> dict:
             ajoutes.append(entree)
         else:
             echecs.append({**entree, "raison": _raison(c.get("note"))})
-    return {"ajoutes": ajoutes, "echecs": echecs,
+    await _noter_faits(envoi, {x["pid"] for x in [*ajoutes, *deja]})
+    return {"envoi": envoi, "ajoutes": ajoutes, "echecs": echecs,
             "deja": [{"pid": d["pid"], "libelle": noms.get(d["pid"])} for d in deja],
             "panier": {"articles": panier.get("itemCount"), "total": panier.get("estimatedTotal"),
                        "minimum": panier.get("minimumOrder"), "lignes": len(panier.get("lines") or [])}}

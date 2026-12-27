@@ -146,6 +146,26 @@
         } finally { enCours = false; progression(null); majBoutons(); }
     }
 
+    // Compte rendu affiché : le serveur peut oublier d'où cet envoi partait. Gardé
+    // sur l'appareil tant que ce n'est pas passé, et retenté avant un autre envoi.
+    const A_CONFIRMER = 'cu-a-confirmer';
+    function aConfirmer(changer) {
+        try {
+            const avant = JSON.parse(localStorage.getItem(A_CONFIRMER) || '[]');
+            if (!changer) return avant;
+            localStorage.setItem(A_CONFIRMER, JSON.stringify(changer(avant).slice(-20)));
+        } catch (_) { /* stockage indisponible */ }
+        return [];
+    }
+    async function confirmer(envoi) {
+        if (envoi) aConfirmer(l => [...l, envoi]);
+        for (const e of new Set([...aConfirmer(), ...(envoi ? [envoi] : [])])) {
+            try {
+                if ((await postJson('/api/coursesu/recu', {envoi: e})).success) aConfirmer(l => l.filter(x => x !== e));
+            } catch (_) { return; }
+        }
+    }
+
     // ── Étape 1 ─────────────────────────────────────────────────────
     function preparer(l) {
         // Ligne sans produit : décochée (elle serait ignorée).
@@ -399,7 +419,8 @@
         $('cu-confirm-msg').textContent = `Ajouter ${v.length} produit${v.length > 1 ? 's' : ''} à ton panier Courses U ?` +
             (sans ? ` ${sans} ligne${sans > 1 ? 's' : ''} sans produit ${sans > 1 ? 'seront ignorées' : 'sera ignorée'}.` : '');
         if (!(await confirmModal($('cu-confirm')))) return;
-        const r = await lancer('/api/coursesu/remplir', {lignes: v});
+        await confirmer();
+        const r = await lancer('/api/coursesu/remplir', {lignes: v, confirme: true});
         if (!r) return;
         resultat = r;
         const p = r.panier || {};
@@ -415,6 +436,7 @@
         });
         rendreCompteRendu();
         etape(3);
+        confirmer(r.envoi);
         chargerEtat();
     });
 
@@ -473,4 +495,5 @@
     etape(1);
     majBoutons();
     chargerEtat();
+    confirmer();
 })();

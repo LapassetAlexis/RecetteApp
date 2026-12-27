@@ -16,20 +16,24 @@ def cles_du_groupe(key: str) -> list[str]:
     return [k for k in key.split(GROUPE_SEP) if k] if "|" in key else [key]
 
 
-def _fondre(membres: list[dict]) -> dict:
+def _fondre(membres: list[dict], lots: dict[str, int]) -> dict:
     """Une ligne pour plusieurs vues d'un même ingrédient : quantités mises
     côte à côte, jamais converties. Si une partie est déjà prise, la ligne ne
-    porte que ce qui reste (sa clé aussi) et rappelle ce qui est pris."""
+    porte que ce qui reste (sa clé aussi) et rappelle ce qui est pris. Tout est
+    pris : sa clé est celle du dernier geste (`lots`), pour que décocher ne
+    rende que ce qu'il avait pris."""
     membres = sorted(membres, key=lambda v: v["key"])
     reste = [v for v in membres if not v["checked"]]
     pris = [v for v in membres if v["checked"]] if reste else []
     lignes = reste or membres
+    dernier = max(lots.get(v["key"], 0) for v in membres)
+    geste = reste or [v for v in membres if lots.get(v["key"], 0) == dernier]
 
     def joindre(textes):
         return " + ".join(t for t in textes if t)
     return {
         **membres[0],
-        "key": GROUPE_SEP.join(v["key"] for v in lignes),
+        "key": GROUPE_SEP.join(v["key"] for v in geste),
         "qte": joindre(v["qte"] for v in lignes),
         "checked": not reste,
         "deja_pris": joindre([*(v["qte"] for v in pris), *(v["deja_pris"] for v in lignes)]),
@@ -37,11 +41,12 @@ def _fondre(membres: list[dict]) -> dict:
     }
 
 
-def regrouper(vues: list[dict], nom_de: Callable[[dict], str]) -> list[dict]:
+def regrouper(vues: list[dict], nom_de: Callable[[dict], str],
+              lots: dict[str, int] | None = None) -> list[dict]:
     """Un même ingrédient de recette = une ligne, quelles que soient ses unités.
     Articles manuels (ils se retirent un par un) et repas sans recette : à part."""
     groupes: dict[tuple, list[dict]] = {}
     for v in vues:
         seul = v["extra"] or v.get("libre")
         groupes.setdefault(("cle", v["key"]) if seul else ("nom", nom_de(v), v.get("raison")), []).append(v)
-    return [_fondre(g) if len(g) > 1 else g[0] for g in groupes.values()]
+    return [_fondre(g, lots or {}) if len(g) > 1 else g[0] for g in groupes.values()]

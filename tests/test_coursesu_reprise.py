@@ -96,3 +96,43 @@ def test_note_perimee_ignoree(client, monkeypatch):
     _remplir(LIGNES[:1])
     assert site.panier == {"1": 4}
     assert asyncio.run(main.db.get_app_prefs())["placard"] == ["sel"]
+
+
+def _notes():
+    return asyncio.run(main.db.get_app_prefs()).get(coursesu_panier.CLE_JOURNAL, {})
+
+
+def test_note_gardee_jusqu_a_la_confirmation_de_la_page(client, monkeypatch):
+    """Le serveur a envoyé le compte rendu, la page s'est fermée avant de l'afficher."""
+    site = FauxSite()
+    monkeypatch.setattr(mcp, "appeler", site)
+    corps = {"lignes": LIGNES[:2], "confirme": True}
+
+    def remplir():
+        return _attendre(client, client.post("/api/coursesu/remplir", json=corps).json()["tache"])["resultat"]
+
+    def confirmer(envoi):
+        assert client.post("/api/coursesu/recu", json={"envoi": envoi}).json() == {"success": True}
+    perdu = remplir()
+    vu = remplir()
+    assert site.panier == {"1": 2, "2": 2} and len(vu["deja"]) == 2
+    confirmer(perdu["envoi"])          # en retard : les notes sont celles du second envoi
+    assert set(_notes()) == {"1", "2"}
+    confirmer(vu["envoi"])
+    confirmer(vu["envoi"])
+    assert _notes() == {}
+    remplir()
+    assert site.panier == {"1": 4, "2": 4}      # vrai nouvel achat
+    confirmer(vu["envoi"])             # répétée après un autre envoi : sans effet
+    confirmer("")
+    assert set(_notes()) == {"1", "2"}
+
+
+def test_echec_reste_note_apres_confirmation(client, monkeypatch):
+    site = SiteCoupe(reussis=1)
+    monkeypatch.setattr(mcp, "appeler", site)
+    with pytest.raises(mcp.CoursesuIndisponible):
+        _remplir()
+    envoi = _notes()["1"]["envoi"]
+    asyncio.run(coursesu.compte_rendu_recu(envoi))      # jamais relu : rien à confirmer
+    assert len(_notes()) == 40

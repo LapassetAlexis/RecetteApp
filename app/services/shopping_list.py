@@ -1,11 +1,10 @@
 """Liste de courses partagée d'un planning : clés d'article, rangement par
 rayon, coches, articles ajoutés à la main, articles masqués, placard du foyer,
-vue affichable et jeton de partage public. Les écritures passent par
+vue affichable. Les écritures passent par
 `store.update_planning` (verrou du planning)."""
 
 import json
 import re
-import secrets
 import zlib
 
 from app.categories import RAYON_ORDER, categorize, group_by_rayon
@@ -28,6 +27,7 @@ from app.text_utils import (
 # Clés stockées dans planning_data (toutes optionnelles, repli sur vide) :
 #   courses_checked : clés cochées. Une ancienne coche « nom seul » (sans « | »)
 #                     coche toutes les lignes de ce nom (lecture tolérante) ;
+#   courses_lots    : {clé: numéro du geste qui l'a cochée} (cf. `apply_check`) ;
 #   courses_extra   : articles ajoutés à la main [{nom, quantite, unite, rayon, key}] ;
 #   courses_masques : clés des articles de recette masqués (« Je l'ai déjà »).
 # Le placard (articles toujours à la maison) est un réglage du foyer :
@@ -101,6 +101,18 @@ def _checked_set(data: dict) -> set[str]:
 
 
 def apply_check(data: dict, item: str, checked: bool, strict: bool = False) -> bool:
+    """Coche / décoche (cf. `_cocher`) et note, dans `courses_lots`, les articles
+    pris par un même geste : décocher une ligne regroupée ne rend que ceux du
+    dernier geste. Clé absente (listes d'avant) : lot 0."""
+    avant = _checked_set(data)
+    ok = _cocher(data, item, checked, strict)
+    if ok and (pris := _checked_set(data) - avant):
+        lots = data.get("courses_lots") or {}
+        data["courses_lots"] = {**lots, **dict.fromkeys(sorted(pris), max(lots.values(), default=0) + 1)}
+    return ok
+
+
+def _cocher(data: dict, item: str, checked: bool, strict: bool) -> bool:
     """Coche / décoche un article dans `data` (modifié en place).
 
     `item` est une clé d'article. Hors mode strict, un nom seul (ancien client,
@@ -115,7 +127,7 @@ def apply_check(data: dict, item: str, checked: bool, strict: bool = False) -> b
         return False
     membres = cles_du_groupe(item)
     if len(membres) > 1:
-        return any([apply_check(data, k, checked, strict=True) for k in membres])
+        return any([_cocher(data, k, checked, strict=True) for k in membres])
     items = _all_items(data)
     cur = _checked_set(data)
     if item in {_key_of(it) for it in items}:
@@ -147,6 +159,8 @@ def purge_orphans(data: dict) -> None:
     names = {_legacy_name(it) for it in items}
     if data.get("courses_checked"):
         data["courses_checked"] = sorted(c for c in _checked_set(data) if c in keys or c in names)
+    if data.get("courses_lots"):
+        data["courses_lots"] = {k: n for k, n in data["courses_lots"].items() if k in keys}
     if data.get("courses_masques"):
         data["courses_masques"] = [m for m in data["courses_masques"] if m in keys]
 
@@ -286,7 +300,7 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
     visibles = [v for v in visibles if v not in passes]
     # Avant regroupement : la clé d'une ligne en partie prise change quand on la coche.
     empreinte = json.dumps(sorted([v["key"], v["qte"]] for v in visibles), ensure_ascii=False)
-    visibles = regrouper(visibles, name_key)
+    visibles = regrouper(visibles, name_key, data.get("courses_lots"))
     passes, caches = regrouper(passes, name_key), regrouper(caches, name_key)
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
     visibles = [{**v, "ord": i} for i, v in enumerate(visibles)]
@@ -308,26 +322,6 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
         "nb_placard": len(placard or []),
         "rayons": RAYON_ORDER,
     }
-
-
-# ── Partage public : jeton révocable (D8) ───────────────────────────────
-
-SHARE_TOKEN_BYTES = 16      # nouveaux liens ; les anciens (8 octets) restent valides
-
-
-def share_action(data: dict, action: str = "") -> str | None:
-    """Applique une action de partage à `data` (modifié en place) et renvoie le
-    jeton actif, ou None s'il n'y en a plus.
-
-    - "" : jeton existant, sinon nouveau ;
-    - "revoquer" : plus de jeton (le lien répond 404) ;
-    - "regenerer" : nouveau jeton (l'ancien lien répond 404)."""
-    if action == "revoquer":
-        data.pop("share_token", None)
-        return None
-    if action == "regenerer" or not data.get("share_token"):
-        data["share_token"] = secrets.token_urlsafe(SHARE_TOKEN_BYTES)
-    return data["share_token"]
 
 
 async def load_shopping_view(data: dict, debut: str = "") -> dict:
