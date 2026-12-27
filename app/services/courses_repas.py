@@ -6,7 +6,14 @@ import math
 
 from app.services.planning import plat_accompagnements
 from app.services.sous_recettes import SEP
-from app.text_utils import _fmt_amount, _normalize_form, _parse_qty, _unit_info, clean_recipe_title
+from app.text_utils import (
+    _fmt_amount,
+    _normalize_form,
+    _parse_qty,
+    _unit_info,
+    clean_recipe_title,
+    round_for_shopping,
+)
 
 LIBRE_PREFIX = "libre:"   # clé des repas sans recette ; ces lignes ne sont jamais enregistrées
 
@@ -74,7 +81,12 @@ def reporter_les_prises(data: dict, anciens: list[dict], nouveaux: list[dict]) -
         if not old:
             continue
         coche = it["key"] in coches
-        pris = (old.get("quantite"), old.get("unite")) if coche else old.get("deja")
+        if coche:
+            # Ancienne liste enregistrée sans arrondi : 2,25 œufs pris = 3 achetés.
+            achete = round_for_shopping(old)
+            pris = (achete.get("quantite"), achete.get("unite"))
+        else:
+            pris = old.get("deja")
         a, b = _mesure(*pris) if pris else None, _mesure(it.get("quantite"), it.get("unite"))
         if not a or not b or a[0] != b[0]:
             continue

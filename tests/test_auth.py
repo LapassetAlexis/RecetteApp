@@ -10,7 +10,8 @@ from starlette.testclient import TestClient
 # (ou `from app.deps import db`) gardent sinon l'ancien objet.
 _MODULES = (
     "app.config", "app.database", "app.notion_client", "app.llm_client", "app.deps",
-    "app.services.planning", "app.services.store", "app.services.shopping_list",
+    "app.services.planning", "app.services.store", "app.services.placard",
+    "app.services.shopping_list",
     "app.services.planning_builder", "app.services.shopping", "app.services.planning_construire",
     "app.services.planning_batch", "app.services.nutrition_week",
     "app.services.recettes", "app.services.recette_edition", "app.services.recette_copie",

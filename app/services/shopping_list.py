@@ -9,11 +9,19 @@ import secrets
 import zlib
 
 from app.categories import RAYON_ORDER, categorize, group_by_rayon
-from app.deps import db
 from app.services import store
+from app.services.courses_lignes import cles_du_groupe, regrouper
 from app.services.courses_repas import est_passe, repas_libres
+from app.services.placard import get_placard
 from app.services.semaines import jour_en_cours
-from app.text_utils import _normalize_form, _parse_qty, _unit_info, merge_ingredients, parse_ingredient_line
+from app.text_utils import (
+    _normalize_form,
+    _parse_qty,
+    _unit_info,
+    merge_ingredients,
+    parse_ingredient_line,
+    round_for_shopping,
+)
 
 # ── Liste partagée : clés d'article, coches, articles manuels, placard ──
 #
@@ -98,10 +106,16 @@ def apply_check(data: dict, item: str, checked: bool, strict: bool = False) -> b
     `item` est une clé d'article. Hors mode strict, un nom seul (ancien client,
     file hors-ligne) est encore accepté et garde l'ancien comportement : il
     vaut pour toutes les lignes de ce nom. En mode strict (lien public), seule
-    une clé d'article existante est acceptée. Renvoie False si refusé."""
+    une clé d'article existante est acceptée. Renvoie False si refusé.
+
+    Clé d'une ligne regroupée : chacun de ses articles, et eux seuls (un
+    article arrivé depuis dans le groupe reste à prendre)."""
     item = str(item or "").strip().lower()
     if not item:
         return False
+    membres = cles_du_groupe(item)
+    if len(membres) > 1:
+        return any([apply_check(data, k, checked, strict=True) for k in membres])
     items = _all_items(data)
     cur = _checked_set(data)
     if item in {_key_of(it) for it in items}:
@@ -205,47 +219,21 @@ def set_extra_rayon(data: dict, key: str, rayon: str) -> bool:
 
 def set_masque(data: dict, key: str, masque: bool) -> bool:
     """Masque (« Je l'ai déjà ») ou restaure un article issu d'une recette."""
-    if key not in {_key_of(it) for it in _recipe_items(data)}:
+    connues = {_key_of(it) for it in _recipe_items(data)}
+    membres = [k for k in cles_du_groupe(key) if k in connues]
+    if not membres:
         return False
-    masques = [m for m in data.get("courses_masques") or [] if m != key]
+    masques = [m for m in data.get("courses_masques") or [] if m not in membres]
     if masque:
-        masques.append(key)
+        masques += membres
     data["courses_masques"] = masques
     return True
 
 
 def recipe_item_name(data: dict, key: str) -> str | None:
     """Nom normalisé de l'article de recette `key` (None s'il n'existe pas)."""
-    return next((name_key(it) for it in _recipe_items(data) if _key_of(it) == key), None)
-
-
-async def get_placard() -> list[str]:
-    """Noms normalisés du placard (réglage du foyer), [] par défaut."""
-    placard = (await db.get_app_prefs()).get("placard")
-    if not isinstance(placard, list):
-        return []
-    return sorted({_normalize_form(str(p)) for p in placard if str(p).strip()})
-
-
-async def set_placard(nom: str, present: bool) -> bool:
-    """Ajoute ou retire un nom du placard, sans toucher aux autres réglages.
-    Renvoie True si le placard a changé."""
-    nom = _normalize_form(nom)
-    if not nom:
-        return False
-    # Verrou des réglages : deux ajouts simultanés ne s'écrasent pas.
-    async with store.prefs_lock():
-        prefs = await db.get_app_prefs()
-        placard = set(await get_placard())
-        if (nom in placard) == present:
-            return False
-        if present:
-            placard.add(nom)
-        else:
-            placard.discard(nom)
-        prefs["placard"] = sorted(placard)
-        await db.save_app_prefs(prefs)
-        return True
+    membres = cles_du_groupe(key)
+    return next((name_key(it) for it in _recipe_items(data) if _key_of(it) in membres), None)
 
 
 def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
@@ -253,7 +241,10 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
     rayon = it.get("rayon") or categorize(it.get("nom", ""))
     pris = key in checked or _legacy_name(it) in checked
     en_plus = bool(it.get("encore")) and not pris   # pris en partie : seulement ce qu'il faut encore
-    qte = fmt_quantite(it["encore"] if en_plus else it.get("quantite"))
+    # Arrondi à acheter, aussi pour les articles saisis à la main et les listes
+    # enregistrées avant cet arrondi (« 2,25 œufs » → 3).
+    achat = round_for_shopping({**it, "quantite": it["encore"]} if en_plus else it)
+    qte = fmt_quantite(achat.get("quantite"))
     return {
         **it,
         "key": key,
@@ -268,7 +259,10 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
 def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -> dict:
     """État affichable de la liste de courses d'un planning :
     - `articles` : lignes visibles (recettes + articles manuels), triées par nom,
-      chacune avec sa clé, sa quantité affichée (`qte`) et son état coché ;
+      chacune avec sa clé, sa quantité affichée (`qte`) et son état coché ; un
+      ingrédient aux unités différentes tient sur une ligne (`regrouper`) ;
+    - `checked` : clés cochées, celles des lignes et celles de leurs articles
+      (une page ouverte avant un regroupement reconnaît les siennes) ;
     - `masques` : lignes masquées ou au placard ; `passes` : pas prises, repas d'avant `jour` ;
     - `version` : empreinte des lignes visibles (change si la liste change, pas
       quand on coche) pour que la page publique sache qu'elle doit se recharger."""
@@ -288,7 +282,9 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
     visibles += [{**_view_item(e, checked, False), "qte": f"{e['repas']} repas" * (e["repas"] > 1)}
                  for e in repas_libres(data, jour)]
     passes = [v for v in visibles if not v["checked"] and not v["extra"] and est_passe(v, data, jour)]
-    visibles = [v for v in visibles if v not in passes]
+    cles_cochees = [v["key"] for v in visibles if v["checked"]]
+    visibles = regrouper([v for v in visibles if v not in passes], name_key)
+    passes, caches = regrouper(passes, name_key), regrouper(caches, name_key)
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
     visibles = [{**v, "ord": i} for i, v in enumerate(visibles)]
     pris = [v for v in visibles if v["checked"]]
@@ -300,7 +296,7 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
         "pris": pris,
         "masques": caches,
         "passes": passes,
-        "checked": [v["key"] for v in pris],
+        "checked": list(dict.fromkeys([*(v["key"] for v in pris), *cles_cochees])),
         "nb_total": len(visibles),
         "nb_restants": len(visibles) - len(pris),
         "version": zlib.crc32(empreinte.encode("utf-8")),

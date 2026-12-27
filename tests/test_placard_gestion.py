@@ -8,7 +8,8 @@ import pytest
 
 import app.main as main
 from app.categories import RAYON_ORDER
-from app.services.shopping_list import add_extra, get_placard, make_extra, set_extra_rayon, set_placard
+from app.services.placard import get_placard, set_placard
+from app.services.shopping_list import add_extra, make_extra, set_extra_rayon
 from tests.test_courses_partage import data_of, make_planning, set_data, share
 
 SEL = {"Poulet": [{"nom": "poulet", "quantite": "200", "unite": "g"},

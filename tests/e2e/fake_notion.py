@@ -34,8 +34,8 @@ def _recette(rid, nom, repas=("Plat",), base=(), nature="Recette", tags=(), note
 
 
 # Catalogue : 13 recettes. Les ingrédients sont choisis pour les parcours :
-# « tomates » en grammes (bœuf) ET à la pièce (quiche) donnent deux lignes
-# distinctes dans la liste de courses (B7).
+# « tomates » en grammes (bœuf) ET à la pièce (quiche) tiennent sur une
+# ligne « 3 + 200 g » de la liste de courses.
 RECETTES = [
     _recette("p1", "Poulet rôti", base=["Viande"], tags=["Rapide"]),
     _recette("c1", "Curry de lentilles", base=["Végé"]),
