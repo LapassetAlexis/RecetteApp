@@ -121,6 +121,10 @@ def test_planning_ajouter_regler_retirer_et_cuisiner(mobile: Page, server):
     feuille = mobile.locator("#parts-sheet")
     expect(feuille).to_be_visible()
     expect(feuille.locator(".parts-l > span:first-child")).to_have_text(["Pizza 4 fromages", "Pizza reine"])
+    # Le message « Annuler » du plat ajouté est encore là : il ne couvre pas la feuille.
+    expect(mobile.locator(".toast.show")).to_be_visible()
+    message, boite = mobile.locator(".toast.show").bounding_box(), feuille.locator(".sheet-box").bounding_box()
+    assert message["y"] + message["height"] <= boite["y"]
     feuille.locator(".parts-l").nth(1).get_by_role("button", name="Une part de plus").click()
     expect(feuille.locator(".stepper-n")).to_have_text(["2", "3"])
     pas_de_defilement_horizontal(mobile)
