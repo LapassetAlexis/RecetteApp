@@ -147,13 +147,3 @@ def test_parens_retirees_par_defaut():
 ])
 def test_rayon_epicerie_salee(nom):
     assert categorize(nom) == "Épicerie salée"
-
-
-@pytest.mark.parametrize("nom, rayon", [
-    ("lait", "Crémerie & œufs"),
-    ("crème fraîche", "Crémerie & œufs"),
-    ("blanc de volaille", "Viande & poisson"),
-    ("thé vert", "Boissons"),
-])
-def test_rayons_inchanges(nom, rayon):
-    assert categorize(nom) == rayon

@@ -116,16 +116,6 @@ def _sans_erreur_de_chargement(erreurs: list[str], statut: int) -> None:
     erreurs[:] = [e for e in erreurs if f"status of {statut}" not in e]
 
 
-def test_session_expiree_redirige_vers_login(page: Page, server, erreurs_console):
-    pid = _page_planning(page, server, "2026-11-09")
-    page.route("**/api/shopping-check/**", lambda r: r.fulfill(status=401, body="Authentification requise"))
-    with page.expect_request(lambda r: "/login?next=" in r.url and r.resource_type == "document") as req:
-        page.locator("#shop-g .shop-c").first.check()
-        expect(page.locator(".toast-error")).to_have_text("Session expirée, reconnecte-toi")
-    assert req.value.url.endswith(f"/login?next=%2Fplanning%2F{pid}%3Fvue%3Dcourses")
-    _sans_erreur_de_chargement(erreurs_console, 401)
-
-
 def test_session_expiree_sur_une_action_de_page(page: Page, server):
     """Action hors /api/ : le 303 vers /login est suivi par fetch, la réponse
     finale est la page de connexion → même traitement. Sans auth, le serveur

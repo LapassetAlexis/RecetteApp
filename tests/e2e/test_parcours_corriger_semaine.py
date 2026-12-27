@@ -73,8 +73,8 @@ def test_retirer_un_repas_sans_perdre_sa_place(page_l: Page, server):
     page.locator(".toast").get_by_role("button", name="Annuler").click()
     expect(case).to_have_count(1)
     page.reload()
-    page.wait_for_load_state("networkidle")
-    expect(page.locator(".toast")).to_have_count(0)   # le message ne revient pas
+    # Compte immédiat : `expect` attendrait que le message s'efface tout seul.
+    assert page.locator(".toast").count() == 0   # il ne revient pas
 
 
 def test_ajouter_a_la_semaine_validee_depuis_une_fiche(page_l: Page, server):

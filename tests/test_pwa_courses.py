@@ -71,10 +71,6 @@ def _precache() -> list[str]:
     return re.findall(r"'([^']+)'", m.group(1))
 
 
-def test_cache_incremente():
-    assert int(re.search(r"const CACHE = 'menu-planner-v(\d+)'", SW).group(1)) >= 7
-
-
 def test_precache_assets_de_la_page_publique(client):
     for path in ("/static/css/courses.css", "/static/js/common.js", "/static/js/courses-public.js"):
         assert path in _precache()

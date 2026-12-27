@@ -20,7 +20,7 @@ il ne choisit pas les repas.
 - 📶 Hors ligne : la liste partagée reste consultable et cochable sans réseau
 - 📊 Estimation nutritionnelle de la semaine et par recette
 - 📚 Historique des semaines validées, aperçu au survol, « Refaire » une semaine
-- 📖 Livre de recettes Notion : filtres, notation ⭐, fiche détail avec portions ajustables
+- 📖 Livre de recettes Notion : filtres, notation ⭐, fiche détail avec portions ajustables, lien public révocable, impression, suppression annulable
 - 🔗 Import de recette depuis une URL, un texte collé ou une saisie manuelle
 - 🔒 Connexion optionnelle par session (formulaire de login)
 - 📱 Installable (PWA)
@@ -64,12 +64,18 @@ DATABASE_PATH=./dev.db .venv/bin/uvicorn app.main:app --reload --port 8020
 Sans `NOTION_TOKEN`, l'app démarre mais la liste de recettes est vide. Les
 autres variables sont lues dans l'environnement (voir plus bas).
 
-Vérifications (les mêmes qu'en CI) :
+Vérifications, tout en une commande et en parallèle (ruff, tests unitaires,
+parcours navigateur) :
 
 ```bash
-.venv/bin/ruff check app tests scripts
-.venv/bin/python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=65
+.venv/bin/python scripts/tester.py             # quelques lignes si tout passe, sinon les échecs
+.venv/bin/python scripts/tester.py --rapide    # sans les parcours navigateur
 ```
+
+La CI lance les mêmes suites, avec un seuil de couverture (65 %). Elle ne
+tourne pas sur une PR en brouillon : seulement à la sortie du brouillon, aux
+envois sur une PR prête, à la fusion dans `main` et à la demande (onglet
+Actions, « Run workflow »). Un nouvel envoi annule le passage précédent.
 
 Les tests n'appellent ni Notion ni un LLM : ils tournent sur une base SQLite
 temporaire avec des clients simulés.
@@ -161,6 +167,10 @@ accompagnements, on en écarte un, on coupe la soupe ou les restes.
 - **⋯ → ⇄ Déplacer ce repas** vers un autre créneau (les deux repas s'échangent
   s'il est pris) ; **✕ Retirer ce repas**. Chaque modification propose
   **Annuler** ; elle est refusée si la semaine a changé entre-temps.
+- **Même semaine ouverte sur deux appareils** : si le repas a changé ailleurs
+  depuis l'ouverture de la page, rien n'est écrasé. L'app montre ce qui a changé
+  et propose de garder l'autre version ou d'enregistrer quand même. Dans le
+  constructeur, la grille en cours reste à l'écran.
 - **‹ semaine d'avant · semaine d'après ›** en haut, sans quitter la vue.
 - **➕ accompagnement** / **✕** pour composer les accompagnements.
 - **⋯ → ＋ Ajouter un plat**, **👤 Parts par plat…**, **✕ Retirer** : plusieurs
@@ -181,6 +191,9 @@ accompagnements, on en écarte un, on coupe la soupe ou les restes.
   enregistrés pour chaque recette (pas d'appel LLM), mis à l'échelle du nombre
   de personnes, fusionnés par nom et unité, groupés par rayon. Les recettes
   sans ingrédients sont signalées : il faut d'abord les enrichir.
+- Un ingrédient demandé dans des unités différentes tient sur une ligne
+  (« Tomates 3 + 150 g »), sans conversion. Ce qui s'achète à la pièce est
+  arrondi au-dessus (2,25 œufs → 3).
 - Les cases cochées sont enregistrées côté serveur, article par article ; sans
   réseau, elles sont mises en file et envoyées au retour de la connexion. Les
   coches faites ailleurs (lien public) arrivent toutes les 20 s, sans recharger.
@@ -255,6 +268,11 @@ efface un planning.
   quantité, unité inconnue comme « pt ») : chacun fait perdre un niveau de
   confiance. Un sachet ou un paquet pèse son conditionnement courant (fromage
   râpé à pizza 150 g, lardons 200 g, pâtes 500 g), affiché comme poids supposé.
+- **Partager** (menu ⋯) : **Partager le texte**, ou **Lien à partager**, une page
+  publique `/partage/recette/<jeton>` qui ne montre que cette recette.
+  **Révoquer le lien** le coupe aussitôt. **Imprimer / PDF** : la fiche seule.
+- **Supprimer** archive la page Notion. **Annuler** juste après, ou **Restaurer**
+  sur la fiche supprimée (les 20 dernières suppressions).
 - **📑 Dupliquer** (menu ⋯ de la fiche) : ouvre « Ajouter » sur « À la main »
   avec tous les champs de la recette (nom suffixé « (copie) », portions,
   ingrédients et sous-recettes, étapes, durée, classement, état, source, image,
@@ -324,6 +342,8 @@ créneau.
    ajoutées (en plus de ce que contient déjà le panier), puis le panier réel
    est relu : compte rendu des ajouts et des échecs (indisponible, quantité
    limitée). Le créneau et la validation se font sur coursesu.com.
+   Un remplissage interrompu puis relancé dans les 3 jours n'ajoute que ce qui
+   manque, d'après le panier réel.
 
 Session Courses U expirée : la page l'indique avec le lien noVNC local où se
 reconnecter ; rien ne se reconnecte tout seul.
@@ -465,7 +485,8 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 > active un formulaire de connexion (`/login`). La session dure 30 jours (cookie
 > signé avec `SECRET_KEY` : la fixer pour ne pas être déconnecté à chaque
 > redémarrage). Restent publics : `/health`, `/static`, `/login`, `/logout` et
-> les listes partagées `/courses/<jeton>` (lecture et coches). Les deux vides = accès libre.
+> les listes partagées `/courses/<jeton>` (lecture et coches) et les recettes
+> partagées `/partage/recette/<jeton>` (lecture). Les deux vides = accès libre.
 
 ### Sécurité des appels sortants
 
@@ -579,6 +600,8 @@ RecetteApp/
 │   ├── routers/             # Routes HTTP par domaine
 │   │   ├── pages.py             # Accueil, constructeur, historique, /sw.js, /health
 │   │   ├── planning.py          # Construction, page planning, changements de repas
+│   │   ├── construire.py        # Enregistrer la semaine du constructeur
+│   │   ├── partage.py           # Lien public d'une recette
 │   │   ├── repas.py             # Déplacer un repas, annuler
 │   │   ├── propositions.py      # Repas proposés, « Garder », « Mes habitudes »
 │   │   ├── courses.py           # Liste de courses, coches, lien public, articles manuels, placard
@@ -594,6 +617,10 @@ RecetteApp/
 │   │   ├── accueil.py           # Repas du jour
 │   │   ├── semaines.py          # Semaines voisines, jours libres, recouvrement
 │   │   ├── repas_deplacer.py    # Déplacer, retirer, annuler
+│   │   ├── conflits.py          # Repas changé ailleurs depuis l'ouverture de la page
+│   │   ├── courses_lignes.py    # Un ingrédient, plusieurs unités : une ligne
+│   │   ├── partage_recette.py   # Jetons des recettes partagées
+│   │   ├── corbeille.py         # Suppression annulable d'une recette
 │   │   ├── courses_repas.py     # Repas sans recette, repas passés, article à compléter
 │   │   ├── restes.py            # Restes liés à leur repas d'origine
 │   │   ├── profils.py           # Profil d'un plat (base, légume, simple…) et noms libres
@@ -601,7 +628,8 @@ RecetteApp/
 │   │   ├── propositions.py      # Règles des propositions (fonction pure)
 │   │   ├── propositions_semaine.py  # Propositions d'une semaine réelle, « Garder »
 │   │   ├── creations.py         # Briques et repas libres
-│   │   ├── shopping.py          # Calcul de la liste, coches, masques, placard
+│   │   ├── shopping.py          # Calcul de la liste, coches, masques
+│   │   ├── placard.py           # Toujours à la maison
 │   │   ├── recettes.py          # Recettes : détail, étapes, import
 │   │   ├── enrichissement.py    # Enrichissement d'une recette par le LLM
 │   │   ├── coursesu*.py         # Courses U : client MCP, liste, historique, remplissage du panier
@@ -640,7 +668,7 @@ RecetteApp/
 │       ├── sw.js                # Service worker (hors ligne)
 │       ├── offline.html         # Page de secours hors ligne
 │       └── manifest.json        # PWA, avec les icônes
-├── scripts/                 # Sauvegarde (backup.py) et scripts ponctuels (migration Notion, briques, portions)
+├── scripts/                 # Tests (tester.py), sauvegarde (backup.py) et scripts ponctuels (migration Notion, briques, portions)
 ├── tests/                   # pytest (Notion et LLM simulés)
 │   └── e2e/                 # Parcours Playwright (faux Notion, pytest -m e2e)
 ├── docker-compose.yml       # App
@@ -702,7 +730,8 @@ manquent ; une propriété absente donne une valeur vide sans bloquer l'app.
   détail (repas, liste de courses, cases cochées, jeton de partage) est dans `data_json`
 - **`planning_recipes`** : recettes utilisées par chaque planning
 - **`enriched_recipes`** : cache des ingrédients, portions et nutrition par recette
-- **`app_prefs`** : réglages du foyer, dont le placard
+- **`app_prefs`** : réglages du foyer, dont le placard ; recettes
+  partagées, dernières suppressions, remplissage Courses U en cours
 
 ---
 

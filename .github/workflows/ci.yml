@@ -1,12 +1,23 @@
 name: CI
 
+# Un brouillon ne lance rien à chaque envoi : la suite passe à la sortie du
+# brouillon, puis à chaque envoi sur la PR prête, à la fusion (main) et à la
+# demande (onglet Actions, « Run workflow », en choisissant la branche).
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+# Un nouvel envoi annule le passage précédent de la même branche.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +38,11 @@ jobs:
         # Seuil = garde anti-régression. Le code non couvert est surtout du
         # plumbing HTTP (Notion/DeepSeek), intestable sans services live ;
         # toute la logique métier est couverte.
-        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=65
+        run: pytest -n auto --cov=app --cov-report=term-missing --cov-fail-under=65
 
   e2e:
     # Parcours navigateur (Playwright, Chromium) : bloquant (décision D7).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,7 +61,7 @@ jobs:
         run: playwright install --with-deps chromium
 
       - name: Run e2e tests
-        run: pytest -m e2e --tracing retain-on-failure --output test-results
+        run: pytest -m e2e -n auto --tracing retain-on-failure --output test-results
 
       - name: Upload traces
         if: failure()
