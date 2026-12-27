@@ -37,7 +37,7 @@ from app.services.coursesu_historique import (  # noqa: F401 (ré-export)
     statistiques,
 )
 from app.services.coursesu_liste import analyser_liste, convertir_quantite, prix_comparable, trier_par_prix
-from app.services.coursesu_panier import remplir_panier  # noqa: F401 (ré-export)
+from app.services.coursesu_panier import compte_rendu_recu, remplir_panier  # noqa: F401 (ré-export)
 from app.services.coursesu_texte import (
     classer_historique,
     decode_offre,

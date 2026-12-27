@@ -421,7 +421,7 @@
     // ── Étape 3 ─────────────────────────────────────────────────────
     function rendreCompteRendu() {
         const r = resultat, p = r.panier || {};
-        const n = r.ajoutes.length;
+        const n = r.ajoutes.length, deja = r.deja || [];
         let jauge = '';
         if (typeof p.minimum === 'number' && typeof p.total === 'number' && p.minimum > 0) {
             const pct = Math.min(100, Math.round(100 * p.total / p.minimum));
@@ -439,6 +439,7 @@
         $('cu-cr').innerHTML = `${echecs}
             <div class="card cu-resultat">
                 <p class="cu-resultat-t">✅ ${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}</p>
+                ${deja.length ? `<p id="cu-deja-la">Déjà au panier depuis le remplissage interrompu, pas ajouté${deja.length > 1 ? 's' : ''} une seconde fois : ${deja.map(x => esc(x.libelle || x.pid)).join(', ')}.</p>` : ''}
                 <p>Panier : ${p.articles ?? '?'} article${p.articles > 1 ? 's' : ''} · ${euros(p.total)}</p>
                 ${jauge}
             </div>`;

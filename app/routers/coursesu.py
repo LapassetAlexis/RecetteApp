@@ -122,4 +122,6 @@ async def suivre(tid: str):
     t = coursesu.tache(tid)
     if not t:
         return erreur("Tâche introuvable (l'app a peut-être redémarré).", 404)
+    if t["nom"] == "remplir" and t["etat"] == "fini":
+        await coursesu.compte_rendu_recu(t["resultat"])
     return t
