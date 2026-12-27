@@ -128,3 +128,17 @@ def test_le_lien_n_ouvre_rien_d_autre_sans_connexion(tmp_path, monkeypatch):
     finally:
         monkeypatch.undo()
         _reload_app()
+
+
+def test_lien_d_une_fiche_fusionnee_se_revoque_depuis_la_fiche_gardee(client, fiche):
+    async def ancien_lien():
+        prefs = await main.db.get_app_prefs()
+        await main.db.save_app_prefs({**prefs, "fusions": {"vieille": "abc"},
+                                      "recettes_partagees": {"vieille": "jeton-ancien", "autre": "jeton-autre"}})
+    asyncio.run(ancien_lien())
+    assert client.get("/partage/recette/jeton-ancien").status_code == 200
+    assert 'id="btn-revoquer">' in client.get("/recette/abc").text
+    assert _partager(client).endswith("/jeton-ancien")
+    _partager(client, action="revoquer")
+    assert client.get("/partage/recette/jeton-ancien").status_code == 404
+    assert asyncio.run(main.db.get_app_prefs())["recettes_partagees"] == {"autre": "jeton-autre"}

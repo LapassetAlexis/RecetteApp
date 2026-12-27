@@ -7,6 +7,8 @@ avant d'être effacé. « Annuler » remet les deux en place."""
 import logging
 from datetime import datetime
 
+import httpx
+
 from app.deps import db, notion
 from app.services import store
 
@@ -40,6 +42,8 @@ async def archiver(page_id: str) -> None:
     await _ecrire(page_id, {"id": page_id, "le": datetime.now().isoformat(timespec="seconds"), "cache": cache})
     try:
         await notion.archive_recipe(page_id)
+    except (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError):
+        raise       # Notion l'a peut-être archivée quand même : on garde de quoi la rendre
     except Exception:
         await _ecrire(page_id, avant)
         raise

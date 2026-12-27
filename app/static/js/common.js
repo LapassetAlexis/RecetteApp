@@ -165,7 +165,8 @@
         document.body.appendChild(el);
         const remplacer = await confirmModal(el);
         el.remove();
-        if (remplacer) return postJson(url, {...body, forcer: true});
+        // Avec la version montrée : si ça change encore, on prévient de nouveau.
+        if (remplacer) return postRepas(url, {...body, vu: d.vu}, pid);
         return {...d, error: 'Rien n\'a été changé.'};
     }
 

@@ -51,7 +51,8 @@ def test_repas_change_ailleurs_409_rien_d_ecrit(client, monkeypatch):
     assert _plats(pid)["1:midi"] == "Quiche"
     # Un autre créneau n'est pas gêné ; « Remplacer quand même » passe.
     assert _changer(client, pid, 1, "soir", "Quiche", vu=vu).status_code == 200
-    assert _changer(client, pid, 1, "midi", "Curry", vu=vu, forcer=True).status_code == 200
+    vu2 = r.json()["vu"]
+    assert _changer(client, pid, 1, "midi", "Curry", vu=vu2).status_code == 200
     assert _plats(pid) == {"1:midi": "Curry", "1:soir": "Quiche"}
 
 
@@ -88,14 +89,25 @@ def test_ajout_depuis_une_fiche(client, monkeypatch):
     vu = next(d["vu"] for d in donnees["drafts"] if d["id"] == pid)
     _changer(client, pid, 2, "midi", "Curry")
     corps = {"planning_id": pid, "jour": 2, "moment": "midi", "vu": vu}
-    assert client.post("/api/recette/q1/planifier", json=corps).status_code == 409
-    assert client.post("/api/recette/q1/planifier", json={**corps, "forcer": True}).status_code == 200
+    r = client.post("/api/recette/q1/planifier", json=corps)
+    assert r.status_code == 409
+    assert client.post("/api/recette/q1/planifier", json={**corps, "vu": r.json()["vu"]}).status_code == 200
 
 
-def test_dates_changees_ailleurs_meme_en_forcant():
+def test_change_encore_pendant_l_avertissement(client, monkeypatch):
+    pid = _semaine(client, monkeypatch)
+    vu = _vu(client, pid)
+    _changer(client, pid, 1, "midi", "Quiche")
+    montre = _changer(client, pid, 1, "midi", "Poulet", vu=vu).json()
+    _changer(client, pid, 1, "midi", "Curry")
+    r = _changer(client, pid, 1, "midi", "Poulet", vu=montre["vu"])
+    assert r.status_code == 409 and "Curry" in r.json()["error"] and _plats(pid)["1:midi"] == "Curry"
+
+
+def test_dates_changees_ailleurs():
     data = {"plats": []}
     vu = conflits.empreintes("2036-01-07", data)
-    e = conflits.verifier({"week_start": "2036-01-08"}, data, {"vu": vu, "forcer": True}, [(1, "midi")])
+    e = conflits.verifier({"week_start": "2036-01-08"}, data, {"vu": vu}, [(1, "midi")])
     assert e.code == "conflit-dates" and e.statut == 409
 
 

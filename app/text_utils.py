@@ -437,8 +437,8 @@ _CONVERTIBLE_UNITS: dict[str, tuple[str, float]] = {
 # Toute autre unité (pièce, unité, œuf, boîte, branche…) se compte : entier
 # supérieur sur la liste de courses.
 _MESURES_CUISINE_RE = re.compile(
-    r"^(?:c a [sc]|ca[sc]|c[sc]|cuil\w*|pincee|verre|tasse|bol|poignee|trait|goutte|noi|noisette|louche|zeste"
-    r"|mesure|doigt|soupcon)\b")
+    r"^(?:c a (?:[sc]|the)|cm|livre|ca[sc]|c[sc]|cuil\w*|pincee|verre|tasse|bol|poignee|trait|goutte|noi|noisette"
+    r"|louche|zeste|mesure|doigt|soupcon)\b")
 _EPS = 1e-9
 # Conditionnements équivalents à la fusion : « 1 sachet » + « 1 paquet » de
 # fromage râpé = 2 sachets (l'unité affichée reste la première rencontrée).

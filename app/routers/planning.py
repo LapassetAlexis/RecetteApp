@@ -165,7 +165,7 @@ async def api_planning_meals(planning_id: int, request: Request):
        "unites": [int]?,      # set_parts : unités des plats à l'unité (1..20, 0 = plat en portions)
        "remplace": str?,      # add_side : accompagnement à retirer d'abord
        "entree": true?,       # add_side : entrée du repas (soupe)
-       "vu": {…}?, "forcer": true?}  # cf. `services.conflits`
+       "vu": {…}?}  # cf. `services.conflits`
 
     - set_main : remplace le plat principal de chaque créneau (accompagnements
       remis à zéro). Un créneau ENCORE VIDE (y compris « absent ») est créé :

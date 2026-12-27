@@ -30,14 +30,18 @@ def cle(page_id) -> str:
     return str(page_id or "").strip().replace("-", "").lower()
 
 
-async def table() -> dict[str, str]:
+def lire(prefs: dict) -> dict[str, str]:
     """{clé de l'ancien id: id gardé}, {} si aucune fusion."""
+    fusions = prefs.get("fusions")
+    return {cle(k): str(v) for k, v in fusions.items() if k and v} if isinstance(fusions, dict) else {}
+
+
+async def table() -> dict[str, str]:
     try:
-        fusions = (await db.get_app_prefs()).get("fusions")
+        return lire(await db.get_app_prefs())
     except Exception as e:
         logger.warning("Lecture des fusions impossible : %s", e)
         return {}
-    return {cle(k): str(v) for k, v in fusions.items() if k and v} if isinstance(fusions, dict) else {}
 
 
 def suivre(fusions: dict[str, str], page_id) -> str | None:

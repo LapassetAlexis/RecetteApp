@@ -26,8 +26,17 @@ def _partages(prefs: dict) -> dict[str, str]:
     return {str(k): v for k, v in brut.items() if isinstance(v, str) and v} if isinstance(brut, dict) else {}
 
 
+def _jetons(prefs: dict, page_id: str) -> dict[str, str]:
+    """Liens qui ouvrent cette fiche : le sien, et ceux des fiches fusionnées dedans."""
+    connues = fusions.lire(prefs)
+
+    def finale(pid: str) -> str:
+        return fusions.cle(fusions.suivre(connues, pid) or pid)
+    return {k: j for k, j in _partages(prefs).items() if finale(k) == finale(page_id)}
+
+
 async def jeton_de(page_id: str) -> str | None:
-    return _partages(await db.get_app_prefs()).get(fusions.cle(page_id))
+    return next(iter(_jetons(await db.get_app_prefs(), page_id).values()), None)
 
 
 async def partager(page_id: str) -> str:
@@ -35,7 +44,7 @@ async def partager(page_id: str) -> str:
     async with store.prefs_lock():
         prefs = await db.get_app_prefs()
         partages = _partages(prefs)
-        jeton = partages.get(fusions.cle(page_id))
+        jeton = next(iter(_jetons(prefs, page_id).values()), None)
         if not jeton:
             jeton = partages[fusions.cle(page_id)] = secrets.token_urlsafe(16)
             await db.save_app_prefs({**prefs, CLE: partages})
@@ -45,9 +54,9 @@ async def partager(page_id: str) -> str:
 async def revoquer(page_id: str) -> None:
     async with store.prefs_lock():
         prefs = await db.get_app_prefs()
-        partages = _partages(prefs)
-        if partages.pop(fusions.cle(page_id), None):
-            await db.save_app_prefs({**prefs, CLE: partages})
+        if retires := _jetons(prefs, page_id):
+            restent = {k: j for k, j in _partages(prefs).items() if k not in retires}
+            await db.save_app_prefs({**prefs, CLE: restent})
 
 
 async def _recette_du_jeton(jeton: str) -> str | None:

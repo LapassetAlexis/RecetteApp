@@ -22,6 +22,11 @@ class Conflit(str):
     statut = 409
     code = "conflit"        # la page propose « Remplacer quand même »
 
+    def __new__(cls, message: str, vu: dict[str, str]):
+        e = super().__new__(cls, message)
+        e.vu = vu           # ce que la personne voit dans l'avertissement : à renvoyer pour remplacer
+        return e
+
 
 class DatesChangees(Conflit):
     code = "conflit-dates"  # à relire d'abord : les jours ne correspondent plus
@@ -64,21 +69,20 @@ def _cles(creneaux) -> list[str]:
 
 def verifier(planning: dict, data: dict, body: dict, creneaux) -> Conflit | None:
     """Conflit si l'un des `creneaux` [(jour, moment)] a changé depuis `body["vu"]`.
-    `body["forcer"]` : la personne a vu l'avertissement et remplace."""
+    Pour remplacer, la page renvoie le `vu` reçu avec le conflit : un changement
+    fait pendant l'avertissement prévient de nouveau."""
     vu, debut = lire_vu(body.get("vu")), planning.get("week_start", "")
     if vu is None:
         return None
     actuelles = empreintes(debut, data)
     if DEBUT in vu and vu[DEBUT] != actuelles[DEBUT]:
         return DatesChangees("Les dates de cette semaine ont été changées ailleurs. "
-                             "Rien n'est enregistré : ouvre la version à jour.")
-    if body.get("forcer") is True:
-        return None
+                             "Rien n'est enregistré : ouvre la version à jour.", actuelles)
     changes = [c for c in _cles(creneaux) if vu.get(c) != actuelles.get(c)]
     if not changes:
         return None
     return Conflit("Modifié ailleurs depuis l'ouverture de cette page : "
-                   + ", ".join(_libelle(c, debut, data) for c in changes) + ".")
+                   + ", ".join(_libelle(c, debut, data) for c in changes) + ".", actuelles)
 
 
 def ecarts(debut: str, data: dict, vu: dict | None, nouveau_debut: str, nouvelles: dict) -> list[str]:

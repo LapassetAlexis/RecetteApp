@@ -110,7 +110,7 @@ def depuis_service(res: dict, status_echec: int | None = None) -> dict | JSONRes
     if isinstance(res, dict) and res.get("error"):
         msg = str(res["error"])
         if code := getattr(res["error"], "code", None):     # conflit : cf. `services.conflits`
-            return erreur(msg, res["error"].statut, code)
+            return JSONResponse({"error": msg, "code": code, "vu": res["error"].vu}, res["error"].statut)
         return erreur(msg, status_echec or statut_metier(msg))
     return res
 

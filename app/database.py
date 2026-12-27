@@ -468,11 +468,12 @@ class Database:
             await db.commit()
 
     async def restore_enriched(self, ligne: dict[str, Any]) -> None:
-        """Remet la ligne d'une recette restaurée ; sans effet si elle en a une."""
+        """Remet la ligne d'une recette restaurée ; elle remplace celle
+        qu'un enrichissement aurait recréée entre-temps (ingrédients corrigés à la main)."""
         cols = [c for c in ENRICHED_COLUMNS if c in ligne]
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
-                f"INSERT OR IGNORE INTO enriched_recipes ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                f"INSERT OR REPLACE INTO enriched_recipes ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                 tuple(ligne[c] for c in cols))
             await db.commit()
 

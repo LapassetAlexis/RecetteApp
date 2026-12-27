@@ -65,14 +65,14 @@ def additionner_besoins(a: dict | None, b: dict | None) -> dict | None:
 
 
 def lire_plusieurs(texte: str) -> dict | None:
-    """« 3 + 150 g » → besoin à plusieurs unités ; None si une partie est illisible."""
+    """« 3 + 150 g » → besoin à plusieurs unités. Une partie non chiffrée
+    (« quelques feuilles ») ne compte pas ; None s'il n'y en a pas d'autre."""
     besoin = None
     for morceau in texte.split("+"):
         m = _QTE_UNE.match(morceau)
         nombre = float(m.group(1).replace(",", ".")) if m else 0
-        if nombre <= 0:
-            return None
-        besoin = additionner_besoins(besoin, lire_besoin(nombre, m.group(2)))
+        if nombre > 0:
+            besoin = additionner_besoins(besoin, lire_besoin(nombre, m.group(2)))
     return besoin
 
 

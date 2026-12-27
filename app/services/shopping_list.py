@@ -283,12 +283,14 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
                  for e in repas_libres(data, jour)]
     passes = [v for v in visibles if not v["checked"] and not v["extra"] and est_passe(v, data, jour)]
     cles_cochees = [v["key"] for v in visibles if v["checked"]]
-    visibles = regrouper([v for v in visibles if v not in passes], name_key)
+    visibles = [v for v in visibles if v not in passes]
+    # Avant regroupement : la clé d'une ligne en partie prise change quand on la coche.
+    empreinte = json.dumps(sorted([v["key"], v["qte"]] for v in visibles), ensure_ascii=False)
+    visibles = regrouper(visibles, name_key)
     passes, caches = regrouper(passes, name_key), regrouper(caches, name_key)
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
     visibles = [{**v, "ord": i} for i, v in enumerate(visibles)]
     pris = [v for v in visibles if v["checked"]]
-    empreinte = json.dumps([[v["key"], v["qte"]] for v in visibles], ensure_ascii=False)
     return {
         "genere": bool(data.get("liste_courses")),
         "articles": visibles,

@@ -91,3 +91,19 @@ def test_archivage_notion_aller_et_retour(monkeypatch):
     asyncio.run(c.archive_recipe("abc"))
     asyncio.run(c.restore_recipe("abc"))
     assert [(m, corps) for m, _, corps in recus] == [("PATCH", {"archived": True}), ("PATCH", {"archived": False})]
+
+
+def test_enrichie_entre_temps_la_version_corrigee_revient(client, notion):
+    avant = _cache()
+    client.post("/recette/abc/supprimer")
+    asyncio.run(main.db.save_enriched("abc", "Tarte", ingredients="[]", base_servings=4))
+    assert client.post("/recette/abc/restaurer").status_code == 200
+    assert _cache() == avant
+
+
+def test_reponse_de_notion_perdue_la_suppression_reste_annulable(client, notion, monkeypatch):
+    async def perdue(_pid):
+        raise httpx.ReadTimeout("x")
+    monkeypatch.setattr(main.notion, "archive_recipe", perdue)
+    assert client.post("/recette/abc/supprimer").status_code == 502
+    assert [e["id"] for e in _prefs()["corbeille"]] == ["abc"] and _cache()["base_servings"] == 6

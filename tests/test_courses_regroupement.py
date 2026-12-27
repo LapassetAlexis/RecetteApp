@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.services.coursesu_liste import analyser_liste
 from app.services.shopping_list import apply_check, set_masque, shopping_view
 from app.text_utils import round_for_shopping
 
@@ -59,7 +60,22 @@ def test_cle_inconnue_refusee():
 
 @pytest.mark.parametrize("quantite,unite,attendu", [
     ("2.25", "", "3"), ("2,25", "œufs", "3"), ("1.5", "unités", "2"), ("2", "œufs", "2"),
-    ("0.5", "c. à s.", "0.5"), ("1.5", "pincée", "1.5"), ("0.5", "verre", "0.5")])
+    ("0.5", "c. à s.", "0.5"), ("1.5", "pincée", "1.5"), ("0.5", "verre", "0.5"),
+    ("0.5", "c. à thé", "0.5"), ("0.5", "cm", "0.5"), ("0.5", "livre", "0.5")])
 def test_quantite_a_acheter(quantite, unite, attendu):
     q = round_for_shopping({"nom": "x", "quantite": quantite, "unite": unite})["quantite"]
     assert str(q).replace(",", ".") == attendu
+
+
+def test_cocher_une_ligne_en_partie_prise_ne_change_pas_la_version():
+    """Sinon la page publique se recharge à chaque coche."""
+    pris = shopping_view(_data(courses_checked=["tomate|"]))
+    tout = shopping_view(_data(courses_checked=["tomate|", "tomate|masse"]))
+    assert pris["version"] == tout["version"]
+
+
+@pytest.mark.parametrize("ligne,article,quantite", [
+    ("Oignon (3 + quelques rondelles)", "Oignon", 3), ("Basilic (quelques feuilles + 2 pot)", "Basilic", 2)])
+def test_courses_u_ignore_la_partie_non_chiffree(ligne, article, quantite):
+    a = analyser_liste(ligne)["articles"][0]
+    assert (a["article"], a["quantite"]) == (article, quantite)

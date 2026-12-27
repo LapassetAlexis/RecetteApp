@@ -16,7 +16,7 @@ router = APIRouter()
 @router.post("/api/planning/{planning_id}/deplacer")
 async def api_deplacer(planning_id: int, request: Request):
     """Corps : {"de": {"jour", "moment"}, "vers": {"jour", "moment"}}. Créneau
-    d'arrivée occupé : les deux repas s'échangent. `vu` et `forcer` : cf.
+    d'arrivée occupé : les deux repas s'échangent. `vu` : cf.
     `services.conflits`."""
     body = await lire_json(request)
     try:
