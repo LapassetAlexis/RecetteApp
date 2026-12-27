@@ -60,7 +60,7 @@ def _entrer(c):
     c.post("/login", data={"username": "chef", "password": "secret"})
 
 
-@pytest.mark.parametrize("url,cle", [("", ""), ("http://retours:8000", ""), ("", "cle")])
+@pytest.mark.parametrize("url,cle", [("", ""), ("http://retours:8000", ""), ("", "cle"), ("retours:8000", "cle")])
 def test_sans_reglage_rien_ne_change(lancer, tmp_path, url, cle):
     with lancer(url, cle, auth=False) as c:
         assert "retours" not in c.get("/historique").text

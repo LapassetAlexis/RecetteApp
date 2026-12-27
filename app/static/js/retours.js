@@ -51,7 +51,7 @@
       url: '/api/retours',
       version: '?',
       ecran: () => document.title,
-      profil: () => '', // identifiant local : un retour gardé ne part que sous le profil qui l'a écrit
+      profil: () => '', // identifiant local : retours gardés et brouillons sont séparés par profil ; le serveur peut le contrôler (profil_local)
       actif: () => true, // faux tant que la personne n'est pas connectée ou que le serveur n'a pas de clé
       ancre: () => null, // élément où ranger le bouton (barre du haut) ; null : bulle flottante
       avant: () => null, // dans l'ancre, élément devant lequel le poser
@@ -62,8 +62,7 @@
       envoyer: null, // async (corps, ms) => ({ statut, corps }) ; null : fetch sur url, avec le cookie de l'appli
       ...options,
     };
-    const F = { ouverte: false, occupe: false, envoi: false, capture: null, joindre: true, echecCapture: false, ecran: '', texte: '', erreur: '', photos: [], photoOccupe: false, photoErreur: '', id: null };
-    const BROUILLON = 'retours.brouillon';
+    const F = { ouverte: false, occupe: false, envoi: false, capture: null, joindre: true, echecCapture: false, ecran: '', texte: '', erreur: '', photos: [], photoOccupe: false, photoErreur: '', id: null, profil: '', seance: 0 };
 
     const bulle = document.createElement('button');
     bulle.type = 'button';
@@ -115,6 +114,7 @@
       barre.insertBefore(b, cfg.avant(barre));
       return true;
     }
+    const profilActuel = () => { try { return String(cfg.profil() ?? ''); } catch { return ''; } }; // appli déconnectée
     let dernierProfil = null;
     // À appeler après chaque rendu de l'appli : le bouton est reposé s'il a disparu.
     function synchroniser() {
@@ -124,8 +124,8 @@
       document.body.classList.toggle('has-fb', oui && !range);
       bulle.hidden = !oui || F.ouverte || range;
       if (!bulle.hidden) placer();
-      if (!oui && F.ouverte) fermer();
-      const p = oui ? String(cfg.profil()) : null;
+      const p = oui ? profilActuel() : null;
+      if (F.ouverte && p !== F.profil) fermer(); // session finie ou autre profil : le texte reste en brouillon
       if (p !== dernierProfil) { dernierProfil = p; relancer(); }
     }
 
@@ -224,6 +224,7 @@
     async function ajouterPhotos(fichiers) {
       const l = fichiers.slice(0, Math.max(0, PHOTOS_MAX - F.photos.length));
       if (!l.length) return;
+      const { seance } = F;
       F.photoOccupe = true;
       F.photoErreur = '';
       F.id = null;
@@ -231,9 +232,12 @@
       for (const f of l) {
         try {
           const p = await lirePhoto(f);
-          if (!F.ouverte) return;
+          if (F.seance !== seance || !F.ouverte) return; // fermée entre-temps
           F.photos.push(p);
-        } catch (e) { F.photoErreur = e.message; }
+        } catch (e) {
+          if (F.seance !== seance || !F.ouverte) return;
+          F.photoErreur = e.message;
+        }
       }
       if (fichiers.length > l.length) F.photoErreur = `${PHOTOS_MAX} photos au plus : les autres ne sont pas jointes.`;
       F.photoOccupe = false;
@@ -241,8 +245,32 @@
     }
 
     // ----- Fenêtre -----
-    const lireBrouillon = () => { try { return localStorage.getItem(BROUILLON) || ''; } catch { return ''; } };
-    const garderBrouillon = (t) => { try { if (t) localStorage.setItem(BROUILLON, t); else localStorage.removeItem(BROUILLON); } catch { /* stockage plein */ } };
+    // Brouillon : ce qui est écrit et pas encore dans la file, à chaque lettre. Un par profil.
+    const COMMUN = 'retours.brouillon'; // appli sans profils, ou version d'avant : le premier profil ouvert le reprend
+    const cleBrouillon = (p) => (p ? `${COMMUN}:${p}` : COMMUN);
+    function lireBrouillon(p) {
+      try {
+        const sien = localStorage.getItem(cleBrouillon(p)) || '';
+        const ancien = p && !sien && localStorage.getItem(COMMUN);
+        if (!ancien) return sien;
+        localStorage.setItem(cleBrouillon(p), ancien);
+        localStorage.removeItem(COMMUN);
+        return ancien;
+      } catch { return ''; }
+    }
+    const garderBrouillon = (t, p) => { try { if (t) localStorage.setItem(cleBrouillon(p), t); else localStorage.removeItem(cleBrouillon(p)); } catch { /* stockage plein */ } };
+    // Texte refusé après coup : remis à la suite de ce qui est écrit, sans rien couper même s'il dépasse la limite
+    function rendreTexte(texte, p) {
+      const ici = F.ouverte && !F.envoi && F.profil === p;
+      const tout = [ici ? F.texte : lireBrouillon(p), texte].filter(Boolean).join('\n\n');
+      garderBrouillon(tout, p);
+      if (!ici) return;
+      const zone = document.getElementById('fb-text');
+      const [a, b] = [zone.selectionStart, zone.selectionEnd];
+      zone.value = tout;
+      zone.setSelectionRange(a, b);
+      zone.dispatchEvent(new Event('input', { bubbles: true }));
+    }
 
     function afficher() {
       if (!F.ouverte) { racine.innerHTML = ''; return; }
@@ -288,15 +316,19 @@
     async function ouvrir() {
       if (F.occupe || F.ouverte || !cfg.actif()) return;
       F.occupe = true;
+      const profil = profilActuel();
       const bouton = document.querySelector('.fb-inbar') || bulle;
       bouton.classList.add('busy');
       Object.assign(F, { ecran: String(cfg.ecran() || '?').slice(0, 120), capture: null, echecCapture: false, photos: [], photoOccupe: false, photoErreur: '', erreur: '', id: null });
       if (cfg.bibliotheque) try { F.capture = await Promise.race([capturer(), new Promise((_, non) => { setTimeout(non, CAPTURE_MS, new Error('délai')); })]); } catch { F.echecCapture = true; }
       bouton.classList.remove('busy');
       F.occupe = false;
+      if (!cfg.actif() || profilActuel() !== profil) { F.capture = null; return; } // déconnecté pendant la capture
       F.ouverte = true;
+      F.seance++;
+      F.profil = profil;
       F.joindre = !!F.capture;
-      F.texte = lireBrouillon();
+      F.texte = lireBrouillon(profil);
       document.body.classList.add('fb-open');
       if (cfg.historique) { history.pushState({ ...history.state, fb: 1 }, ''); entree = true; }
       synchroniser();
@@ -317,40 +349,55 @@
       return { statut: r.status, corps: await r.json().catch(() => null) };
     }
     // { etat: 'recu' | 'garde' } : le serveur l'a ; { refus } : il n'en veut pas ; { attente } : à renvoyer
-    async function essayer(corps) {
+    // seul : l'échec ne concerne que ce retour, les suivants peuvent partir
+    const enCours = new Set();
+    async function essayer(corps, profil) {
+      enCours.add(corps.id);
+      try { return await essayerUn(profil ? { ...corps, profil_local: profil } : corps); } finally { enCours.delete(corps.id); }
+    }
+    async function essayerUn(corps) {
       let r;
       try { r = await (cfg.envoyer || parFetch)(corps, corps.photos.length ? 60000 : 20000); } catch { return { attente: 'Pas de réseau' }; }
       const j = r.corps || {};
       if (r.statut >= 200 && r.statut < 300 && ['recu', 'garde'].includes(j.etat)) return { etat: j.etat };
       const message = [j.message, j.error].find((m) => typeof m === 'string' && m) || null; // « error » : TrainingLog et RecetteApp
       if (DEFINITIFS.includes(r.statut)) return { refus: message || 'Le serveur a refusé ce retour.' };
-      return { attente: message || 'Le serveur ne répond pas' };
+      return { attente: message || 'Le serveur ne répond pas', seul: ![401, 403, 429, 502, 503, 504].includes(r.statut) };
     }
 
     async function envoyer() {
       const texte = F.texte.trim();
       if (!texte || F.envoi || F.photoOccupe) return;
+      const { seance, profil, texte: ecrit } = F;
+      const ici = () => F.ouverte && F.seance === seance; // fermée entre-temps : la fenêtre suivante n'est pas la nôtre
       F.envoi = true;
       F.erreur = '';
       afficher();
       F.id ||= uuid();
       const corps = { id: F.id, texte, ecran: F.ecran, version: String(cfg.version), ecrit_le: new Date().toISOString(), photos: [...(F.capture && F.joindre ? [F.capture.url] : []), ...F.photos.map((p) => p.url)] };
       let garde = true;
-      try { await file.garder({ id: corps.id, profil: String(cfg.profil()), corps }); } catch { garde = false; }
-      const r = await essayer(corps);
+      try { await file.garder({ id: corps.id, profil, corps }); } catch { garde = false; }
+      if (garde && lireBrouillon(profil) === ecrit) garderBrouillon('', profil); // il est dans la file
+      const r = await essayer(corps, profil);
       if (garde && !r.attente) await file.oter(corps.id).catch(() => {});
       if (r.refus || (r.attente && !garde)) {
-        // Rien n'est gardé ailleurs : le texte reste dans la fenêtre
+        // Rien n'est gardé ailleurs : le texte reste dans la fenêtre, ou revient en brouillon si elle est fermée
+        if (!ici()) {
+          if (garde) rendreTexte(ecrit, profil);
+          dire(r.refus ? `Ton retour a été refusé (${r.refus}). Son texte est revenu dans « Faire un retour ».` : `${r.attente}. Ton retour n’est pas parti : son texte est dans « Faire un retour ».`, 'erreur');
+          return;
+        }
         F.envoi = false;
         if (r.refus) F.id = null;
         F.erreur = r.refus || `${r.attente}. Rien n’est parti : ton texte reste ici, réessaie.`;
-        garderBrouillon(F.texte);
+        const rendu = garde && lireBrouillon(profil); // un autre retour refusé pendant celui-ci
+        if (rendu) F.texte += `\n\n${rendu}`;
+        garderBrouillon(F.texte, profil);
         afficher();
         return;
       }
-      garderBrouillon('');
-      F.texte = '';
-      fermer();
+      if (!garde && lireBrouillon(profil) === ecrit) garderBrouillon('', profil);
+      if (ici()) { F.texte = ''; fermer(); }
       if (r.etat === 'recu') dire('Merci ! Retour envoyé.', 'ok');
       else if (r.etat === 'garde') dire('Merci ! Retour bien enregistré. Il sera transmis tout seul.', 'ok');
       else dire(`${r.attente} : ton retour est gardé sur cet appareil. Il partira tout seul.`, 'ok');
@@ -361,14 +408,16 @@
     function relancer() {
       relance ||= (async () => {
         if (!cfg.actif()) return;
-        const profil = String(cfg.profil());
+        const profil = profilActuel();
         for (const x of (await file.tous()).filter((y) => y.profil === profil)) {
-          if (F.envoi || String(cfg.profil()) !== profil) return;
-          const r = await essayer(x.corps);
+          if (F.envoi || !cfg.actif() || profilActuel() !== profil) return;
+          if (enCours.has(x.id)) continue;
+          const r = await essayer(x.corps, profil);
+          if (r.attente && r.seul) continue;
           if (r.attente) return;
           await file.oter(x.id);
           if (r.etat) { dire('Ton retour gardé sur cet appareil est parti.', 'ok'); continue; }
-          garderBrouillon([lireBrouillon(), x.corps.texte].filter(Boolean).join('\n\n').slice(0, TEXTE_MAX));
+          rendreTexte(x.corps.texte, profil);
           dire(`Un retour gardé a été refusé (${r.refus}). Son texte est revenu dans « Faire un retour ».`, 'erreur');
         }
       })().catch(() => { /* stockage indisponible */ }).finally(() => { relance = null; });
@@ -385,11 +434,12 @@
     }, true);
     racine.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      // Android peut fermer l'appli pendant la photo : le texte est gardé en brouillon
-      if (ev.target.closest('label[for="fb-cam"], label[for="fb-gal"]')) { garderBrouillon(F.texte); return; }
       const el = ev.target.closest('[data-fb]');
       if (!el || el.disabled) return;
-      if (el.dataset.fb === 'annuler' && !F.envoi) { if (!F.erreur) garderBrouillon(''); fermer(); }
+      if (el.dataset.fb === 'annuler' && !F.envoi) {
+        if (!F.erreur && !el.matches('.fb-backdrop')) garderBrouillon('', F.profil); // à côté de la fenêtre : le texte reste
+        fermer();
+      }
       if (el.dataset.fb === 'envoyer') envoyer();
       if (el.dataset.fb === 'oter') { F.photos.splice(Number(el.dataset.i), 1); F.photoErreur = ''; F.id = null; afficher(); }
     });
@@ -397,6 +447,7 @@
       ev.stopPropagation();
       if (ev.target.id !== 'fb-text') return;
       F.texte = ev.target.value;
+      garderBrouillon(F.texte, F.profil);
       F.id = null; // un autre texte est un autre retour
       const c = document.getElementById('fb-count');
       c.textContent = `${F.texte.length} / ${TEXTE_MAX}`;
@@ -415,7 +466,7 @@
         racine.querySelector('.fb-shot-box').classList.toggle('off', !F.joindre);
       }
     });
-    racine.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !F.envoi) { ev.preventDefault(); garderBrouillon(F.texte); fermer(); } });
+    racine.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !F.envoi) { ev.preventDefault(); fermer(); } });
 
     synchroniser();
     return { ouvrir, fermer, synchroniser, retourArriere, relancer, etat: F };
