@@ -1,5 +1,6 @@
 """Connexion par session : formulaire de login et déconnexion."""
 
+import ipaddress
 import secrets
 import time
 from collections import deque
@@ -9,19 +10,38 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.config import settings
 from app.deps import templates
+from app.services import sessions
 
 router = APIRouter()
 
 # Limite des échecs de connexion, en mémoire (un seul processus uvicorn) :
 # au-delà de LOGIN_LIMIT échecs en LOGIN_WINDOW secondes, une adresse reçoit
-# 429 sans que les identifiants soient vérifiés.
+# 429 sans que les identifiants soient vérifiés. LOGIN_LIMIT_TOTAL borne les
+# essais répartis sur beaucoup d'adresses ; il ne bloque jamais une adresse
+# privée (maison), qu'Internet ne peut donc pas empêcher de se connecter.
 LOGIN_LIMIT = 5
+LOGIN_LIMIT_TOTAL = 30
 LOGIN_WINDOW = 60.0
 _echecs: dict[str, deque] = {}
+_echecs_tous: deque = deque()
 
 
 def _adresse(request: Request) -> str:
-    return request.client.host if request.client else "?"
+    """Adresse du visiteur (cf. `app.relais`). IPv6 : le réseau /64, dont un
+    seul abonné peut changer d'adresse à volonté."""
+    hote = request.client.host if request.client else "?"
+    try:
+        ip = ipaddress.ip_address(hote)
+    except ValueError:
+        return hote
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else hote
+
+
+def _privee(adresse: str) -> bool:
+    try:
+        return ipaddress.ip_network(adresse).is_private
+    except ValueError:
+        return False
 
 
 def _echecs_recents(adresse: str, now: float) -> deque:
@@ -32,14 +52,20 @@ def _echecs_recents(adresse: str, now: float) -> deque:
 
 
 def _bloque(adresse: str, now: float | None = None) -> bool:
-    """True si `adresse` a déjà LOGIN_LIMIT échecs dans la fenêtre."""
+    """True si `adresse` a déjà LOGIN_LIMIT échecs dans la fenêtre, ou si
+    l'ensemble des adresses en a LOGIN_LIMIT_TOTAL."""
     now = time.monotonic() if now is None else now
+    while _echecs_tous and now - _echecs_tous[0] >= LOGIN_WINDOW:
+        _echecs_tous.popleft()
+    if len(_echecs_tous) >= LOGIN_LIMIT_TOTAL and not _privee(adresse):
+        return True
     return len(_echecs_recents(adresse, now)) >= LOGIN_LIMIT
 
 
 def _noter_echec(adresse: str, now: float | None = None) -> None:
     now = time.monotonic() if now is None else now
     _echecs_recents(adresse, now).append(now)
+    _echecs_tous.append(now)
     # Adresses inactives retirées : la table ne grossit pas sans fin.
     if len(_echecs) > 1000:
         for a in [a for a, h in _echecs.items() if not h or now - h[-1] >= LOGIN_WINDOW]:
@@ -65,7 +91,7 @@ def _safe_next(url: str) -> str:
 async def login_page(request: Request, next: str = "/", error: str = ""):
     """Formulaire de connexion (session). Publique."""
     next = _safe_next(next)
-    if not settings.auth_enabled or request.session.get("authed"):
+    if not settings.auth_enabled or sessions.ouverte(request.session):
         return RedirectResponse(url=next, status_code=303)
     return templates.TemplateResponse(
         request, "login.html", {"next": next, "error": error},
@@ -101,7 +127,8 @@ async def login_submit(
             {"next": next, "error": "Identifiants incorrects."},
             status_code=401,
         )
-    request.session["authed"] = True
+    request.session.clear()
+    sessions.ouvrir(request.session)
     return RedirectResponse(url=next, status_code=303)
 
 

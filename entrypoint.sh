@@ -7,4 +7,4 @@ mkdir -p /data
 chown -R appuser:appuser /data 2>/dev/null || true
 
 echo "🚀 Démarrage de l'application..."
-exec gosu appuser uvicorn app.main:app --host 0.0.0.0 --port 8000
+exec gosu appuser uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers

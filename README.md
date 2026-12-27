@@ -22,7 +22,8 @@ il ne choisit pas les repas.
 - 📚 Historique des semaines validées, aperçu au survol, « Refaire » une semaine
 - 📖 Livre de recettes Notion : filtres, notation ⭐, fiche détail avec portions ajustables, lien public révocable, impression, suppression annulable
 - 🔗 Import de recette depuis une URL, un texte collé ou une saisie manuelle
-- 🔒 Connexion optionnelle par session (formulaire de login)
+- 🔒 Connexion optionnelle par session (formulaire de login), « Déconnecter partout »
+- 💬 Bouton « Faire un retour » optionnel : un mot, une capture, des photos, envoyés au service de retours
 - 📱 Installable (PWA)
 
 ---
@@ -480,6 +481,12 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 | `COURSESU_MCP_TOKEN` | — | Jeton du serveur MCP Courses U (son `MCP_TOKEN`) |
 | `DEEPSEEK_API_KEY` | — | Clé DeepSeek : import/enrichissement des recettes et choix d'un produit Courses U. Vide = pas d'IA |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | Modèle DeepSeek |
+| `RELAIS_CLE` | — | Clé que le relais (Caddy) joint à chaque visite, cf. [Derrière un relais](#derrière-un-relais-caddy). Vide = clé non exigée |
+| `RELAIS_ADRESSES` | — | Adresses du relais, séparées par des virgules (IP, plage, ou `passerelle`). Vide = adresse non exigée |
+| `RETOURS_URL` | — | Adresse du service de retours. Vide = pas de bouton |
+| `RETOURS_CLE` | — | Clé de cette app auprès du service de retours. Vide = pas de bouton |
+| `RETOURS_RESEAU` | _réseau vide de l'app_ | Compose : réseau Docker du service de retours |
+| `RETOURS_RESEAU_EXISTE` | `false` | Compose : `true` pour rejoindre `RETOURS_RESEAU`, qui doit alors exister |
 
 > 🔒 **Connexion optionnelle** : renseigner `AUTH_USER` **et** `AUTH_PASSWORD`
 > active un formulaire de connexion (`/login`). La session dure 30 jours (cookie
@@ -487,6 +494,43 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 > redémarrage). Restent publics : `/health`, `/static`, `/login`, `/logout` et
 > les listes partagées `/courses/<jeton>` (lecture et coches) et les recettes
 > partagées `/partage/recette/<jeton>` (lecture). Les deux vides = accès libre.
+
+> **« Déconnecter partout »** (menu, sous « Déconnexion ») ferme toutes les
+> sessions, y compris celle en cours, sans changer `SECRET_KEY`. Les listes et
+> recettes partagées par lien et l'API pont ne sont pas concernées.
+
+### Derrière un relais (Caddy)
+
+Sans réglage, l'app ignore les en-têtes `X-Forwarded-*` : n'importe qui peut
+les écrire. Tous les visiteurs ont alors l'adresse du relais, partagent la même
+limite d'essais de connexion, et le cookie n'est pas `Secure`. Pour déclarer le
+relais, générer une clé (`openssl rand -hex 32`), la mettre dans `RELAIS_CLE`
+et la faire joindre par Caddy :
+
+```
+reverse_proxy <app>:8020 {
+	header_up X-Relais-Cle "<la même clé>"
+}
+```
+
+- Sans toucher à Caddy : `RELAIS_ADRESSES` (`passerelle` = la passerelle Docker
+  de l'app). Moins sûr : tout ce qui passe par cette adresse est cru.
+- Les deux remplis : les deux sont exigés.
+- Connexion : 5 essais par minute et par adresse, 30 par minute en tout
+  (les adresses privées échappent à cette seconde limite).
+- En https par le relais, le cookie devient `Secure`. L'accès direct en http
+  reste possible, avec sa propre connexion.
+
+Toutes les réponses portent une politique de contenu (CSP), `X-Frame-Options`,
+`nosniff` et `Referrer-Policy`.
+
+### Bouton « Faire un retour »
+
+Il apparaît quand `RETOURS_URL` et `RETOURS_CLE` sont remplis. L'app garde le
+retour sur son disque (`retours-attente`, à côté de la base) si le service ne
+répond pas, et le renvoie toute seule. Service dans Docker sur la même machine :
+`RETOURS_RESEAU=retours-recettes`, `RETOURS_RESEAU_EXISTE=true`,
+`RETOURS_URL=http://retours:8000`.
 
 ### Sécurité des appels sortants
 
@@ -611,6 +655,8 @@ RecetteApp/
 │   │   ├── admin.py             # Page « Données » : export, import, réhydratation
 │   │   ├── coursesu.py          # Courses U : liste préparée, recherche, remplissage du panier
 │   │   ├── pont.py              # API pont serveur à serveur (MuscuApp), clé partagée
+│   │   ├── compte.py            # « Déconnecter partout »
+│   │   ├── retours.py           # « Faire un retour »
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
 │   │   ├── planning.py          # Construction et modification des plannings
@@ -629,7 +675,10 @@ RecetteApp/
 │   │   ├── propositions_semaine.py  # Propositions d'une semaine réelle, « Garder »
 │   │   ├── creations.py         # Briques et repas libres
 │   │   ├── shopping.py          # Calcul de la liste, coches, masques
+│   │   ├── courses_partage.py   # Jeton du lien public de la liste
 │   │   ├── placard.py           # Toujours à la maison
+│   │   ├── sessions.py          # Sessions ouvertes, coupures
+│   │   ├── retours_envoi.py     # Envoi des retours, file d'attente (composant commun, copié tel quel)
 │   │   ├── recettes.py          # Recettes : détail, étapes, import
 │   │   ├── enrichissement.py    # Enrichissement d'une recette par le LLM
 │   │   ├── coursesu*.py         # Courses U : client MCP, liste, historique, remplissage du panier
@@ -638,6 +687,8 @@ RecetteApp/
 │   │   ├── pont_ingredients.py  # API pont : ingrédients d'une ou plusieurs recettes
 │   │   ├── sous_recettes.py     # Sous-recettes : dépliage, mise à l'échelle, boucles
 │   │   └── backup.py            # Export, import, réhydratation
+│   ├── relais.py            # Vraie adresse et https transmis par le relais déclaré
+│   ├── entetes.py           # En-têtes de sécurité, cookie Secure
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)
 │   ├── llm_client.py        # Client LLM (DeepSeek) + extraction de pages
@@ -732,6 +783,7 @@ manquent ; une propriété absente donne une valeur vide sans bloquer l'app.
 - **`enriched_recipes`** : cache des ingrédients, portions et nutrition par recette
 - **`app_prefs`** : réglages du foyer, dont le placard ; recettes
   partagées, dernières suppressions, remplissage Courses U en cours
+- **`coupures`** : date du dernier « Déconnecter partout » ; absente des sauvegardes
 
 ---
 

@@ -8,6 +8,8 @@ propre limite, plus basse (`app.http.MAX_BODY`)."""
 
 import json
 
+from app.services.retours_envoi import CORPS_MAX as MAX_RETOUR
+
 MAX_CONNEXION = 16 * 1024               # formulaire de connexion : deux champs courts
 MAX_CORPS = 2 * 1024 * 1024             # formulaires de recette, grille du constructeur
 MAX_SAUVEGARDE = 20 * 1024 * 1024       # fichier de sauvegarde importé (/admin/import)
@@ -16,6 +18,8 @@ _MARGE_FICHIER = 64 * 1024              # en-têtes et champs autour du fichier
 _PAR_CHEMIN = {
     "/login": MAX_CONNEXION,
     "/logout": MAX_CONNEXION,
+    "/compte/deconnecter-partout": MAX_CONNEXION,
+    "/api/retours": MAX_RETOUR,           # une capture et trois photos
     "/admin/import": MAX_SAUVEGARDE + _MARGE_FICHIER,
 }
 MESSAGE = "Envoi trop volumineux."

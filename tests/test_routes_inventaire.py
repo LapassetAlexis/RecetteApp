@@ -28,6 +28,8 @@ ROUTES_ATTENDUES = {
     ("POST", "/api/coursesu/rechercher"),
     ("POST", "/api/coursesu/remplir"),
     ("POST", "/api/coursesu/recu"),
+    ("POST", "/api/retours"),
+    ("POST", "/compte/deconnecter-partout"),
     ("POST", "/api/coursesu/correspondances"),
     ("GET", "/api/coursesu/taches/{tid}"),
     ("GET", "/courses/{token}/etat"),

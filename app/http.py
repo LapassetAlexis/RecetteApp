@@ -123,8 +123,8 @@ class CorpsInvalide(Exception):
         self.reponse = reponse
 
 
-async def lire_json(request: Request, code: str | None = None) -> dict:
-    """Corps JSON (objet) de la requête, au plus MAX_BODY octets.
+async def lire_json(request: Request, code: str | None = None, maximum: int = MAX_BODY) -> dict:
+    """Corps JSON (objet) de la requête, au plus `maximum` octets.
 
     Corps vide → `{}` (les routes valident ensuite les champs). Corps trop
     volumineux → CorpsInvalide (413) ; illisible ou autre chose qu'un objet
@@ -132,7 +132,7 @@ async def lire_json(request: Request, code: str | None = None) -> dict:
     publiques)."""
     taille = request.headers.get("content-length")
     try:
-        trop_gros = taille is not None and int(taille) > MAX_BODY
+        trop_gros = taille is not None and int(taille) > maximum
     except ValueError:
         trop_gros = False
     if trop_gros:
@@ -140,7 +140,7 @@ async def lire_json(request: Request, code: str | None = None) -> dict:
     brut = bytearray()
     async for morceau in request.stream():
         brut.extend(morceau)
-        if len(brut) > MAX_BODY:
+        if len(brut) > maximum:
             raise CorpsInvalide(erreur("Requête trop volumineuse", 413, code and "taille"))
     if not brut.strip():
         return {}

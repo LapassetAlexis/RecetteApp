@@ -5,13 +5,15 @@ restes, filtres du picker."""
 import pytest
 from playwright.sync_api import Page
 
+from tests.e2e.outils import attendre
+
 pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
 def B(page: Page, server):
     page.goto(server + "/planifier")
-    page.wait_for_function("() => window.Builder && window.BuilderPicker")
+    attendre(page, "() => window.Builder && window.BuilderPicker")
 
     def run(corps: str):
         return page.evaluate(f"() => {{ const B = window.Builder; {corps} }}")
@@ -111,7 +113,7 @@ def test_copier_deplacer_restes(B):
 
 
 def test_filtres_du_picker_et_nom_piege(B, page: Page):
-    page.wait_for_function("() => fetch('/api/catalogue').then(r => r.ok)")
+    attendre(page, "() => fetch('/api/catalogue').then(r => r.ok)")
     r = page.evaluate("""async () => {
         const B = window.Builder;
         const cat = await (await fetch('/api/catalogue')).json();

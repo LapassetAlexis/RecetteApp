@@ -9,14 +9,17 @@ de la régénération.
 - un lien révoqué : la page publique ouverte affiche « Ce lien n'est plus
   valide » et vide sa file hors-ligne."""
 
+import re
+
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e.outils import action_courses, semaine, semaine_validee
+from tests.e2e.conftest import RACINE
+from tests.e2e.outils import action_courses, attendre, semaine, semaine_validee
 
 pytestmark = pytest.mark.e2e
 
-CACHE = "menu-planner-v6"
+CACHE = re.search(r"const CACHE = '([^']+)'", (RACINE / "app/static/sw.js").read_text(encoding="utf-8")).group(1)
 
 
 def _planning(page: Page, server: str, week_start: str) -> int:
@@ -104,7 +107,7 @@ def test_coche_publique_puis_revocation(page: Page, browser: Browser, server):
     with page.expect_response(lambda r: r.url.endswith(f"/planning/{pid}/partager")) as rep:
         page.click("#btn-share")
     lien = rep.value.json()["url"]
-    page.wait_for_function("!document.getElementById('btn-unshare').hidden")
+    attendre(page, "!document.getElementById('btn-unshare').hidden")
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
     erreurs: list[str] = []
@@ -130,7 +133,7 @@ def test_coche_publique_puis_revocation(page: Page, browser: Browser, server):
         with page.expect_response(lambda r: r.url.endswith("/partager")) as rev:
             action_courses(page, "#btn-unshare")
         assert rev.value.json() == {"url": None}
-        page.wait_for_function("document.getElementById('btn-unshare').hidden")
+        attendre(page, "document.getElementById('btn-unshare').hidden")
 
         # Page publique ouverte : au prochain sondage, message et file vidée.
         with pub.expect_response(lambda r: r.url.endswith("/etat")):
@@ -194,13 +197,13 @@ def test_service_worker_oublie_le_lien_revoque(page: Page, browser: Browser, ser
         assert pub.evaluate("navigator.serviceWorker.ready.then(r => !!r.active)")
         pub.reload()   # page contrôlée : ses requêtes passent par le service worker
         expect(pub.locator("#shop-g .pub-i").first).to_be_visible()
-        pub.wait_for_function(f"({en_cache})(['{CACHE}', '{lien}']).then(v => v[0] && v[1])")
+        attendre(pub, f"({en_cache})(['{CACHE}', '{lien}']).then(v => v[0] && v[1])")
 
         assert page.request.post(f"{server}/planning/{pid}/partager",
                                  data={"action": "revoquer"}).json() == {"url": None}
         pub.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         expect(pub.locator("#pub-revoque")).to_be_visible()
-        pub.wait_for_function(f"({en_cache})(['{CACHE}', '{lien}']).then(v => !v[0] && !v[1])")
+        attendre(pub, f"({en_cache})(['{CACHE}', '{lien}']).then(v => !v[0] && !v[1])")
     finally:
         ctx.close()
 

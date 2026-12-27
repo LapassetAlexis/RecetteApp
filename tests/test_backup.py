@@ -58,7 +58,8 @@ def _peupler(client):
 
 
 def _pages(client, pid, token):
-    return client.get(f"/planning/{pid}").text, client.get(f"/courses/{token}").text
+    planning = re.sub(r'nonce="[^"]+"', "", client.get(f"/planning/{pid}").text)     # change à chaque réponse
+    return planning, client.get(f"/courses/{token}").text
 
 
 def _importer(client, contenu: bytes, mode: str):
