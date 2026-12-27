@@ -1,7 +1,8 @@
-# FastAPI récents : un champ de formulaire vidé vaut « absent » (Moment non
-# effaçable, cf. tests/test_erreurs_http.py). À vérifier avant de monter.
-fastapi==0.121.3
-starlette==0.50.0
+# FastAPI récents : un champ de formulaire vidé vaut « absent ». Là où la
+# différence compte (Moment effaçable), la route relit le formulaire reçu
+# (cf. `enrichir_submit`, tests/test_erreurs_http.py).
+fastapi==0.136.3
+starlette==1.3.1
 uvicorn[standard]==0.34.0
 httpx==0.28.1
 jinja2==3.1.6

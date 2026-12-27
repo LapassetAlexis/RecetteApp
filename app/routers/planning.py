@@ -47,7 +47,7 @@ router = APIRouter()
 @router.post("/construire")
 async def construire(
     request: Request,
-    week_start: str = Form(...),
+    week_start: str = Form(""),
     meals: str = Form(""),
     action: str = Form("valider"),
     draft_id: str = Form(""),
@@ -64,8 +64,8 @@ async def construire(
     même plat). On sauvegarde un BROUILLON + sa liste de courses
     (cf. `planning_from_builder`).
 
-    `week_start` : date du jour 1 (AAAA-MM-JJ) ; invalide → formulaire
-    ré-affiché avec la saisie, rien n'est créé.
+    `week_start` : date du jour 1 (AAAA-MM-JJ) ; vide ou invalide → formulaire
+    ré-affiché avec la saisie, rien n'est créé ; absent → 400.
     `action` :
       - « valider » (défaut) → redirige vers la page planning (flux existant) ;
       - « brouillon » → reste en mode brouillon, redirige vers `/planifier?draft=<id>`.
@@ -74,8 +74,9 @@ async def construire(
     coexistent (aucune purge). Une semaine validée rouverte (`/planifier?planning=<id>`)
     reste validée, et « brouillon » renvoie alors vers `/planifier?planning=<id>`.
     `nb_jours` (1..7) : durée de la période choisie dans le constructeur
-    (un dernier jour entièrement absent reste dans la période). Sans ce champ
-    (anciens clients) : dernier jour à convives."""
+    (un dernier jour absent reste dans la période) ; sinon, dernier jour à convives."""
+    if not week_start and "week_start" not in await request.form():
+        return erreur("Paramètres invalides", 400)
 
     def _error(message: str, status: int = 400):
         # On repasse la grille saisie (builder) + le draft_id pour ne pas perdre
