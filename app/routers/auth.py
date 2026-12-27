@@ -18,10 +18,11 @@ router = APIRouter()
 # au-delà de LOGIN_LIMIT échecs en LOGIN_WINDOW secondes, une adresse reçoit
 # 429 sans que les identifiants soient vérifiés. LOGIN_LIMIT_TOTAL borne les
 # essais répartis sur beaucoup d'adresses ; il ne bloque jamais une adresse
-# privée (maison), qu'Internet ne peut donc pas empêcher de se connecter.
+# privée (maison, Tailscale), qu'Internet ne peut donc pas empêcher de se connecter.
 LOGIN_LIMIT = 5
 LOGIN_LIMIT_TOTAL = 30
 LOGIN_WINDOW = 60.0
+_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")      # jamais routée sur Internet
 _echecs: dict[str, deque] = {}
 _echecs_tous: deque = deque()
 
@@ -39,9 +40,10 @@ def _adresse(request: Request) -> str:
 
 def _privee(adresse: str) -> bool:
     try:
-        return ipaddress.ip_network(adresse).is_private
+        reseau = ipaddress.ip_network(adresse)
     except ValueError:
         return False
+    return reseau.is_private or (reseau.version == 4 and reseau.subnet_of(_TAILSCALE))
 
 
 def _echecs_recents(adresse: str, now: float) -> deque:

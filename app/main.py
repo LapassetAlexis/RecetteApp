@@ -88,6 +88,8 @@ if settings.auth_enabled:
         # API → 401 JSON ; pages → redirection vers le formulaire de login.
         if chemin.startswith("/api/"):
             return erreur("Authentification requise", 401, "auth")
+        if request.method not in ("GET", "HEAD"):
+            return RedirectResponse(url="/login", status_code=303)      # l'adresse d'un envoi ne s'ouvre pas
         nxt = quote(chemin)
         if request.scope["query_string"]:
             nxt += "?" + request.scope["query_string"].decode("latin-1")
@@ -147,6 +149,7 @@ async def _http(request: Request, exc: StarletteHTTPException):
 async def _interne(request: Request, exc: Exception):
     """Exception non prévue : message générique, détail dans les logs."""
     logger.error("Erreur non gérée sur %s %s", request.method, request.url.path, exc_info=exc)
+    request.scope.setdefault("session", {})     # posée sur une copie derrière le relais (`app.relais`)
     reponse = erreur_html(request, 500) if veut_html(request) else erreur(ERREUR_INTERNE, 500)
     poser(reponse.headers, request.scope)       # rendue hors des middlewares
     return reponse

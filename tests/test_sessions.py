@@ -44,8 +44,7 @@ def test_tous_les_appareils_puis_nouvelle_entree(main_auth):
         assert _ouverte(tel) and _ouverte(pc) and _ouverte(vieux)
         assert "/compte/deconnecter-partout" in tel.get("/historique").text
         # Sans session, ou en GET : refusé, rien n'est fermé.
-        assert dehors.post("/compte/deconnecter-partout", follow_redirects=False).headers["location"].startswith(
-            "/login?next=")
+        assert dehors.post("/compte/deconnecter-partout", follow_redirects=False).headers["location"] == "/login"
         assert tel.get("/compte/deconnecter-partout").status_code == 405
         assert _ouverte(pc)
 

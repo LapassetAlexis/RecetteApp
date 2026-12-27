@@ -1,5 +1,6 @@
 """« Faire un retour » : absent sans réglage, transmis, gardé si le service est arrêté."""
 
+import asyncio
 import json
 import threading
 import uuid
@@ -102,3 +103,19 @@ def test_refus_limite_par_heure_et_taille(lancer, service):
         assert c.post("/api/retours", content=b"x" * (limites.MAX_RETOUR + 1)).status_code == 413
         codes = [c.post("/api/retours", json=_retour()).status_code for _ in range(10)]
     assert codes == [200] * 9 + [429] and len(recus) == 10
+
+
+def test_envois_simultanes_dans_la_limite(lancer, monkeypatch):
+    with lancer("http://127.0.0.1:9", "cle-factice", auth=False):
+        from app.routers import retours as route
+
+        async def lent(*_a, **_k):
+            await asyncio.sleep(.01)
+            return {}
+        monkeypatch.setattr(route, "lire_json", lent)
+        monkeypatch.setattr(route.retours, "deposer", lambda _c: "attend")
+
+        async def tous():
+            return await asyncio.gather(*(route.deposer(None) for _ in range(25)))
+        rendus = asyncio.run(tous())
+    assert sum(isinstance(r, dict) for r in rendus) == 10

@@ -74,6 +74,13 @@ def _entrer(c, mot="secret", entetes=None):
     return c.post("/login", data={"username": "chef", "password": mot}, headers=entetes or {}, follow_redirects=False)
 
 
+@pytest.mark.parametrize("adresse,privee", [
+    ("10.0.0.5", True), ("fd00::/64", True), ("100.100.1.2", True), ("203.0.114.9", False), ("2a01:e0a::/64", False)])
+def test_adresses_hors_limite_globale(adresse, privee):
+    from app.routers.auth import _privee
+    assert _privee(adresse) is privee
+
+
 def test_une_adresse_bloquee_ne_bloque_pas_les_autres(app_relais):
     for _ in range(5):
         assert _entrer(app_relais, "faux", _de("203.0.113.9")).status_code == 401
@@ -133,6 +140,21 @@ def test_en_tetes_sur_un_refus_de_taille_et_une_erreur_500(client, monkeypatch):
     with TestClient(main.app, raise_server_exceptions=False) as c:
         r = c.get("/historique", headers={"accept": "text/html"})
     assert r.status_code == 500
+    nonce = re.search(r"'nonce-([^']+)'", r.headers["content-security-policy"]).group(1)
+    assert f'<script nonce="{nonce}">' in r.text
+
+
+def test_page_d_erreur_500_par_le_relais(app_relais, monkeypatch):
+    """Le relais travaille sur une copie du scope : la page d'erreur n'a pas la session."""
+    import app.main as main
+    _entrer(app_relais, entetes=_de("203.0.113.9"))
+
+    async def casse(*_a, **_k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(main.db, "list_plannings", casse)
+    c = TestClient(main.app, raise_server_exceptions=False, cookies=dict(app_relais.cookies))
+    r = c.get("/historique", headers={"accept": "text/html", **_de("203.0.113.9")})
+    assert r.status_code == 500 and r.headers["x-frame-options"] == "DENY"
     nonce = re.search(r"'nonce-([^']+)'", r.headers["content-security-policy"]).group(1)
     assert f'<script nonce="{nonce}">' in r.text
 

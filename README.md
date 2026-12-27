@@ -517,9 +517,12 @@ reverse_proxy <app>:8020 {
   de l'app). Moins sûr : tout ce qui passe par cette adresse est cru.
 - Les deux remplis : les deux sont exigés.
 - Connexion : 5 essais par minute et par adresse, 30 par minute en tout
-  (les adresses privées échappent à cette seconde limite).
+  (les adresses privées et Tailscale échappent à cette seconde limite). Pendant
+  une attaque venue de beaucoup d'adresses, une nouvelle connexion depuis
+  Internet peut donc être refusée ; les sessions ouvertes continuent.
 - En https par le relais, le cookie devient `Secure`. L'accès direct en http
-  reste possible, avec sa propre connexion.
+  reste possible, avec sa propre connexion, par l'adresse IP : sous le même nom
+  de domaine, le navigateur garde le cookie `Secure` et refuse celui du http.
 
 Toutes les réponses portent une politique de contenu (CSP), `X-Frame-Options`,
 `nosniff` et `Referrer-Policy`.

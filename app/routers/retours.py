@@ -21,19 +21,27 @@ retours = Retours(url=settings.retours_url, cle=settings.retours_cle, appli="rec
 templates.env.globals["retours_actif"] = retours.actif
 
 PAR_HEURE = 10          # pour toute l'app ; au-delà, le téléphone garde le retour et réessaie
+TROP = "Beaucoup de retours en peu de temps"
 _acceptes: deque[float] = deque()
+
+
+def _trop() -> bool:
+    now = time.monotonic()
+    while _acceptes and now - _acceptes[0] >= 3600:
+        _acceptes.popleft()
+    return len(_acceptes) >= PAR_HEURE
 
 
 @router.post("/api/retours")
 async def deposer(request: Request):
     if not retours.actif:
         return erreur("Les retours ne sont pas réglés sur ce serveur.", 404)
-    now = time.monotonic()
-    while _acceptes and now - _acceptes[0] >= 3600:
-        _acceptes.popleft()
-    if len(_acceptes) >= PAR_HEURE:
-        return erreur("Beaucoup de retours en peu de temps", 429)
+    if _trop():                 # avant de lire jusqu'à plusieurs Mo
+        return erreur(TROP, 429)
     corps = await lire_json(request, maximum=CORPS_MAX)
+    if _trop():                 # d'autres envois ont pu être acceptés pendant la lecture
+        return erreur(TROP, 429)
+    now = time.monotonic()
     _acceptes.append(now)       # compté avant l'attente : deux envois ensemble ne passent pas la limite
     try:
         etat = await asyncio.to_thread(retours.deposer, corps)
