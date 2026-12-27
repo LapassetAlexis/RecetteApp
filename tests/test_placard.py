@@ -3,7 +3,8 @@
 import asyncio
 
 import app.main as main
-from app.services.shopping_list import get_placard, set_placard, shopping_view
+from app.services.placard import get_placard, set_placard
+from app.services.shopping_list import shopping_view
 from tests.test_courses_partage import data_of, make_planning, share
 
 SEL = {"Poulet": [{"nom": "poulet", "quantite": "200", "unite": "g"},

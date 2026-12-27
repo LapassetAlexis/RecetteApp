@@ -161,3 +161,9 @@
 .b-recouvre .btn { display: block; margin-top: var(--sp-2); }
 .b-recouvre[hidden] { display: none; }
 .b-reprendre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+
+/* Semaine modifiée ailleurs : ce qui a changé, la saisie reste dessous. */
+.b-conflit { display: block; }
+.b-conflit p, .b-conflit ul { margin: var(--sp-2) 0 0; }
+.b-conflit ul { padding-left: 1.2em; }
+.b-conflit .btn { margin-top: var(--sp-2); }

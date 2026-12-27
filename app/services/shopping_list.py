@@ -1,25 +1,33 @@
 """Liste de courses partagée d'un planning : clés d'article, rangement par
 rayon, coches, articles ajoutés à la main, articles masqués, placard du foyer,
-vue affichable et jeton de partage public. Les écritures passent par
+vue affichable. Les écritures passent par
 `store.update_planning` (verrou du planning)."""
 
 import json
 import re
-import secrets
 import zlib
 
 from app.categories import RAYON_ORDER, categorize, group_by_rayon
-from app.deps import db
 from app.services import store
+from app.services.courses_lignes import cles_du_groupe, regrouper
 from app.services.courses_repas import est_passe, repas_libres
+from app.services.placard import get_placard
 from app.services.semaines import jour_en_cours
-from app.text_utils import _normalize_form, _parse_qty, _unit_info, merge_ingredients, parse_ingredient_line
+from app.text_utils import (
+    _normalize_form,
+    _parse_qty,
+    _unit_info,
+    merge_ingredients,
+    parse_ingredient_line,
+    round_for_shopping,
+)
 
 # ── Liste partagée : clés d'article, coches, articles manuels, placard ──
 #
 # Clés stockées dans planning_data (toutes optionnelles, repli sur vide) :
 #   courses_checked : clés cochées. Une ancienne coche « nom seul » (sans « | »)
 #                     coche toutes les lignes de ce nom (lecture tolérante) ;
+#   courses_lots    : {clé: numéro du geste qui l'a cochée} (cf. `apply_check`) ;
 #   courses_extra   : articles ajoutés à la main [{nom, quantite, unite, rayon, key}] ;
 #   courses_masques : clés des articles de recette masqués (« Je l'ai déjà »).
 # Le placard (articles toujours à la maison) est un réglage du foyer :
@@ -93,15 +101,33 @@ def _checked_set(data: dict) -> set[str]:
 
 
 def apply_check(data: dict, item: str, checked: bool, strict: bool = False) -> bool:
+    """Coche / décoche (cf. `_cocher`) et note, dans `courses_lots`, les articles
+    pris par un même geste : décocher une ligne regroupée ne rend que ceux du
+    dernier geste. Clé absente (listes d'avant) : lot 0."""
+    avant = _checked_set(data)
+    ok = _cocher(data, item, checked, strict)
+    if ok and (pris := _checked_set(data) - avant):
+        lots = data.get("courses_lots") or {}
+        data["courses_lots"] = {**lots, **dict.fromkeys(sorted(pris), max(lots.values(), default=0) + 1)}
+    return ok
+
+
+def _cocher(data: dict, item: str, checked: bool, strict: bool) -> bool:
     """Coche / décoche un article dans `data` (modifié en place).
 
     `item` est une clé d'article. Hors mode strict, un nom seul (ancien client,
     file hors-ligne) est encore accepté et garde l'ancien comportement : il
     vaut pour toutes les lignes de ce nom. En mode strict (lien public), seule
-    une clé d'article existante est acceptée. Renvoie False si refusé."""
+    une clé d'article existante est acceptée. Renvoie False si refusé.
+
+    Clé d'une ligne regroupée : chacun de ses articles, et eux seuls (un
+    article arrivé depuis dans le groupe reste à prendre)."""
     item = str(item or "").strip().lower()
     if not item:
         return False
+    membres = cles_du_groupe(item)
+    if len(membres) > 1:
+        return any([_cocher(data, k, checked, strict=True) for k in membres])
     items = _all_items(data)
     cur = _checked_set(data)
     if item in {_key_of(it) for it in items}:
@@ -133,6 +159,8 @@ def purge_orphans(data: dict) -> None:
     names = {_legacy_name(it) for it in items}
     if data.get("courses_checked"):
         data["courses_checked"] = sorted(c for c in _checked_set(data) if c in keys or c in names)
+    if data.get("courses_lots"):
+        data["courses_lots"] = {k: n for k, n in data["courses_lots"].items() if k in keys}
     if data.get("courses_masques"):
         data["courses_masques"] = [m for m in data["courses_masques"] if m in keys]
 
@@ -205,47 +233,21 @@ def set_extra_rayon(data: dict, key: str, rayon: str) -> bool:
 
 def set_masque(data: dict, key: str, masque: bool) -> bool:
     """Masque (« Je l'ai déjà ») ou restaure un article issu d'une recette."""
-    if key not in {_key_of(it) for it in _recipe_items(data)}:
+    connues = {_key_of(it) for it in _recipe_items(data)}
+    membres = [k for k in cles_du_groupe(key) if k in connues]
+    if not membres:
         return False
-    masques = [m for m in data.get("courses_masques") or [] if m != key]
+    masques = [m for m in data.get("courses_masques") or [] if m not in membres]
     if masque:
-        masques.append(key)
+        masques += membres
     data["courses_masques"] = masques
     return True
 
 
 def recipe_item_name(data: dict, key: str) -> str | None:
     """Nom normalisé de l'article de recette `key` (None s'il n'existe pas)."""
-    return next((name_key(it) for it in _recipe_items(data) if _key_of(it) == key), None)
-
-
-async def get_placard() -> list[str]:
-    """Noms normalisés du placard (réglage du foyer), [] par défaut."""
-    placard = (await db.get_app_prefs()).get("placard")
-    if not isinstance(placard, list):
-        return []
-    return sorted({_normalize_form(str(p)) for p in placard if str(p).strip()})
-
-
-async def set_placard(nom: str, present: bool) -> bool:
-    """Ajoute ou retire un nom du placard, sans toucher aux autres réglages.
-    Renvoie True si le placard a changé."""
-    nom = _normalize_form(nom)
-    if not nom:
-        return False
-    # Verrou des réglages : deux ajouts simultanés ne s'écrasent pas.
-    async with store.prefs_lock():
-        prefs = await db.get_app_prefs()
-        placard = set(await get_placard())
-        if (nom in placard) == present:
-            return False
-        if present:
-            placard.add(nom)
-        else:
-            placard.discard(nom)
-        prefs["placard"] = sorted(placard)
-        await db.save_app_prefs(prefs)
-        return True
+    membres = cles_du_groupe(key)
+    return next((name_key(it) for it in _recipe_items(data) if _key_of(it) in membres), None)
 
 
 def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
@@ -253,7 +255,10 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
     rayon = it.get("rayon") or categorize(it.get("nom", ""))
     pris = key in checked or _legacy_name(it) in checked
     en_plus = bool(it.get("encore")) and not pris   # pris en partie : seulement ce qu'il faut encore
-    qte = fmt_quantite(it["encore"] if en_plus else it.get("quantite"))
+    # Arrondi à acheter, aussi pour les articles saisis à la main et les listes
+    # enregistrées avant cet arrondi (« 2,25 œufs » → 3).
+    achat = round_for_shopping({**it, "quantite": it["encore"]} if en_plus else it)
+    qte = fmt_quantite(achat.get("quantite"))
     return {
         **it,
         "key": key,
@@ -268,7 +273,10 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
 def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -> dict:
     """État affichable de la liste de courses d'un planning :
     - `articles` : lignes visibles (recettes + articles manuels), triées par nom,
-      chacune avec sa clé, sa quantité affichée (`qte`) et son état coché ;
+      chacune avec sa clé, sa quantité affichée (`qte`) et son état coché ; un
+      ingrédient aux unités différentes tient sur une ligne (`regrouper`) ;
+    - `checked` : clés cochées, celles des lignes et celles de leurs articles
+      (une page ouverte avant un regroupement reconnaît les siennes) ;
     - `masques` : lignes masquées ou au placard ; `passes` : pas prises, repas d'avant `jour` ;
     - `version` : empreinte des lignes visibles (change si la liste change, pas
       quand on coche) pour que la page publique sache qu'elle doit se recharger."""
@@ -288,11 +296,15 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
     visibles += [{**_view_item(e, checked, False), "qte": f"{e['repas']} repas" * (e["repas"] > 1)}
                  for e in repas_libres(data, jour)]
     passes = [v for v in visibles if not v["checked"] and not v["extra"] and est_passe(v, data, jour)]
+    cles_cochees = [v["key"] for v in visibles if v["checked"]]
     visibles = [v for v in visibles if v not in passes]
+    # Avant regroupement : la clé d'une ligne en partie prise change quand on la coche.
+    empreinte = json.dumps(sorted([v["key"], v["qte"]] for v in visibles), ensure_ascii=False)
+    visibles = regrouper(visibles, name_key, data.get("courses_lots"))
+    passes, caches = regrouper(passes, name_key), regrouper(caches, name_key)
     visibles.sort(key=lambda v: _normalize_form(v["nom"]))
     visibles = [{**v, "ord": i} for i, v in enumerate(visibles)]
     pris = [v for v in visibles if v["checked"]]
-    empreinte = json.dumps([[v["key"], v["qte"]] for v in visibles], ensure_ascii=False)
     return {
         "genere": bool(data.get("liste_courses")),
         "articles": visibles,
@@ -300,7 +312,7 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
         "pris": pris,
         "masques": caches,
         "passes": passes,
-        "checked": [v["key"] for v in pris],
+        "checked": list(dict.fromkeys([*(v["key"] for v in pris), *cles_cochees])),
         "nb_total": len(visibles),
         "nb_restants": len(visibles) - len(pris),
         "version": zlib.crc32(empreinte.encode("utf-8")),
@@ -310,26 +322,6 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
         "nb_placard": len(placard or []),
         "rayons": RAYON_ORDER,
     }
-
-
-# ── Partage public : jeton révocable (D8) ───────────────────────────────
-
-SHARE_TOKEN_BYTES = 16      # nouveaux liens ; les anciens (8 octets) restent valides
-
-
-def share_action(data: dict, action: str = "") -> str | None:
-    """Applique une action de partage à `data` (modifié en place) et renvoie le
-    jeton actif, ou None s'il n'y en a plus.
-
-    - "" : jeton existant, sinon nouveau ;
-    - "revoquer" : plus de jeton (le lien répond 404) ;
-    - "regenerer" : nouveau jeton (l'ancien lien répond 404)."""
-    if action == "revoquer":
-        data.pop("share_token", None)
-        return None
-    if action == "regenerer" or not data.get("share_token"):
-        data["share_token"] = secrets.token_urlsafe(SHARE_TOKEN_BYTES)
-    return data["share_token"]
 
 
 async def load_shopping_view(data: dict, debut: str = "") -> dict:

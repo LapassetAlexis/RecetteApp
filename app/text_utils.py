@@ -433,11 +433,12 @@ _CONVERTIBLE_UNITS: dict[str, tuple[str, float]] = {
     "ml": ("volume", 1.0), "cl": ("volume", 10.0), "dl": ("volume", 100.0),
     "l": ("volume", 1000.0), "litre": ("volume", 1000.0),
 }
-# Unités de comptage (arrondies à l'entier supérieur sur la liste de courses).
-_COUNT_UNITS = {
-    "piece", "gousse", "tranche", "feuille", "sachet", "boite", "pot", "boule",
-    "botte", "bouquet", "brin", "barquette", "paquet", "tete",
-}
+# Mesures de cuisine : on n'en achète pas « 3 », leur fraction reste affichée.
+# Toute autre unité (pièce, unité, œuf, boîte, branche…) se compte : entier
+# supérieur sur la liste de courses.
+_MESURES_CUISINE_RE = re.compile(
+    r"^(?:c a (?:[sc]|the)|cm|livre|ca[sc]|c[sc]|cuil\w*|pincee|verre|tasse|bol|poignee|trait|goutte|noi|noisette"
+    r"|louche|zeste|mesure|doigt|soupcon)\b")
 _EPS = 1e-9
 # Conditionnements équivalents à la fusion : « 1 sachet » + « 1 paquet » de
 # fromage râpé = 2 sachets (l'unité affichée reste la première rencontrée).
@@ -467,11 +468,12 @@ def _fmt_amount(n: float) -> str:
 def round_for_shopping(item: dict) -> dict:
     """Arrondit la quantité d'un article de la liste de courses (nouveau dict).
 
-    - sans unité ou en unité de comptage (pièce, gousse, sachet…) → entier
-      supérieur (« 0.5 poulet » → 1) ;
+    - sans unité ou en unité qui se compte (pièce, unité, sachet, branche…) →
+      entier supérieur (« 0.5 poulet » → 1, « 2.25 œufs » → 3) ;
     - masse / volume → arrondi à 5 g / 5 ml près au-dessus de 50 (calculé dans
       l'unité de base, puis ré-exprimé dans l'unité de l'article) ;
-    - autres unités (c. à s., pincée…) et quantités non numériques : inchangé.
+    - mesures de cuisine (c. à s., pincée, verre…) et quantités non
+      numériques : inchangé.
     Réservé à la liste de courses : la fiche recette garde les valeurs exactes
     (scale_ingredients ne l'appelle pas).
     """
@@ -484,7 +486,7 @@ def round_for_shopping(item: dict) -> dict:
     if info:
         factor = info[1]
         new["quantite"] = _fmt_amount(_round_base_amount(n * factor) / factor)
-    elif not unite or _normalize_form(unite) in _COUNT_UNITS:
+    elif not _MESURES_CUISINE_RE.match(_normalize_form(unite)):
         new["quantite"] = _fmt_qty(math.ceil(n - _EPS))
     return new
 

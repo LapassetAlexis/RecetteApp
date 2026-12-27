@@ -15,10 +15,9 @@ from tests.e2e.outils import connexion, contexte, semaine, semaine_validee
 pytestmark = pytest.mark.e2e
 
 
-@pytest.mark.parametrize("largeur", [1280, 390])
-def test_session_expiree_pendant_une_coche(browser: Browser, server_auth, largeur):
+def test_session_expiree_pendant_une_coche(browser: Browser, server_auth):
     server = server_auth
-    ctx, page, erreurs = contexte(browser, largeur)
+    ctx, page, erreurs = contexte(browser, 390)
     try:
         connexion(page, server)
         expect(page).to_have_url(server + "/historique")

@@ -302,6 +302,7 @@ class NotionClient:
             "base_servings": base_servings,
             "image": image,
             "ingredients_text": ingredients_text,
+            "archive": bool(page.get("archived") or page.get("in_trash")),   # supprimée
         }
 
     # ── Création d'une fiche ──────────────────────────────────────
@@ -615,15 +616,22 @@ class NotionClient:
     async def archive_recipe(self, page_id: str) -> dict[str, Any]:
         """Archive (= supprime) une recette dans Notion. Notion n'a pas de vraie
         suppression via l'API : on passe la page en `archived: true`."""
+        return await self._archiver(page_id, True)
+
+    async def restore_recipe(self, page_id: str) -> dict[str, Any]:
+        """Annule `archive_recipe` : la page revient, avec ses étapes."""
+        return await self._archiver(page_id, False)
+
+    async def _archiver(self, page_id: str, archive: bool) -> dict[str, Any]:
         client = self._http()
         resp = await client.patch(
             f"{BASE_URL}/pages/{page_id}",
             headers=self._headers,
-            json={"archived": True},
+            json={"archived": archive},
             timeout=30,
         )
         resp.raise_for_status()
-        self.invalidate_cache()  # la recette disparaît de la liste
+        self.invalidate_cache()  # la recette disparaît de la liste, ou y revient
         return resp.json()
 
     # ── Mise à jour de la note ──────────────────────────────────

@@ -6,6 +6,7 @@ import math
 import re
 import unicodedata
 
+from app.services.coursesu_besoin import additionner_besoins, lire_besoin, lire_plusieurs, nombre_fr, nombre_par_defaut
 from app.services.coursesu_texte import QUANTITE_MAX, _singulier, normaliser, quantite_format
 
 _PUCE = re.compile(r"^\s*(?:[-*•·]|\[\s?[xX ]?\s?\]|\d+[.)])\s+")
@@ -14,43 +15,13 @@ _QTE_DEBUT = re.compile(rf"^(\d{{1,2}})\s*(?:x|×|\*)?\s+(?!{_UNITES_MESURE}\b)(
 _QTE_FIN = re.compile(r"^(.+?)\s*[x×*]\s*(\d{1,2})\s*$", re.I)
 # « Brocolis (150 g) », « Carotte (6) », « Concentré de tomates (2 boîte) »
 _QTE_PARENTHESE = re.compile(r"^(.+?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*([^\d()]*?)\s*\)\s*$")
+# Ligne regroupée de la liste de courses : « Tomates (3 + 150 g) »
+_QTE_PLUSIEURS = re.compile(r"^(.+?)\s*\(([^()]*\+[^()]*)\)\s*$")
 # Titre de rayon encadré de tirets : « — Fruits & légumes — », « -- Épicerie -- »
 _TITRE_TIRETS = re.compile(r"^\s*[-—–=_*#]{1,}\s*(.*?)\s*[-—–=_*#]{1,}\s*$")
 # Repas : « Soupe (dimanche soir) », « Restes (lundi midi) »
 _MOTS_REPAS = {"lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
                "midi", "soir", "matin", "dejeuner", "diner", "souper", "gouter", "brunch"}
-
-# Unités lues entre parenthèses → (base, facteur). Base « kg » / « l » : mesure ;
-# « piece » : nombre de pièces ; « cond » : nombre de conditionnements (boîtes…).
-_UNITES = {
-    "": ("piece", 1), "p": ("piece", 1), "pc": ("piece", 1), "pce": ("piece", 1), "piece": ("piece", 1),
-    "u": ("piece", 1), "unite": ("piece", 1),
-    "g": ("kg", 0.001), "gr": ("kg", 0.001), "gramme": ("kg", 0.001), "kg": ("kg", 1), "kilo": ("kg", 1),
-    "mg": ("kg", 0.000001),
-    "ml": ("l", 0.001), "cl": ("l", 0.01), "dl": ("l", 0.1), "l": ("l", 1), "litre": ("l", 1),
-}
-_CONDITIONNEMENTS = {"boite", "sachet", "paquet", "pot", "bouteille", "brique", "conserve", "barquette",
-                     "filet", "botte", "bocal", "canette", "lot", "rouleau", "pack", "tube", "flacon",
-                     "boc", "sac", "bte", "pqt", "bt"}
-
-
-def _cle_unite(unite: str) -> str:
-    u = normaliser(unite).replace(" ", "")
-    return _singulier(u) if len(u) > 3 else u
-
-
-def lire_besoin(nombre: float, unite: str) -> dict:
-    """(6, "") → 6 pièces ; (150, "g") → 0,15 kg ; (2, "boîte") → 2 conditionnements ;
-    autre unité (« tranches », « c. à soupe ») → gardée telle quelle, non convertie."""
-    u = _cle_unite(unite)
-    libelle = f"{_nombre_fr(nombre)} {unite}".strip()
-    if u in _UNITES:
-        base, facteur = _UNITES[u]
-        return {"valeur": round(nombre * facteur, 6), "unite": base, "libelle": libelle}
-    if u in _CONDITIONNEMENTS:
-        return {"valeur": nombre, "unite": "cond", "libelle": libelle}
-    return {"valeur": nombre, "unite": "autre", "libelle": libelle}
-
 
 def _est_titre(brute: str, ligne: str, puce: bool) -> str | None:
     """Titre de section → son texte (sans décor) ; None pour une ligne d'article."""
@@ -108,9 +79,12 @@ def analyser_liste(texte: str) -> dict:
         if section_repas or _est_repas(ligne):
             repas.append(ligne)
             continue
-        quantite, besoin, origine = 1, None, ligne
+        besoin, origine = None, ligne
         m = _QTE_PARENTHESE.match(ligne)
-        if m:
+        plusieurs = _QTE_PLUSIEURS.match(ligne)
+        if plusieurs and (besoin := lire_plusieurs(plusieurs.group(2))):
+            ligne = plusieurs.group(1).strip()
+        elif m:
             nombre = float(m.group(2).replace(",", "."))
             if nombre > 0:
                 besoin = lire_besoin(nombre, m.group(3))
@@ -125,20 +99,14 @@ def analyser_liste(texte: str) -> dict:
                 if m and int(m.group(2)) <= QUANTITE_MAX:
                     besoin = lire_besoin(int(m.group(2)), "")
                     ligne = m.group(1).strip()
-        if besoin and besoin["unite"] in ("piece", "cond"):
-            quantite = max(1, min(math.ceil(besoin["valeur"] - 1e-9), QUANTITE_MAX))
+        quantite = nombre_par_defaut(besoin)
         cle = normaliser(ligne)
         if not cle:
             continue
         if cle in index:
             a = index[cle]
             a["quantite"] = min(a["quantite"] + quantite, QUANTITE_MAX)
-            if a["besoin"] and besoin and a["besoin"]["unite"] == besoin["unite"]:
-                v = round(a["besoin"]["valeur"] + besoin["valeur"], 6)
-                a["besoin"] = {**a["besoin"], "valeur": v,
-                               "libelle": f"{a['besoin']['libelle']} + {besoin['libelle']}"}
-            elif besoin and not a["besoin"]:
-                a["besoin"] = besoin
+            a["besoin"] = additionner_besoins(a["besoin"], besoin)
             continue
         index[cle] = {"article": ligne, "quantite": quantite, "besoin": besoin,
                       "texte": origine,
@@ -180,18 +148,11 @@ POIDS_PIECE = {
 _PAR_PIECE = {"piece", "pce", "pc", "u", "unite", "unit", "each", "ea"}
 
 
-def _nombre_fr(v: float, decimales: int = 2) -> str:
-    texte = f"{v:.{decimales}f}"
-    if "." in texte:
-        texte = texte.rstrip("0").rstrip(".")
-    return texte.replace(".", ",")
-
-
 def _mesure(v: float, base: str) -> str:
     """0.9, "kg" → « 0,9 kg » ; 0.15, "kg" → « 150 g » ; 0.5, "l" → « 50 cl »."""
     if base == "kg":
-        return f"{_nombre_fr(v)} kg" if v >= 1 else f"{_nombre_fr(v * 1000, 0)} g"
-    return f"{_nombre_fr(v)} L" if v >= 1 else f"{_nombre_fr(v * 100, 1)} cl"
+        return f"{nombre_fr(v)} kg" if v >= 1 else f"{nombre_fr(v * 1000, 0)} g"
+    return f"{nombre_fr(v)} L" if v >= 1 else f"{nombre_fr(v * 100, 1)} cl"
 
 
 def poids_piece(article: str) -> tuple[str, float] | None:
@@ -238,6 +199,18 @@ def _borne(n: float) -> int:
     return max(1, min(math.ceil(n - 1e-6), QUANTITE_MAX))
 
 
+def _convertir_plusieurs(article: str, besoin: dict, produit: dict, piece: tuple[str, float] | None) -> dict:
+    """« 3 + 150 g » : ramené à un poids si celui d'une pièce est connu, sinon
+    chaque partie est convertie à part et la quantité est à vérifier."""
+    parties = besoin["parties"]
+    if piece and {p["unite"] for p in parties} == {"piece", "kg"}:
+        total = sum(p["valeur"] * (piece[1] if p["unite"] == "piece" else 1) for p in parties)
+        c = convertir_quantite(article, {"valeur": total, "unite": "kg", "libelle": _mesure(total, "kg")}, produit)
+        return {**c, "detail": f"{besoin['libelle']} ≈ {c['detail']}"}
+    q = sum(convertir_quantite(article, p, produit)["quantite"] for p in parties)
+    return {"quantite": min(q, QUANTITE_MAX), "detail": f"{besoin['libelle']} : {q} à vérifier"}
+
+
 def convertir_quantite(article: str, besoin: dict | None, produit: dict | None,
                        defaut: int = 1) -> dict:
     """Besoin de la liste → nombre d'unités du produit à mettre au panier.
@@ -250,6 +223,8 @@ def convertir_quantite(article: str, besoin: dict | None, produit: dict | None,
     n, unite = besoin["valeur"], besoin["unite"]
     cond = conditionnement(produit)
     mesure, piece = cond["mesure"], poids_piece(article)
+    if unite == "plusieurs":
+        return _convertir_plusieurs(article, besoin, produit, piece)
     if unite == "cond":
         q = _borne(n)
         return {"quantite": q, "detail": f"{besoin['libelle']} → {q}"}
@@ -260,12 +235,12 @@ def convertir_quantite(article: str, besoin: dict | None, produit: dict | None,
         if piece and mesure and mesure[1] == "kg" and not cond["a_la_piece"]:
             total = n * piece[1]
             q = _borne(total / mesure[0])
-            return {"quantite": q, "detail": f"{_nombre_fr(n)} {nom} ≈ {_mesure(total, 'kg')} → "
+            return {"quantite": q, "detail": f"{nombre_fr(n)} {nom} ≈ {_mesure(total, 'kg')} → "
                                             f"{q} × {_mesure(mesure[0], 'kg')}"}
         q = _borne(n)
         if cond["au_poids"]:
-            return {"quantite": q, "detail": f"{_nombre_fr(n)} {nom} : {q} pièce(s), au poids"}
-        return {"quantite": q, "detail": f"{_nombre_fr(n)} → {q}" if q != round(n) else ""}
+            return {"quantite": q, "detail": f"{nombre_fr(n)} {nom} : {q} pièce(s), au poids"}
+        return {"quantite": q, "detail": f"{nombre_fr(n)} → {q}" if q != round(n) else ""}
     # Besoin en poids ou en volume
     if mesure and mesure[1] == unite:
         q = _borne(n / mesure[0])

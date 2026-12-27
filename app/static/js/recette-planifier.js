@@ -11,7 +11,7 @@
     const openBtn = document.getElementById('btn-planifier');
     if (!modal || !openBtn || !window.Common || !window.Common.modal) return;
 
-    const {pageData, postJson} = window.Common;
+    const {pageData, postJson, postRepas} = window.Common;
     const data = pageData();
     const drafts = data.drafts || [];
     const draftSel = document.getElementById('plan-draft');
@@ -113,13 +113,13 @@
         e.preventDefault();
         const d = currentDraft();
         const body = d
-            ? {planning_id: d.id, jour: parseInt(daySel.value, 10), moment: moment()}
+            ? {planning_id: d.id, jour: parseInt(daySel.value, 10), moment: moment(), vu: d.vu}
             : {planning_id: 'new', date: dateInput.value || today(), moment: moment()};
         const label = okBtn.textContent;
         okBtn.disabled = true;
         okBtn.textContent = '⏳ Ajout...';
         try {
-            const r = await postJson(`/api/recette/${encodeURIComponent(data.recette_id)}/planifier`, body);
+            const r = await postRepas(`/api/recette/${encodeURIComponent(data.recette_id)}/planifier`, body, d ? d.id : '');
             if (r.success) {
                 const avant = d;
                 upsertDraft(r.draft);

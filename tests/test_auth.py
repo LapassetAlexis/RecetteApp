@@ -10,16 +10,20 @@ from starlette.testclient import TestClient
 # (ou `from app.deps import db`) gardent sinon l'ancien objet.
 _MODULES = (
     "app.config", "app.database", "app.notion_client", "app.llm_client", "app.deps",
-    "app.services.planning", "app.services.store", "app.services.shopping_list",
+    "app.services.planning", "app.services.conflits", "app.services.store", "app.services.placard",
+    "app.services.shopping_list",
     "app.services.planning_builder", "app.services.shopping", "app.services.planning_construire",
     "app.services.planning_batch", "app.services.nutrition_week",
     "app.services.recettes", "app.services.recette_edition", "app.services.recette_copie",
     "app.services.enrichissement",
     "app.services.recette_planifier", "app.services.creations", "app.services.pont", "app.services.fusions",
     "app.services.pont_ingredients", "app.services.habitudes", "app.services.propositions_semaine",
-    "app.routers.pages", "app.routers.planning", "app.routers.courses",
+    "app.services.partage_recette", "app.services.corbeille", "app.services.coursesu_panier", "app.services.coursesu",
+    "app.routers.coursesu",
+    "app.routers.pages", "app.routers.planning", "app.routers.construire",
+    "app.routers.courses",
     "app.routers.recettes", "app.routers.catalogue", "app.routers.auth", "app.routers.pont",
-    "app.routers.propositions", "app.main",
+    "app.routers.propositions", "app.routers.partage", "app.main",
 )
 
 

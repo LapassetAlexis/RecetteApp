@@ -34,8 +34,8 @@ def _recette(rid, nom, repas=("Plat",), base=(), nature="Recette", tags=(), note
 
 
 # Catalogue : 13 recettes. Les ingrédients sont choisis pour les parcours :
-# « tomates » en grammes (bœuf) ET à la pièce (quiche) donnent deux lignes
-# distinctes dans la liste de courses (B7).
+# « tomates » en grammes (bœuf) ET à la pièce (quiche) tiennent sur une
+# ligne « 3 + 200 g » de la liste de courses.
 RECETTES = [
     _recette("p1", "Poulet rôti", base=["Viande"], tags=["Rapide"]),
     _recette("c1", "Curry de lentilles", base=["Végé"]),
@@ -115,7 +115,7 @@ class FakeNotion:
         return next((r for r in self.recettes if r["id"] == page_id), None)
 
     async def get_all_recipes(self, force=False):
-        return [dict(r) for r in self.recettes]
+        return [dict(r) for r in self.recettes if not r.get("archive")]
 
     async def get_recipe(self, page_id):
         r = self._get(page_id)
@@ -136,7 +136,11 @@ class FakeNotion:
         return {"id": rid, "url": ""}
 
     async def archive_recipe(self, page_id):
-        self.recettes = [r for r in self.recettes if r["id"] != page_id]
+        self._get(page_id)["archive"] = True
+        return {}
+
+    async def restore_recipe(self, page_id):
+        self._get(page_id)["archive"] = False
         return {}
 
     async def _ok(self, *a, **k):
@@ -161,7 +165,7 @@ def install(client) -> FakeNotion:
     """Remplace les méthodes du client Notion partagé par le faux."""
     fake = FakeNotion()
     for name in ("get_all_recipes", "get_recipe", "get_recipe_instructions", "create_recipe",
-                 "archive_recipe", "ensure_ingredients_field", "invalidate_cache", "aclose"):
+                 "archive_recipe", "restore_recipe", "ensure_ingredients_field", "invalidate_cache", "aclose"):
         setattr(client, name, getattr(fake, name))
     for name in _ECRITURES:
         setattr(client, name, fake._ok)

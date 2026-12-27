@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from app import main
-from app.services import shopping_list, store
+from app.services import placard, store
 from tests.aides import _case, _construire, _recipe
 from tests.test_brouillons_integrite import _catalogue, _data, _planning
 
@@ -191,8 +191,8 @@ def test_repas_libre_creneau_retire_pendant_la_creation(client, monkeypatch):
 
 def test_placard_ajouts_simultanes_tous_gardes(client):
     async def _go():
-        await asyncio.gather(*[shopping_list.set_placard(f"article {i}", True) for i in range(8)])
-        return await shopping_list.get_placard()
+        await asyncio.gather(*[placard.set_placard(f"article {i}", True) for i in range(8)])
+        return await placard.get_placard()
 
     assert len(asyncio.run(_go())) == 8
 

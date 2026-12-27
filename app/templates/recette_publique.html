@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ r.nom | clean_title if r else 'Recette partagée' }}</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="/static/icon.svg">
+    <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
+</head>
+<body>
+    {# Page autonome : aucun lien vers l'app ni vers une autre recette. #}
+    <main class="rpub detail">
+        {% if r %}
+        {% if r.image %}<img class="detail-img" src="{{ r.image }}" alt="">{% endif %}
+        <h1>{{ r.nom | clean_title }}</h1>
+        <p class="detail-faits">Pour {{ r.portions }} personne{{ 's' if r.portions > 1 }}{% if r.duree %} · ⏱ {{ r.duree }} min{% endif %}</p>
+        {% if r.ingredients %}
+        <section class="card" aria-labelledby="ing-t">
+            <h2 id="ing-t">Ingrédients</h2>
+            <ul class="ing-list">{% for i in r.ingredients %}
+                <li class="ing"><span class="ing-q">{{ i.quantite }}</span><span class="ing-n">{{ i.nom }}</span></li>{% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+        {% if r.etapes %}
+        <section class="card" aria-labelledby="instr-t">
+            <h2 id="instr-t">Étapes</h2>
+            <ol class="instr-list">{% for e in r.etapes %}<li>{{ e }}</li>{% endfor %}</ol>
+        </section>
+        {% endif %}
+        {% if r.source %}<p class="rpub-source">Source : <a href="{{ r.source }}" rel="noopener noreferrer nofollow">{{ r.source }}</a></p>{% endif %}
+        {% elif statut == 404 %}
+        <div class="card empty">
+            <h1>Ce lien n'est plus valide.</h1>
+            <p>Demande un nouveau lien à la personne qui te l'a envoyé.</p>
+        </div>
+        {% else %}
+        <div class="card empty">
+            <h1>Recette indisponible pour l'instant.</h1>
+            <p>Réessaie dans quelques minutes.</p>
+        </div>
+        {% endif %}
+    </main>
+</body>
+</html>

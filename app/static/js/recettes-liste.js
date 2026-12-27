@@ -8,6 +8,25 @@
     const grid = document.getElementById('recettes-grid');
     if (!grid) return;
     const $ = id => document.getElementById(id);
+
+    // Recette tout juste supprimée depuis sa fiche : on le dit, avec « Annuler ».
+    (function () {
+        let s = null;
+        try {
+            s = JSON.parse(sessionStorage.getItem('recette-supprimee') || 'null');
+            sessionStorage.removeItem('recette-supprimee');
+        } catch (e) { /* stockage indisponible */ }
+        if (!s || !s.id) return;
+        const annuler = async () => {
+            const url = `/recette/${encodeURIComponent(s.id)}`;
+            try {
+                const d = await window.Common.postJson(url + '/restaurer');
+                if (d.success) { location.href = url; return; }
+                window.toast(d.error || 'Erreur', 'error', {label: 'Réessayer', onClick: annuler});
+            } catch (e) { window.toast('Pas de réseau : rien n\'est restauré.', 'error', {label: 'Réessayer', onClick: annuler}); }
+        };
+        window.toast(`« ${s.nom} » supprimée`, 'success', {label: 'Annuler', onClick: annuler});
+    })();
     const search = $('recipe-search');
     const noResult = $('no-result');
     const sortSel = $('recipe-sort');

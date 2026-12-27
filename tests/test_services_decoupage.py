@@ -44,14 +44,33 @@ def test_module_compat_supprime():
     assert store.load('["x"]') == {} and store.load('{"a": 1}') == {"a": 1}
 
 
-@pytest.mark.parametrize("module", MODULES)
-def test_chaque_module_s_importe_en_premier(module):
+_IMPORTS = """
+import importlib, os, sys
+import aiosqlite, fastapi, fastapi.templating, httpx, itsdangerous   # rien de l'app
+assert not [m for m in sys.modules if m.split(".")[0] == "app"]
+rates = []
+for module in sys.argv[1:]:
+    pid = os.fork()
+    if pid == 0:
+        try:
+            importlib.import_module(module)
+            importlib.import_module("app.main")
+        except BaseException as e:
+            print(f"{module} : {type(e).__name__} {e}", flush=True)
+            os._exit(1)
+        os._exit(0)
+    if os.waitpid(pid, 0)[1]:
+        rates.append(module)
+sys.exit(bool(rates))
+"""
+
+
+def test_chaque_module_s_importe_en_premier():
     """Pas d'import circulaire : chaque service se charge seul, dans un
-    interpréteur neuf, et ses voisins avec lui."""
-    code = f"import {module}; import app.main"
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+    processus où rien de l'app n'est chargé, et ses voisins avec lui."""
+    r = subprocess.run([sys.executable, "-c", _IMPORTS, *MODULES], capture_output=True, text=True,
                        cwd=SERVICES.parent.parent, timeout=60)
-    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 
 @pytest.mark.parametrize("module", MODULES)

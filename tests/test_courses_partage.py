@@ -48,6 +48,7 @@ def checked_keys(html: str) -> set[str]:
     return set(re.findall(r'data-item="([^"]+)"[^>]*>\s*<input type="checkbox" class="shop-c" checked', html))
 
 
+LAIT = "lait|pot+lait|volume"      # clé de la ligne qui réunit les deux
 LAIT_2_LIGNES = {
     "Gratin": [{"nom": "lait", "quantite": "1", "unite": "l"}],
     "Gâteau": [{"nom": "lait", "quantite": "2", "unite": "pot"}],
@@ -82,12 +83,16 @@ def test_liste_generee_porte_la_cle_de_chaque_article(client, monkeypatch):
 # ── B7 : deux lignes de même nom se cochent indépendamment ────────────
 
 def test_deux_lignes_meme_nom_cochees_independamment(client, monkeypatch):
+    """Une page ouverte avant le regroupement coche un seul des deux laits :
+    l'autre reste à prendre, sur le planning comme sur la page publique."""
     pid = make_planning(client, monkeypatch, LAIT_2_LIGNES)
     r = client.post(f"/api/shopping-check/{pid}", json={"item": "lait|volume", "checked": True})
     assert r.json() == {"success": True, "ignored": False}
-    assert checked_keys(client.get(f"/planning/{pid}").text) == {"lait|volume"}
-    pub = client.get(share(client, pid)).text
-    assert checked_keys(pub) == {"lait|volume"}
+    assert data_of(pid)["courses_checked"] == ["lait|volume"]
+    for html in (client.get(f"/planning/{pid}").text, client.get(share(client, pid)).text):
+        assert checked_keys(html) == set() and 'data-item="lait|pot"' in html
+    ligne = next(v for v in shopping_view(data_of(pid))["articles"] if v["key"] == "lait|pot")
+    assert ligne["deja_pris"] and "+" not in ligne["qte"]
 
 
 def test_ancienne_coche_par_nom_coche_toutes_les_lignes(client, monkeypatch):
@@ -95,12 +100,13 @@ def test_ancienne_coche_par_nom_coche_toutes_les_lignes(client, monkeypatch):
     data = data_of(pid)
     data["courses_checked"] = ["lait"]          # format d'avant L09
     set_data(pid, data)
-    assert checked_keys(client.get(f"/planning/{pid}").text) == {"lait|volume", "lait|pot"}
+    assert checked_keys(client.get(f"/planning/{pid}").text) == {LAIT}
 
-    # Décocher UNE ligne : l'autre reste cochée, l'ancienne coche est convertie.
+    # Décocher UNE partie : l'autre reste prise, l'ancienne coche est convertie.
     client.post(f"/api/shopping-check/{pid}", json={"item": "lait|pot", "checked": False})
     assert data_of(pid)["courses_checked"] == ["lait|volume"]
-    assert checked_keys(client.get(f"/planning/{pid}").text) == {"lait|volume"}
+    html = client.get(f"/planning/{pid}").text
+    assert checked_keys(html) == set() and 'data-item="lait|pot"' in html
 
 
 def test_coche_par_nom_seul_toujours_acceptee_cote_planning(client, monkeypatch):
@@ -128,18 +134,19 @@ def test_apply_check_strict_refuse_nom_seul_et_cle_inconnue():
 # ── Lien public : coche + état ───────────────────────────────────────
 
 def test_coche_publique_visible_sur_le_planning(client, monkeypatch):
-    pid = make_planning(client, monkeypatch, LAIT_2_LIGNES)
+    pid = make_planning(client, monkeypatch, {
+        **LAIT_2_LIGNES, "Riz": [{"nom": "riz", "quantite": "200", "unite": "g"}]})
     url = share(client, pid)
-    r = client.post(f"{url}/check", json={"item": "lait|pot", "checked": True})
+    r = client.post(f"{url}/check", json={"item": LAIT, "checked": True})
     assert r.status_code == 200 and r.json() == {"success": True}
-    assert checked_keys(client.get(f"/planning/{pid}").text) == {"lait|pot"}
+    assert checked_keys(client.get(f"/planning/{pid}").text) == {LAIT}
     # page publique : l'article coché est replié sous « Déjà pris »
     pub = client.get(url).text
     restants, pris = pub.split('id="pub-pris"', 1)
-    assert 'data-item="lait|pot"' in pris and 'data-item="lait|pot"' not in restants
-    assert 'data-item="lait|volume"' in restants
+    assert f'data-item="{LAIT}"' in pris and f'data-item="{LAIT}"' not in restants
+    assert 'data-item="riz|masse"' in restants
     # décocher depuis le lien public
-    client.post(f"{url}/check", json={"item": "lait|pot", "checked": False})
+    client.post(f"{url}/check", json={"item": LAIT, "checked": False})
     assert data_of(pid)["courses_checked"] == []
 
 
@@ -148,9 +155,9 @@ def test_etat_reflete_les_coches_du_planning(client, monkeypatch):
     url = share(client, pid)
     e1 = client.get(f"{url}/etat").json()
     assert e1["checked"] == [] and isinstance(e1["version"], int)
-    client.post(f"/api/shopping-check/{pid}", json={"item": "lait|volume", "checked": True})
+    client.post(f"/api/shopping-check/{pid}", json={"item": LAIT, "checked": True})
     e2 = client.get(f"{url}/etat").json()
-    assert e2["checked"] == ["lait|volume"]
+    assert set(e2["checked"]) == {LAIT, "lait|pot", "lait|volume"}   # la ligne et ses articles
     assert e2["version"] == e1["version"]           # cocher ne change pas la liste
     client.post(f"/api/courses/{pid}/extra", json={"texte": "café"})
     assert client.get(f"{url}/etat").json()["version"] != e1["version"]
@@ -176,6 +183,7 @@ def test_lien_public_ne_modifie_que_les_coches(client, monkeypatch):
     assert r.status_code == 200
     apres = data_of(pid)
     assert apres.pop("courses_checked") == ["lait|pot"]
+    assert apres.pop("courses_lots") == {"lait|pot": 1}
     avant.pop("courses_checked", None)
     assert apres == avant
     # aucune route d'ajout ou de masque sous /courses/<jeton>

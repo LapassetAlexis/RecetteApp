@@ -103,7 +103,16 @@ async def remplir(request: Request):
         return erreur(f"Trop de lignes (au plus {coursesu.MAX_LIGNES_PANIER}).")
     if coursesu.occupe():
         return erreur(_OCCUPE, 409)
-    return {"tache": coursesu.lancer("remplir", lambda s: coursesu.remplir_panier(s, lignes))}
+    tid = coursesu.lancer("remplir", lambda s: coursesu.remplir_panier(s, lignes))
+    coursesu.tache(tid)["confirme"] = body.get("confirme") is True
+    return {"tache": tid}
+
+
+@router.post("/api/coursesu/recu")
+async def recu(request: Request):
+    """La page a affiché le compte rendu de cet envoi. Répétable sans effet."""
+    await coursesu.compte_rendu_recu(str((await lire_json(request)).get("envoi") or ""))
+    return {"success": True}
 
 
 @router.post("/api/coursesu/correspondances")
@@ -122,4 +131,7 @@ async def suivre(tid: str):
     t = coursesu.tache(tid)
     if not t:
         return erreur("Tâche introuvable (l'app a peut-être redémarré).", 404)
+    # Page ouverte avant la 1.20.0, qui ne confirme pas : lire le résultat suffit.
+    if t["nom"] == "remplir" and t["etat"] == "fini" and not t["confirme"]:
+        await coursesu.compte_rendu_recu(t["resultat"]["envoi"])
     return t

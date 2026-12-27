@@ -30,6 +30,11 @@ def _cle(creneau: tuple) -> str:
     return f"{creneau[0]}:{creneau[1]}"
 
 
+def creneaux(body: dict) -> list[tuple[int, str]]:
+    """Créneaux valides d'un déplacement : départ et arrivée."""
+    return [c for c in (_creneau(body.get("de")), _creneau(body.get("vers"))) if c]
+
+
 def deplacer(planning: dict, data: dict, body: dict) -> str | None:
     """Déplace le repas `de` vers le créneau `vers` ; s'il est occupé, les deux
     repas s'échangent. Renvoie un message d'erreur, ou None.

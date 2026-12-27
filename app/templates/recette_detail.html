@@ -8,6 +8,12 @@
        juste derrière dans l'historique, on y revient vraiment : filtres et
        défilement sont gardés. #}
     <script src="/static/js/retour.js?v={{ asset_version }}"></script>
+    {% if recette.archive %}
+    <div class="alert alert-warn supprimee" role="status">
+        <span>Cette recette a été supprimée.</span>
+        {% if restaurable %}<button type="button" class="btn btn-secondary btn-sm" id="btn-restaurer">Restaurer</button>{% endif %}
+    </div>
+    {% endif %}
     {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="{{ recette.nom | clean_title }}">{% else %}<div class="detail-img detail-img-ph" aria-hidden="true">🍽️</div>{% endif %}
     <header class="detail-head">
         <h1>{{ recette.nom | clean_title }}</h1>
@@ -46,6 +52,12 @@
             {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">🔗 Source</a>{% endif %}
             {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">📄 Notion</a>{% endif %}
             {% if ingredients %}<button type="button" class="menu-item" role="menuitem" id="btn-cooklang">📝 Format Cooklang</button>{% endif %}
+            {% if cuisinable %}
+            <button type="button" class="menu-item" role="menuitem" id="btn-share">📤 Partager le texte</button>
+            <button type="button" class="menu-item" role="menuitem" id="btn-lien">🔗 Lien à partager</button>
+            <button type="button" class="menu-item" role="menuitem" id="btn-revoquer"{{ '' if partagee else ' hidden' }}>🔒 Révoquer le lien</button>
+            <button type="button" class="menu-item" role="menuitem" id="btn-print">🖨️ Imprimer / PDF</button>
+            {% endif %}
             <button type="button" class="menu-item menu-item-danger" role="menuitem" id="btn-delete">🗑 Supprimer</button>
         </div>
     </div>
@@ -112,6 +124,8 @@
     </section>
     {% endif %}
 
+    {% if recette.url %}<p class="print-only print-source">Source : {{ recette.url }}</p>{% endif %}
+
     {% if nutrition %}
     <section class="card nutri" aria-labelledby="nutri-t">
         <div class="nutri-head">
@@ -158,7 +172,7 @@
             <button class="modal-x" type="button" id="del-x" aria-label="Fermer" title="Fermer">✕</button>
         </div>
         <div class="modal-body">
-            <p>Supprimer « {{ recette.nom | clean_title }} » ? La recette sera archivée dans Notion et retirée de la liste.</p>
+            <p>Supprimer « {{ recette.nom | clean_title }} » ? La recette sera archivée dans Notion et retirée de la liste. Tu pourras annuler juste après.</p>
             {% if utilisee_dans %}<p class="del-parentes">Elle est utilisée dans {% for u in utilisee_dans %}« {{ u.nom }} »{{ ', ' if not loop.last }}{% endfor %} : {{ 'cette recette gardera' if utilisee_dans|length == 1 else 'ces recettes garderont' }} « {{ recette.nom | clean_title }} » comme ingrédient simple.</p>{% endif %}
         </div>
         <div class="modal-foot">
@@ -211,7 +225,7 @@
         </div>
     </form>
 </div>
-<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "portions": portions, "drafts": drafts} | tojson }}</script>
+<script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "portions": portions, "drafts": drafts, "nom": recette.nom | clean_title, "duree": duree_label or (duree ~ ' min' if duree else ''), "source": recette.url or "", "instructions": instructions or []} | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

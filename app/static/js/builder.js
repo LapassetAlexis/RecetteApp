@@ -1184,7 +1184,8 @@
     // Empreinte prise après le premier rendu (état du dernier enregistrement) ;
     // l'alerte du navigateur ne part que si la grille ou la période a changé.
     let submitting = false;
-    const savedSnapshot = snapshot(state, activeDays, $('week_start').value);
+    // Saisie ré-affichée après un refus : elle n'est enregistrée nulle part.
+    const savedSnapshot = DATA.non_enregistre ? null : snapshot(state, activeDays, $('week_start').value);
     window.addEventListener('beforeunload', e => {
         if (submitting || snapshot(state, activeDays, $('week_start').value) === savedSnapshot) return;
         e.preventDefault();

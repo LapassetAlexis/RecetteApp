@@ -18,6 +18,7 @@ from app.categories import RAYON_ORDER, categorize, group_by_rayon
     ("poivrons", "Fruits & légumes"),
     ("thé vert", "Boissons"),
     ("thym", "Fruits & légumes"),
+    ("crème fraîche", "Crémerie & œufs"),
 ])
 def test_categorize_mots_entiers(nom, rayon):
     assert categorize(nom) == rayon

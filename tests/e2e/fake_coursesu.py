@@ -46,7 +46,7 @@ class FauxCoursesU:
         if outil == "session_status":
             return {"authenticated": True, "storeId": "00000", "requestsToday": 12, "dailyCap": 300}
         if outil == "search_products":
-            await asyncio.sleep(0.5)   # le vrai site espace ses réponses : la barre d'avancement a le temps de vivre
+            await asyncio.sleep(0.15)   # le vrai site espace ses réponses : la barre d'avancement a le temps de vivre
             q = str(args.get("query", "")).lower()
             if "expire" in q:
                 raise mcp.CoursesuIndisponible("Session Courses U expirée : reconnecte-toi.", LIEN_VNC)

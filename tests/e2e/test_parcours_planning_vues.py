@@ -216,7 +216,8 @@ def test_courses_mobile_message_au_dessus_des_onglets(mobile: Page, server, larg
     _semaine_avec_liste(mobile, server, date.today() - timedelta(days=1))
     mobile.goto(f"{server}/semaine?vue=courses")
     mobile.evaluate("toast('Article retiré', 'info', {label: 'Annuler', onClick() {}})")
-    mobile.wait_for_timeout(350)
+    expect(mobile.locator(".toast.show")).to_be_visible()
+    mobile.locator(".toast").evaluate("t => Promise.all(t.getAnimations().map(a => a.finished))")
     toast, onglets = mobile.locator(".toast").bounding_box(), mobile.locator(".tabbar").bounding_box()
     assert toast["y"] + toast["height"] <= onglets["y"]
     hauteurs = [mobile.locator(s).bounding_box() for s in ("#btn-share", "#btn-coursesu", "#shop-menu-btn")]

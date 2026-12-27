@@ -1,4 +1,4 @@
-"""Parcours de la liste de courses : génération, coches par ligne (B7),
+"""Parcours de la liste de courses : génération, unités réunies,
 article ajouté à la main, lien public ouvert dans un second contexte, coches
 synchronisées dans les deux sens (L09)."""
 
@@ -20,7 +20,8 @@ def _sondage(page: Page) -> None:
 
 
 def test_liste_coches_partage_public(page: Page, browser: Browser, server):
-    # Quiche (tomates à la pièce) + bœuf (tomates en grammes) : deux lignes « Tomates ».
+    # Quiche (tomates à la pièce) + bœuf (tomates en grammes) : une ligne,
+    # les deux quantités côte à côte.
     cases = semaine(2, {"1:midi": "g1", "1:soir": "q1", "2:soir": "b1"})
     pid = semaine_validee(page, server, cases, "2026-11-02")
     page.goto(f"{server}/planning/{pid}?vue=courses")
@@ -29,19 +30,16 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
     with page.expect_navigation():
         action_courses(page, "#btn-regen")
     tomates = _ligne(page, "Tomates")
-    expect(tomates).to_have_count(2)
-    cles = tomates.evaluate_all("els => els.map(e => e.dataset.item)")
-    assert len(set(cles)) == 2, f"clés de coche identiques : {cles}"  # B7
+    lardons = page.locator("#shop-g .shop-i").filter(has_text="ardons")
+    expect(tomates).to_have_count(1)
+    expect(tomates).to_contain_text("2 + 100 g")
 
-    # Cocher une seule des deux lignes : seule celle-ci reste cochée au rechargement.
-    # Clés d'article : nom + famille d'unité (pièce / masse).
-    piece = page.locator('#shop-g .shop-i[data-item="tomate|"]')
-    grammes = page.locator('#shop-g .shop-i[data-item="tomate|masse"]')
+    # Cocher la ligne : elle seule reste cochée au rechargement.
     with page.expect_response(lambda r: "/api/shopping-check/" in r.url):
-        piece.locator(".shop-c").check()
+        tomates.locator(".shop-c").check()
     page.reload()
-    expect(piece.locator(".shop-c")).to_be_checked()
-    expect(grammes.locator(".shop-c")).not_to_be_checked()
+    expect(tomates.locator(".shop-c")).to_be_checked()
+    expect(page.locator("#shop-g .shop-c:checked")).to_have_count(1)
 
     # Article ajouté à la main.
     page.fill("#shop-add-t", "2 l jus d'orange")
@@ -61,9 +59,9 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
     pub.on("pageerror", lambda e: erreurs.append(str(e)))
     try:
         pub.goto(server + lien)
-        # La ligne cochée est rangée sous « Déjà pris », l'autre « Tomates » reste à prendre.
+        # La ligne cochée est rangée sous « Déjà pris ».
         expect(pub.locator("#pub-pris-g .shop-i").filter(has_text="Tomates")).to_have_count(1)
-        expect(pub.locator("#shop-g .shop-i").filter(has_text="Tomates")).to_have_count(1)
+        expect(pub.locator("#shop-g .shop-i").filter(has_text="Tomates")).to_have_count(0)
         jus_pub = pub.locator(".shop-i").filter(has_text="Jus d'orange")
         expect(jus_pub).to_have_count(1)
 
@@ -78,21 +76,18 @@ def test_liste_coches_partage_public(page: Page, browser: Browser, server):
 
         # Coche depuis la page planning → reprise par la page publique au rafraîchissement.
         with page.expect_response(lambda r: "/api/shopping-check/" in r.url):
-            grammes.locator(".shop-c").check()
+            lardons.locator(".shop-c").check()
         _sondage(pub)
-        expect(pub.locator('#shop-g .shop-i[data-item="tomate|masse"] .shop-c')).to_be_checked()
-        pub.click("#pub-ranger")
-        expect(pub.locator("#pub-pris-g .shop-i").filter(has_text="Tomates")).to_have_count(2)
-        expect(pub.locator("#shop-g .shop-i").filter(has_text="Tomates")).to_have_count(0)
+        expect(pub.locator("#shop-g .shop-i").filter(has_text="ardons").locator(".shop-c")).to_be_checked()
 
         # Décocher depuis le lien public (section « Déjà pris » dépliée) → décoché sur la page planning.
         pub.click("#pub-pris summary")
         with pub.expect_response(lambda r: r.url.endswith("/check")):
-            pub.locator('#pub-pris-g .shop-i[data-item="tomate|"] .shop-c').uncheck()
-        expect(pub.locator('#shop-g .shop-i[data-item="tomate|"]')).to_have_count(1)
+            pub.locator("#pub-pris-g .shop-i").filter(has_text="Tomates").locator(".shop-c").uncheck()
+        expect(pub.locator("#shop-g .shop-i").filter(has_text="Tomates")).to_have_count(1)
         page.reload()
-        expect(piece.locator(".shop-c")).not_to_be_checked()
-        expect(grammes.locator(".shop-c")).to_be_checked()
+        expect(tomates.locator(".shop-c")).not_to_be_checked()
+        expect(lardons.locator(".shop-c")).to_be_checked()
     finally:
         ctx.close()
     assert not erreurs, erreurs
