@@ -19,6 +19,7 @@ _PAR_CHEMIN = {
     "/login": MAX_CONNEXION,
     "/logout": MAX_CONNEXION,
     "/compte/deconnecter-partout": MAX_CONNEXION,
+    "/compte/fin": MAX_CONNEXION,
     "/api/retours": MAX_RETOUR,           # une capture et trois photos
     "/admin/import": MAX_SAUVEGARDE + _MARGE_FICHIER,
 }

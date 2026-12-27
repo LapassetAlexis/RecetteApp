@@ -27,6 +27,17 @@ class Settings:
     def auth_enabled(self) -> bool:
         return bool(self.auth_user and self.auth_password)
 
+    # « Entrer avec mon compte » : service de comptes de la maison (OpenID Connect,
+    # ex. Pocket ID). Une des trois premières vide = pas de bouton, routes en 404.
+    # Retour de connexion : `public_url` + /compte/retour.
+    oidc_emetteur: str = field(default_factory=lambda: os.getenv("OIDC_EMETTEUR", "").strip().rstrip("/"))
+    oidc_client_id: str = field(default_factory=lambda: os.getenv("OIDC_CLIENT_ID", "").strip())
+    oidc_client_secret: str = field(default_factory=lambda: os.getenv("OIDC_CLIENT_SECRET", "").strip())
+    oidc_groupe: str = field(default_factory=lambda: os.getenv("OIDC_GROUPE", "").strip() or "recettes")
+    @property
+    def compte_enabled(self) -> bool:
+        return bool(self.auth_enabled and self.oidc_emetteur and self.oidc_client_id and self.oidc_client_secret)
+
     # API « pont » (serveur à serveur, ex. MuscuApp) : clé partagée envoyée
     # en en-tête `X-API-Key`. Vide = API désactivée (404). Indépendante de la
     # connexion par session ci-dessus.

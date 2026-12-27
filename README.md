@@ -476,13 +476,18 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 | `AUTH_PASSWORD` | — | Mot de passe de connexion (optionnel) |
 | `DATABASE_PATH` | `/data/app_recettes.db` | Fichier SQLite |
 | `RECETTEAPP_API_KEY` | — | Clé partagée de l'[API pont](#-api-pont-muscuapp). Vide = API désactivée |
-| `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens renvoyés par l'API pont |
+| `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens de l'API pont et le retour du [compte commun](#entrer-avec-mon-compte-pocket-id) |
 | `COURSESU_MCP_URL` | — | Adresse locale du serveur MCP Courses U (`http://<ip>:<port>/mcp`). Vide = page `/coursesu` inactive |
 | `COURSESU_MCP_TOKEN` | — | Jeton du serveur MCP Courses U (son `MCP_TOKEN`) |
 | `DEEPSEEK_API_KEY` | — | Clé DeepSeek : import/enrichissement des recettes et choix d'un produit Courses U. Vide = pas d'IA |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | Modèle DeepSeek |
 | `RELAIS_CLE` | — | Clé que le relais (Caddy) joint à chaque visite, cf. [Derrière un relais](#derrière-un-relais-caddy). Vide = clé non exigée |
 | `RELAIS_ADRESSES` | — | Adresses du relais, séparées par des virgules (IP, plage, ou `passerelle`). Vide = adresse non exigée |
+| `OIDC_EMETTEUR` | — | Adresse du [service de comptes](#entrer-avec-mon-compte-pocket-id), sans `/` final. Vide = pas de bouton |
+| `OIDC_CLIENT_ID` | — | Identifiant de l'app, donné par le service. Vide = pas de bouton |
+| `OIDC_CLIENT_SECRET` | — | Secret de l'app, donné par le service. Vide = pas de bouton |
+| `OIDC_GROUPE` | `recettes` | Groupe exigé pour entrer |
+| `OIDC_HOTE` | — | Compose : nom seul du service (sans `https://`), joint par le Caddy de la même machine |
 | `RETOURS_URL` | — | Adresse du service de retours. Vide = pas de bouton |
 | `RETOURS_CLE` | — | Clé de cette app auprès du service de retours. Vide = pas de bouton |
 | `RETOURS_RESEAU` | _réseau vide de l'app_ | Compose : réseau Docker du service de retours |
@@ -491,13 +496,55 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 > 🔒 **Connexion optionnelle** : renseigner `AUTH_USER` **et** `AUTH_PASSWORD`
 > active un formulaire de connexion (`/login`). La session dure 30 jours (cookie
 > signé avec `SECRET_KEY` : la fixer pour ne pas être déconnecté à chaque
-> redémarrage). Restent publics : `/health`, `/static`, `/login`, `/logout` et
+> redémarrage). Restent publics : `/health`, `/static`, `/login`, `/logout`,
+> `/compte/entrer`, `/compte/retour`, `/compte/fin` et
 > les listes partagées `/courses/<jeton>` (lecture et coches) et les recettes
 > partagées `/partage/recette/<jeton>` (lecture). Les deux vides = accès libre.
 
 > **« Déconnecter partout »** (menu, sous « Déconnexion ») ferme toutes les
 > sessions, y compris celle en cours, sans changer `SECRET_KEY`. Les listes et
 > recettes partagées par lien et l'API pont ne sont pas concernées.
+
+### Entrer avec mon compte (Pocket ID)
+
+Un bouton en haut de la page de connexion envoie vers un service de comptes
+OpenID Connect ([Pocket ID](https://pocket-id.org)) : on entre avec son
+empreinte. Le mot de passe commun reste en dessous. Sans réglage, rien ne change.
+
+Dans le service, créer une app :
+
+| Champ | Valeur |
+|---|---|
+| Retour | `RECETTEAPP_PUBLIC_URL` + `/compte/retour` |
+| Fin de session (« backchannel logout ») | `RECETTEAPP_PUBLIC_URL` + `/compte/fin` |
+| PKCE | activé |
+| Client public | désactivé |
+| Groupe | restreinte à `recettes` |
+| Signature | RS256 |
+
+Puis, dans `.env` (adresses fictives) :
+
+```
+RECETTEAPP_PUBLIC_URL=https://recettes.example.org
+OIDC_EMETTEUR=https://comptes.example.org
+OIDC_HOTE=comptes.example.org
+OIDC_CLIENT_ID=
+OIDC_CLIENT_SECRET=
+```
+
+`SECRET_KEY`, `AUTH_USER` et `AUTH_PASSWORD` doivent être remplis, et
+`RECETTEAPP_PUBLIC_URL` être l'adresse de cette app : le bouton y mène.
+
+- **Service en panne** : les sessions ouvertes continuent, et la page de connexion
+  propose le mot de passe.
+- **Retirer un accès** : enlever la personne du groupe, ou fermer ses sessions
+  dans le service. Il prévient l'app, qui ferme les sessions de cette personne. Si
+  l'app était arrêtée à ce moment-là, toucher « Déconnecter partout ». Les sessions
+  ouvertes avec le mot de passe commun ne sont à personne : même remède, après
+  avoir changé le mot de passe.
+- Lever la restriction de groupe dans Pocket ID efface la liste des groupes : la
+  remettre sans les choisir de nouveau ferme les sessions de tout le monde.
+- Le bouton mène toujours à l'adresse publique, même depuis l'adresse locale.
 
 ### Derrière un relais (Caddy)
 
@@ -658,7 +705,7 @@ RecetteApp/
 │   │   ├── admin.py             # Page « Données » : export, import, réhydratation
 │   │   ├── coursesu.py          # Courses U : liste préparée, recherche, remplissage du panier
 │   │   ├── pont.py              # API pont serveur à serveur (MuscuApp), clé partagée
-│   │   ├── compte.py            # « Déconnecter partout »
+│   │   ├── compte.py            # Entrer par le compte commun, « Déconnecter partout »
 │   │   ├── retours.py           # « Faire un retour »
 │   │   └── auth.py              # Connexion / déconnexion
 │   ├── services/            # Règles métier, sans HTTP
@@ -692,6 +739,7 @@ RecetteApp/
 │   │   └── backup.py            # Export, import, réhydratation
 │   ├── relais.py            # Vraie adresse et https transmis par le relais déclaré
 │   ├── entetes.py           # En-têtes de sécurité, cookie Secure
+│   ├── oidc.py              # Compte commun : OpenID Connect, code + PKCE
 │   ├── config.py            # Variables d'env, taxonomie (Nature, Repas, Base, Tag)
 │   ├── notion_client.py     # API Notion (lecture/écriture des recettes)
 │   ├── llm_client.py        # Client LLM (DeepSeek) + extraction de pages

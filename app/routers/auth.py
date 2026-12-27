@@ -89,15 +89,20 @@ def _safe_next(url: str) -> str:
     return url
 
 
+def page_connexion(request: Request, next: str = "/", error: str = "", status_code: int = 200):
+    return templates.TemplateResponse(
+        request, "login.html", {"next": next, "error": error},
+        status_code=status_code,
+    )
+
+
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request, next: str = "/", error: str = ""):
     """Formulaire de connexion (session). Publique."""
     next = _safe_next(next)
     if not settings.auth_enabled or sessions.ouverte(request.session):
         return RedirectResponse(url=next, status_code=303)
-    return templates.TemplateResponse(
-        request, "login.html", {"next": next, "error": error},
-    )
+    return page_connexion(request, next, error)
 
 
 @router.post("/login")
@@ -111,24 +116,14 @@ async def login_submit(
     next = _safe_next(next)
     adresse = _adresse(request)
     if _bloque(adresse):
-        return templates.TemplateResponse(
-            request,
-            "login.html",
-            {"next": next, "error": "Trop de tentatives : réessaie dans une minute."},
-            status_code=429,
-        )
+        return page_connexion(request, next, "Trop de tentatives : réessaie dans une minute.", 429)
     # Comparaison en octets UTF-8 : compare_digest refuse les str non ASCII
     # (un accent saisi provoquait une 500 au lieu d'un refus).
     ok = (secrets.compare_digest(username.encode("utf-8"), settings.auth_user.encode("utf-8"))
           and secrets.compare_digest(password.encode("utf-8"), settings.auth_password.encode("utf-8")))
     if not ok:
         _noter_echec(adresse)
-        return templates.TemplateResponse(
-            request,
-            "login.html",
-            {"next": next, "error": "Identifiants incorrects."},
-            status_code=401,
-        )
+        return page_connexion(request, next, "Identifiants incorrects.", 401)
     request.session.clear()
     sessions.ouvrir(request.session)
     return RedirectResponse(url=next, status_code=303)

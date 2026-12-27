@@ -15,7 +15,7 @@ from app.llm_client import LLMClient
 from app.notion_client import NotionClient
 from app.text_utils import clean_recipe_title
 
-VERSION = "1.21.0"
+VERSION = "1.22.0"
 
 BASE_DIR = Path(__file__).parent
 
@@ -45,3 +45,6 @@ templates.env.globals["tag_groups"] = TAG_GROUPS
 # Auth active ? (bandeau d'avertissement de la page « Données » sinon). Lu au
 # chargement, comme le middleware d'auth de `app.main`.
 templates.env.globals["auth_enabled"] = settings.auth_enabled
+# « Entrer avec mon compte ». Adresse publique complète : le service y ramène la
+# personne, et le cookie d'essai doit être posé sur ce nom, pas sur l'adresse locale.
+templates.env.globals["compte_url"] = settings.public_url + "/compte/entrer" if settings.compte_enabled else ""
