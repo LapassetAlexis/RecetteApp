@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from app.deps import db
 from app.services import articles as noms_articles
-from app.services import calendrier, corrections, foyer, horloge, listes, reserve
+from app.services import calendrier, corrections, foyer, horloge, listes, provenance, reserve
 from app.services.aliments import LONGUE, garde
 from app.services.courses_repas import reporter_les_prises
 from app.services.shopping import collect_shopping
@@ -314,8 +314,9 @@ def prochain(passages: list[dict], auj: str) -> dict | None:
 async def vue(p: dict) -> dict:
     """La liste d'un passage, prête à afficher, avec la raison de chaque article."""
     shop = await load_shopping_view(p["data"])
+    plats = await provenance.plats(p)
     for a in shop["articles"] + shop["masques"] + shop["basiques"]:
-        a["detail"] = detail(a)
+        a["detail"] = provenance.detail(a, plats.get(name_key(a)))
     auj = horloge.aujourdhui().isoformat()
     return {**p, "shop": shop, "fige": fige(p, auj), "nb": shop["nb_total"], "restants": shop["nb_restants"],
             "sans_ingredients": p["data"].get("sans_ingredients") or [], "passe": p["date"] < auj}
@@ -325,14 +326,3 @@ async def par_jeton(jeton: str) -> dict | None:
     """Le passage qu'ouvre un lien public, prêt à afficher ; None si aucun."""
     p = await db.lire_passage(jeton=jeton)
     return await vue(p) if p else None
-
-
-def detail(a: dict) -> str:
-    """« pour jeu. 8, ven. 9 », « 4 tranches pour ven. 9, 1 paquet en réserve »."""
-    jours = ", ".join(dict.fromkeys(calendrier.jour_court(k.split(":")[0]) for k in a.get("pour") or []))
-    if a.get("seul"):
-        return "pour la réserve" + (f" · {a['conseil']}" if a.get("conseil") else "")
-    if a.get("reserve_qte"):
-        besoin = a["qte"].replace(a["reserve_qte"], "").strip(" +")
-        return f"{besoin} pour {jours}, {a['reserve_qte']} en réserve".strip()
-    return f"pour {jours}" if jours else "ajouté à la main" if a.get("extra") else ""

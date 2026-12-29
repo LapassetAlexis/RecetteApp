@@ -147,13 +147,16 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
 .ray { font-size: 15px; font-weight: 750; color: var(--orange); margin: 16px 0 0; }
 .ar.shop-i { display: flex; flex-wrap: wrap; align-items: center; gap: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 0; background: none; font-size: 17px; }
 .v2 .lis .shop-grid { grid-template-columns: 1fr; gap: 0; }
-.ar > label { flex: 1; min-width: 0; display: grid; grid-template-columns: 34px 1fr auto; gap: 0 10px; align-items: center; min-height: 56px; padding: 6px 0; cursor: pointer; }
+.ar > label { flex: 1; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr) fit-content(45%); gap: 0 10px; align-items: center; min-height: 56px; padding: 6px 0; cursor: pointer; }
 .ar .shop-c { width: 28px; height: 28px; margin: 0; accent-color: var(--vert); grid-row: 1 / 3; }
 .ar label > span { font-weight: 650; overflow-wrap: anywhere; } .ar label > small { background: none; padding: 0; margin: 0; text-align: right; font-weight: 700; font-size: 16px; color: var(--text); }
 .pub-detail { grid-column: 2 / 4; font-style: normal; font-size: 14px; line-height: 1.25; color: var(--text-2); }
 .pub-i:not(.ar) .pub-detail { flex-basis: 100%; padding-left: 34px; }
 .v2 .ar.shop-i:has(.shop-c:checked) { text-decoration: none; background: none; opacity: 1; } .ar:has(.shop-c:checked) label > span { text-decoration: line-through; color: var(--text-2); }
-.plus { flex: none; } .plus[open] { flex-basis: 100%; order: 3; } .plus > summary, .plus summary::marker { list-style: none; } .plus > summary::-webkit-details-marker { display: none; }
+.plus { flex: none; } .plus[open] { flex-basis: 100%; order: 3; }
+/* Ouvert : l'article et « ⋯ » ne bougent pas, les boutons viennent dessous. */
+.ar > .plus:not([open]) { align-self: flex-start; margin-top: 4px; } .ar:has(> .plus[open]) { position: relative; } .ar:has(> .plus[open]) > label { flex-basis: 100%; padding-right: 44px; } .ar > .plus[open] > summary { position: absolute; top: 4px; right: 0; }
+ .plus > summary, .plus summary::marker { list-style: none; } .plus > summary::-webkit-details-marker { display: none; }
 .plus > summary { min-width: 44px; min-height: 48px; display: grid; place-items: center; font-size: 22px; cursor: pointer; margin-left: auto; width: 44px; } .plus > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 10px; }
 .con > summary, .masques > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; list-style: none; font-weight: 650; } .con > summary::-webkit-details-marker, .masques > summary::-webkit-details-marker { display: none; }
 .con > summary::after, .masques > summary::after { content: "▾"; font-size: 22px; } .con[open] > summary::after, .masques[open] > summary::after { content: "▴"; }

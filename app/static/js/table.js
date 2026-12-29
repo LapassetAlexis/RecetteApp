@@ -48,11 +48,11 @@
         const doc = new DOMParser().parseFromString(await lire(location.href), 'text/html');
         const neuf = doc.getElementById('ecran');
         if (!neuf) { location.reload(); return; }
-        const remettre = garder(ecran);
+        const remettre = garder(ecran), enPlace = window.CoursesListe?.enPlace();
         ecran.innerHTML = neuf.innerHTML;
         remettre();
         montrerChoisis();
-        window.CoursesListe?.relire();
+        window.CoursesListe?.relire(enPlace);
     }
 
     // ── Plats cochés, à changer ensemble ────────────────────────────────

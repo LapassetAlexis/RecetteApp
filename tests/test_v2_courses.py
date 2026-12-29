@@ -81,6 +81,12 @@ def test_fait_avec_ce_qui_manque(liste):
     assert "riz" in {n for k, x in vues().items() if k != P1 for n in noms(x)}
 
 
+def test_chaque_article_dit_pour_quel_plat(client_v2):
+    poste(client_v2, "/api/repas/2027-01-06:soir/choisir", {"id": "v07"})
+    page = client_v2.get("/courses").text
+    assert "Saumon au four et brocolis (mer. 6)" in page
+
+
 def test_article_a_la_main_masque_et_placard(liste):
     poste(liste, f"/api/passages/{P1}/extra", {"texte": "2 l lait"})
     v = vues()[P1]

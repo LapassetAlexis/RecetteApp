@@ -641,6 +641,7 @@ RecetteApp/
 │   │   ├── semaine.py           # Préparer la suite, restes, « Autre »
 │   │   ├── periodes.py          # D'une course à l'autre : jours de repas et de courses
 │   │   ├── brouillon.py         # semaine en préparation : garder, valider, jeter
+│   │   ├── provenance.py        # pour quel plat on achète un article
 │   │   ├── historique.py        # semaines passées
 │   │   ├── changer.py           # « Autre », pour un plat ou plusieurs
 │   │   ├── moteur_semaine.py    # Choix des plats (fonctions pures)

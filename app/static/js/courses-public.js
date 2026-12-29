@@ -46,13 +46,14 @@
     // chargement. Décoché, il retrouve son rayon.
     function place(el, ranger) {
         const checked = el.querySelector('.shop-c').checked;
-        if (checked && !ranger) return;
-        let grid = $('pub-pris-g');
-        if (!checked) {
-            const sec = [...document.querySelectorAll('#shop-g .shop-rayon')]
-                .find(s => s.dataset.rayon === el.dataset.rayon);
-            grid = sec && sec.querySelector('.shop-grid');
-        }
+        if (!checked) { dansSonRayon(el); return; }
+        const grid = $('pub-pris-g');
+        if (ranger && grid && el.parentElement !== grid) insertSorted(grid, el);
+    }
+    function dansSonRayon(el) {
+        const sec = [...document.querySelectorAll('#shop-g .shop-rayon')]
+            .find(s => s.dataset.rayon === el.dataset.rayon);
+        const grid = sec && sec.querySelector('.shop-grid');
         if (grid && el.parentElement !== grid) insertSorted(grid, el);
     }
 
@@ -338,7 +339,19 @@
         if (e.target.closest('#pub-copy')) copyList();
     });
     // Contenu remplacé (page privée) : nouvelle empreinte, coches en attente par-dessus.
-    if (PRIVE) window.CoursesListe = {relire: () => { version = donnees().version; applyState(readQueue()); refreshCounts(); }};
+    // Les articles cochés pas encore rangés restent dans leur rayon : rien ne disparaît sous le doigt.
+    function relire(enPlace = []) {
+        version = donnees().version;
+        applyState(readQueue());
+        document.querySelectorAll('#pub-pris-g .pub-i').forEach(el => {
+            if (enPlace.includes(el.dataset.item)) dansSonRayon(el);
+        });
+        refreshCounts();
+    }
+    if (PRIVE) {
+        window.CoursesListe = {relire, enPlace: () => [...document.querySelectorAll('#shop-g .pub-i')]
+            .filter(el => el.querySelector('.shop-c').checked).map(el => el.dataset.item)};
+    }
     setInterval(() => poll(false), REFRESH_MS);
     document.addEventListener('visibilitychange', () => poll(false));
     window.addEventListener('online', () => { flush().then(() => poll(true)); });

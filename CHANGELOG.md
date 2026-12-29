@@ -2,6 +2,14 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.5.2
+
+- Courses : ouvrir « ⋯ » n'écrase plus l'article ; les boutons s'affichent dessous.
+  Une longue quantité ne serre plus le nom.
+- Courses : chaque article dit pour quel plat il est, et quel jour.
+- Courses : « Je l'ai déjà » ne fait plus descendre d'un coup tous les articles cochés
+  dans « Déjà pris » ; ils restent à leur place, barrés.
+
 ## 2.5.1
 
 - **Choisir** est sur chaque repas, à côté de « Autre » : un plat du livre, ou un nom

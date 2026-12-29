@@ -2,6 +2,7 @@
 dire qui est là, choisir les jours de courses, recevoir la semaine, changer un
 plat, faire les courses. Livre inventé (`tests.livre_v2`)."""
 
+import os
 import re
 
 import pytest
@@ -288,6 +289,55 @@ def test_connexion_et_lien_public_seul_ouvert(page: Page, server_v2_auth: str):
     assert r.status in (302, 303) and "/login" in r.headers["location"]
     assert page.request.get(server_v2_auth + "/reserve", max_redirects=0).status in (302, 303)
     assert page.request.post(server_v2_auth + "/api/preparer", data={}, max_redirects=0).status in (302, 303, 401)
+
+
+def test_autres_gestes_d_un_article(page: Page, server_v2: str, ecran: str):
+    """« ⋯ » ouvert : l'article ne bouge pas, les boutons sont dessous, même avec une longue quantité."""
+    proposer(page, server_v2)
+    page.goto(server_v2 + "/courses")
+    ligne = page.locator("#shop-g .ar:has(.plus):has(label > small)").first
+    ligne.locator("label > small").evaluate("e => { e.textContent = '265 g, dont 75 g fumés' }")
+    nom, points = ligne.locator("label > span"), ligne.locator("summary")
+    points.evaluate("e => e.scrollIntoView({block: 'center'})")
+    avant = nom.bounding_box(), points.bounding_box()
+    assert avant[0]["width"] > 100
+    points.click()
+    bouton = ligne.get_by_role("button", name="Je l'ai déjà")
+    expect(bouton).to_be_visible()
+    apres = nom.bounding_box(), points.bounding_box()
+    for a, b in zip(avant, apres, strict=True):
+        assert all(abs(a[c] - b[c]) <= 2 for c in ("x", "y", "width")), (a, b)
+    etiquette = ligne.locator("label").bounding_box()
+    assert bouton.bounding_box()["y"] >= etiquette["y"] + etiquette["height"] - 1
+    sans_debordement(page)
+    if chemin := os.environ.get("CAPTURE_DOSSIER"):
+        page.screenshot(path=f"{chemin}/plus-{ecran}.png")
+    bouton.click()
+    expect(page.locator(".masques summary", has_text="Déjà à la maison")).to_be_visible()
+
+
+def test_les_coches_restent_quand_on_a_deja_un_article(page: Page, server_v2: str, ecran: str):
+    proposer(page, server_v2)
+    page.goto(server_v2 + "/courses")
+    lignes = page.locator("#shop-g .ar")
+    total = lignes.count()
+    cles = [lignes.nth(i).get_attribute("data-item") for i in range(5)]
+    for cle in cles[:4]:
+        page.locator(f'#shop-g .ar[data-item="{cle}"] .shop-c').check()
+    dernier = page.locator(f'#shop-g .ar[data-item="{cles[4]}"]')
+    dernier.locator("summary").click()
+    dernier.get_by_role("button", name="Je l'ai déjà").click()
+    expect(page.locator(".toast", has_text="Déjà à la maison")).to_be_visible()
+    pret(page)
+    expect(lignes).to_have_count(total - 1)
+    for cle in cles[:4]:
+        expect(page.locator(f'#shop-g .ar[data-item="{cle}"] .shop-c')).to_be_checked()
+        expect(page.locator(f'#shop-g .ar[data-item="{cle}"]')).to_be_visible()
+    expect(page.locator("#pub-n")).to_have_text(str(total - 5))
+    # Rangés seulement quand on le demande.
+    page.locator("#pub-ranger").click()
+    expect(lignes).to_have_count(total - 5)
+    expect(page.locator("#pub-pris-n")).to_have_text("4")
 
 
 def test_basiques_replies_puis_demandes(page: Page, server_v2: str, ecran: str):

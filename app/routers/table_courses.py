@@ -114,7 +114,7 @@ async def geste(cle: str, request: Request):
     p, ok = await passages.changer(cle, fn)
     if p is None or not ok:
         return erreur("Article introuvable", 404)
-    return _ok()
+    return _ok("Rangé dans « Déjà à la maison », en bas de la liste." if quoi == "masquer" else "")
 
 
 @router.post("/api/placard/reprendre")
