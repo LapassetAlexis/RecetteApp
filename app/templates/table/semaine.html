@@ -1,26 +1,26 @@
 {% extends "table/_page.html" %}
 {% import "table/_outils.html" as o with context %}
-{% block title %}Qui est là ?{% endblock %}
+{% block title %}Quels jours ?{% endblock %}
 {% block ecran %}
-{{ o.nappe('Qui est là, et quand ?', periode, etape, etapes) }}
+{{ o.nappe('Quels jours, et combien ?', periode, etape, etapes) }}
 <main>
+    <form class="c dates" id="periode" data-form="/api/preparer/periode"><h2>D'une course à l'autre</h2>
+        <label>Courses le <input type="date" name="du" value="{{ du }}" min="{{ auj }}" required></label>
+        <label>Prochaines courses le <input type="date" name="jusqu" value="{{ apres }}" required></label>
+        <button class="b2" type="submit">Voir ces jours</button></form>
     <div class="cols">
-    <section class="c"><h2>La semaine</h2><p class="p">Touche un repas pour changer qui mange. Touche 🛒 pour choisir un jour de courses.</p>
+    <section class="c"><h2>Combien à table ?</h2><p class="p">Touche 🛒 pour ajouter ou déplacer un jour de courses.</p>
         {% for j in jours %}<div class="jour"><b>{{ j.court }}</b>
-            {% for r in (j.midi, j.soir) %}<button type="button" class="pers" id="pers-{{ r.jour }}-{{ r.moment }}" data-feuille="/repas/{{ r.cle }}/presence"{% if r.passe %} disabled{% endif %} aria-label="{{ r.long }}, {{ r.nb }} personne{{ 's' if r.nb > 1 }}, modifier">{{ r.moment | capitalize }}<br>{{ o.faces(r) }}</button>{% endfor %}
+            {% for r in (j.midi, j.soir) %}<div class="pers"><span>{{ r.moment | capitalize }}</span>{{ o.compteur(r) }}</div>{% endfor %}
             <button type="button" class="pan" id="pan-{{ j.jour }}" data-post="/api/preparer/courses" data-corps='{{ {"du": du, "nb": nb, "jour": j.jour, "oui": j.jour not in courses} | tojson }}' aria-pressed="{{ 'true' if j.jour in courses else 'false' }}" aria-label="Courses {{ j.titre }}">🛒</button></div>{% endfor %}
-        <button type="button" class="lien" data-post="/api/preparer/habitude" data-corps='{{ {"du": du, "nb": nb} | tojson }}'>En faire notre semaine habituelle</button>
+        <button type="button" class="lien" data-post="/api/preparer/habitude" data-corps='{{ {"du": du, "nb": nb} | tojson }}'>Retenir pour les prochaines fois</button>
     </section>
     <div class="pile">
-        <section class="c" id="explique"><h2>{{ courses | length }} fois les courses</h2><ul class="s">{% for l in explique.lignes %}<li><b>{{ l.jour }}</b> : {{ l.quoi }}</li>{% endfor %}</ul>
+        <section class="c" id="explique"><h2>{{ courses | length ~ ' fois les courses' if courses | length > 1 else 'Les courses' }}</h2><ul class="s">{% for l in explique.lignes %}<li><b>{{ l.jour }}</b> : {{ l.quoi }}</li>{% endfor %}</ul>
             {% if explique.avant %}<p class="p note"><span class="et o">À savoir</span> {{ explique.avant | join(' et ') }} : avant les premières courses, il faudra un petit appoint.</p>{% endif %}
             {% if explique.loin %}<p class="p note"><span class="et o">À savoir</span> {{ explique.loin | join(', ') }} : loin des courses. Les plats choisis se gardent, sans poisson frais.</p>{% endif %}
         </section>
-        {% if explique.gros %}<section class="c"><h2>Le plat du dimanche</h2><p>{{ explique.gros.nb }} à table dimanche midi. {% if explique.gros.cible %}Le reste va à <b>{{ explique.gros.cible }} midi</b>{% if explique.gros.apres %}, dans la semaine d'après : la place est gardée, et les parts sont achetées avant{% endif %}.{% else %}Pas de reste prévu : lundi et mardi midi sont pris.{% endif %}</p></section>{% endif %}
-        <form class="c dates" method="get" action="/preparer/semaine"><h2>Une autre période</h2>
-            <label>À partir du <input type="date" name="du" value="{{ du }}" min="{{ auj }}" required></label>
-            <label>Nombre de jours <input type="number" name="nb" value="{{ nb }}" min="{{ min_jours }}" max="{{ max_jours }}" inputmode="numeric" required></label>
-            <button class="b2" type="submit">Voir ces jours</button></form>
+        {% if explique.gros %}<section class="c"><h2>Le plat du dimanche</h2><p>{{ explique.gros.nb }} à table dimanche midi. {% if explique.gros.cible %}Le reste va à <b>{{ explique.gros.cible }} midi</b>{% if explique.gros.apres %}, après les prochaines courses : la place est gardée, et les parts sont achetées avant{% endif %}.{% else %}Pas de reste prévu : lundi et mardi midi sont pris.{% endif %}</p></section>{% endif %}
     </div></div>
     <div class="barre"><button type="button" class="b" id="proposer" data-post="/api/preparer" data-corps='{{ {"du": du, "nb": nb} | tojson }}' data-aller="/preparer/repas?du={{ du }}&nb={{ nb }}">Voir les repas</button></div>
 </main>

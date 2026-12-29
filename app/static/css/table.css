@@ -93,10 +93,13 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
 .avis button { min-height: 64px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 650; line-height: 1.15; padding: 5px 2px; cursor: pointer; }
 .avis b { display: block; font-size: 23px; line-height: 1.25; } .avis [aria-pressed=true] { background: var(--text); border-color: var(--text); color: #fff; }
 .avis.trois { grid-template-columns: repeat(3, 1fr); } .effet { margin-top: 8px; }
-.jour { display: grid; grid-template-columns: 62px 1fr 1fr 56px; gap: 8px; align-items: center; padding: 8px 0; border-top: 2px dashed var(--line); }
-.pers, .pan { min-height: 56px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); font: inherit; cursor: pointer; }
-.pers { padding: 3px 8px; text-align: left; font-size: 14px; line-height: 1.2; } .pers:disabled { opacity: .5; cursor: default; }
+.jour { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 2px dashed var(--line); }
+.pan { min-height: 56px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); font: inherit; cursor: pointer; }
+.compteur { display: flex; align-items: center; justify-content: space-between; border: 2px solid var(--line); border-radius: 14px; background: #fff; max-width: 220px; }
+.compteur button { width: 48px; height: 48px; flex: none; border: 0; border-radius: 12px; background: none; color: var(--vert); font: inherit; font-size: 24px; font-weight: 700; cursor: pointer; } .compteur button:hover { background: var(--ok-soft); } .compteur button:disabled { opacity: .35; cursor: default; }
+.compteur output { font-size: 18px; font-weight: 700; } .pers span { display: block; font-size: 14px; } .pers .compteur { max-width: none; }
 .pan { font-size: 22px; filter: grayscale(1); opacity: .75; } .pan[aria-pressed=true] { background: var(--accent); border-color: var(--text); filter: none; opacity: 1; }
+.jour > b { grid-area: 1 / 1; } .jour .pan { grid-area: 1 / 2; justify-self: end; width: 56px; }
 .dates { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .dates h2 { flex-basis: 100%; } .dates label { flex: 1 1 130px; font-size: 15px; font-weight: 600; }
 
 /* ── Champs et feuille ──────────────────────────── */
@@ -148,6 +151,7 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
     .entrees [aria-current] { box-shadow: inset 6px 0 0 var(--accent); }
     .v2 .toast-zone { bottom: 24px; } .v2 .detail-actions { bottom: 0; }
     .titre h1 { font-size: 40px; }
+    .jour { grid-template-columns: 62px 1fr 1fr 56px; align-items: end; } .jour > b { align-self: center; } .jour > b, .jour .pan { grid-area: auto; }
     .cols, #ecran > main.cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } .cols.eg, #ecran > main.cols.eg { grid-template-columns: 1fr 1fr; }
     .co { grid-template-rows: auto auto 1fr; } .co .lis { grid-area: 1 / 1 / 4 / 2; } .co .con { grid-area: 1 / 2; } .co .ges { grid-column: 2; }
     .bilan { grid-template-columns: repeat(4, 1fr); }

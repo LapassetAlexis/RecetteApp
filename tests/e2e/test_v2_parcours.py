@@ -62,16 +62,19 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
     sans_debordement(page)
     page.get_by_role("link", name=re.compile("Continuer")).click()
 
-    # 2. Qui est là, et deux jours de courses qu'on déplace.
+    # 2. Une longue période : deux jours de courses qu'on déplace, et combien à table.
+    expect(page.locator("#explique h2")).to_have_text("Les courses")
+    page.goto(server_v2 + SEMAINE)
     expect(page.locator("#explique h2")).to_have_text("2 fois les courses")
-    page.locator("#pers-2027-01-09-midi").click()
-    feuille = page.locator("#feuille")
-    feuille.get_by_role("button", name="Personne 1").click()
-    expect(feuille.get_by_role("button", name="Personne 1")).to_have_attribute("aria-pressed", "true")
-    feuille.locator("#inv-plus").click()
-    expect(feuille.locator("#nb-invites")).to_have_text("1")
-    feuille.get_by_role("button", name="C'est bon").click()
-    expect(page.locator("#pers-2027-01-09-midi")).to_contain_text("+1")
+    nb = page.locator("#nb-2027-01-09-midi")
+    depart = int(nb.inner_text())
+    for _ in range(3):                                          # trois appuis de suite : tous comptent
+        page.locator("#plus-2027-01-09-midi").click()
+    expect(nb).to_have_text(str(depart + 3))
+    page.locator("#moins-2027-01-09-midi").click()
+    pret(page)
+    page.reload()
+    expect(nb).to_have_text(str(depart + 2))
     page.locator("#pan-2027-01-08").click()
     expect(page.locator("#explique h2")).to_have_text("3 fois les courses")
     page.locator("#pan-2027-01-09").click()
@@ -118,7 +121,7 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
 
     # 5. Courses faites : elles se figent, la suite ne rachète pas le lait.
     page.locator("#fait").click()
-    feuille.get_by_role("button", name=re.compile("Tout est bon")).click()
+    page.locator("#feuille").get_by_role("button", name=re.compile("Tout est bon")).click()
     expect(page.locator(".toast", has_text="C'est rangé")).to_be_visible()
     pret(page)
     page.goto(server_v2 + "/courses")
@@ -309,3 +312,20 @@ def test_portion_de_chacun(page: Page, server_v2: str, ecran: str):
     page.goto(server_v2 + "/repas?du=2027-01-05")
     page.locator(f"#{'g' if ecran == 'ordinateur' else ''}nom-2027-01-06-soir").click()
     expect(page.locator("#chacun")).to_contain_text("Personne 1 : environ")
+
+
+def test_d_une_course_a_l_autre(page: Page, server_v2: str, ecran: str):
+    page.goto(server_v2 + "/preparer/semaine?du=2027-01-05")
+    page.get_by_label("Prochaines courses le").fill("2027-01-08")
+    page.get_by_role("button", name="Voir ces jours").click()
+    expect(page.locator(".jour")).to_have_count(3)
+    expect(page.locator("#explique")).to_contain_text("tout pour ces jours-là")
+    sans_debordement(page)
+    page.locator("#proposer").click()
+    expect(page.locator("h1")).to_have_text("On mange quoi ?")
+    assert {k[:10] for k in plats(page)} == {"2027-01-05", "2027-01-06", "2027-01-07"}
+    page.locator(f"#{'g' if ecran == 'ordinateur' else ''}nom-2027-01-06-soir").click()
+    page.get_by_role("button", name="Qui mange ?").click()
+    feuille = page.locator("#feuille")
+    feuille.get_by_role("button", name="Une personne de plus").click()
+    expect(feuille.locator("output")).to_have_text("3")

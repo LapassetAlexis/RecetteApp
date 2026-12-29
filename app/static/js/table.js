@@ -76,6 +76,10 @@
 
     // ── Envois ──────────────────────────────────────────────────────────
     function annuler(jeton) { envoyer('/api/annuler', {jeton}, document.createElement('button')); }
+    function remettre(el, corps) {
+        const nb = el.closest('.compteur')?.querySelector('output');
+        if (nb) nb.textContent = Math.max(0, Number(nb.textContent) - corps.plus);
+    }
     function envoyer(url, corps, el) {
         const {rester, fermer: ferme, aller} = {rester: el.hasAttribute('data-rester'),
             fermer: el.hasAttribute('data-fermer'), aller: el.dataset.aller};
@@ -89,9 +93,10 @@
                 d = await postJson(url, corps);
             } catch (e) {
                 window.toast("Pas de réseau : rien n'a changé.", 'error');
+                remettre(el, corps);
                 return;
             }
-            if (d.error) { window.toast(d.error, 'error'); return; }
+            if (d.error) { window.toast(d.error, 'error'); remettre(el, corps); return; }
             const cible = d.aller || aller;
             if (cible) {
                 if (d.message) direPlusTard(d.message);
@@ -144,8 +149,12 @@
             remplirFeuille(b.dataset.feuille).catch(() => window.toast("Impossible d'ouvrir, réessaie.", 'error'));
             return;
         }
-        if (b.getAttribute('aria-busy') === 'true') return;
-        envoyer(b.dataset.post, JSON.parse(b.dataset.corps || '{}'), b);
+        const nb = b.parentElement.matches('.compteur') && b.parentElement.querySelector('output');
+        if (!nb && b.getAttribute('aria-busy') === 'true') return;
+        const corps = JSON.parse(b.dataset.corps || '{}');
+        // Le chiffre suit le doigt ; chaque appui compte, et la page relue le confirme.
+        if (nb) nb.textContent = Math.max(0, Number(nb.textContent) + corps.plus);
+        envoyer(b.dataset.post, corps, b);
     });
 
     document.addEventListener('submit', e => {

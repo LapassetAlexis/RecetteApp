@@ -2,6 +2,13 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.2.0
+
+- **D'une course à l'autre** : on prépare les repas du jour des courses à la veille
+  des suivantes, avec une seule liste. Les deux dates se choisissent en premier.
+  L'équilibre compte aussi les jours déjà prévus juste avant.
+- **Compteur − / +** à la place des pastilles pour dire combien on est à table. « Combien à table ? » permet encore de préciser qui.
+
 ## 2.1.0
 
 - **Saison.** Un plat dont le légume principal n'est pas de saison n'est plus

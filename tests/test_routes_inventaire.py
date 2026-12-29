@@ -106,6 +106,7 @@ ROUTES_ATTENDUES = {
     ("POST", "/api/preparer"),
     ("POST", "/api/preparer/courses"),
     ("POST", "/api/preparer/habitude"),
+    ("POST", "/api/preparer/periode"),
     ("POST", "/api/prevoir"),
     ("POST", "/api/repas/{cle}/autre"),
     ("POST", "/api/repas/{cle}/choisir"),

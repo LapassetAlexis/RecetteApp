@@ -125,7 +125,7 @@ def test_pas_pour_moi_compte_seulement_si_la_personne_est_la(client_v2):
 
 def test_echanger_deux_repas_laisse_les_personnes(semaine):
     a, b = "2027-01-05:soir", "2027-01-06:soir"
-    poste(semaine, f"/api/repas/{a}/presence", {"invites": 1})
+    poste(semaine, f"/api/repas/{a}/presence", {"plus": 1})
     avant = repas()
     poste(semaine, f"/api/repas/{a}/echanger", {"avec": b})
     apres = repas()
@@ -137,14 +137,12 @@ def test_presences_un_geste_a_la_fois(client_v2):
     url = "/api/repas/2027-01-06:soir/presence"
     poste(client_v2, url, {"personne": "p1", "la": False})
     poste(client_v2, url, {"personne": "p2", "la": False})
-    poste(client_v2, url, {"invites": 1})
-    poste(client_v2, url, {"invites": -1})
-    poste(client_v2, url, {"invites": -1})
+    poste(client_v2, url, {"plus": -1})
     assert calendrier.convives(repas()["2027-01-06:soir"]) == 0
     poste(client_v2, url, {"personne": "inconnu", "la": True}, 400)
-    poste(client_v2, url, {"invites": 50}, 400)
-    poste(client_v2, "/api/repas/2027-01-03:soir/presence", {"invites": 1}, 409)    # passé
-    poste(client_v2, "/api/repas/xx/presence", {"invites": 1}, 404)
+    poste(client_v2, url, {"plus": 50}, 400)
+    poste(client_v2, "/api/repas/2027-01-03:soir/presence", {"plus": 1}, 409)    # passé
+    poste(client_v2, "/api/repas/xx/presence", {"plus": 1}, 404)
 
 
 def test_personne_a_table_libere_le_repas(semaine):
@@ -159,7 +157,7 @@ def test_semaine_habituelle(client_v2):
     poste(client_v2, "/api/preparer/courses", {**DU, "jour": "2027-01-08", "oui": True})
     poste(client_v2, "/api/preparer/habitude", DU)
     page = client_v2.get("/preparer/semaine?du=2027-01-12&nb=7").text
-    assert "mercredi 13 janvier, midi, 1 personne, modifier" in page
+    assert '<output id="nb-2027-01-13-midi">1</output>' in page and '<output id="nb-2027-01-13-soir">2</output>' in page
     assert "3 fois les courses" in page
 
 
@@ -215,3 +213,65 @@ def test_notion_en_panne_les_repas_restent(semaine, monkeypatch):
         assert semaine.get(url).status_code == 200, url
     assert "Notion ne répond pas" in semaine.get("/repas").text
     poste(semaine, "/api/repas/2027-01-06:soir/autre", DU, 502)
+
+
+# ── D'une course à l'autre ──────────────────────────────────────────────
+
+def test_compteur_le_foyer_puis_les_invites(client_v2):
+    cle = "2027-01-06:soir"
+    vus = []
+    for plus in (1, 1, -1, -1, -1, -1, -1, 1, 1, 1):
+        poste(client_v2, f"/api/repas/{cle}/presence", {"plus": plus})
+        r = repas()[cle]
+        vus.append((r["personnes"], r["invites"]))
+    p1, tous = ["p1"], ["p1", "p2"]
+    assert vus == [(tous, 1), (tous, 2), (tous, 1), (tous, 0), (p1, 0), ([], 0), ([], 0), (p1, 0), (tous, 0), (tous, 1)]
+
+
+def test_periode_jusqu_aux_courses_suivantes(client_v2):
+    url = "/api/preparer/periode"
+    aller = poste(client_v2, url, {"du": "2027-01-05", "jusqu": "2027-01-08"})["aller"]
+    page = client_v2.get(aller).text
+    assert page.index('id="periode"') < page.index("Combien à table")
+    assert 'id="pan-2027-01-07"' in page and 'id="pan-2027-01-08"' not in page      # la veille est le dernier jour
+    assert "tout pour ces jours-là" in page and "fois les courses" not in page       # une seule liste
+    assert 'name="jusqu" value="2027-01-08"' in page
+    for faux in ("2027-01-01", "2027-01-05", "n-importe", "2028-01-01"):
+        poste(client_v2, url, {"du": "2027-01-05", "jusqu": faux}, 400)
+    # Avec des jours de courses habituels, la suite va toute seule jusqu'au prochain.
+    for jour in (1, 4):
+        poste(client_v2, "/api/foyer", {"jour": jour, "oui": True})
+    assert 'name="jusqu" value="2027-01-08"' in client_v2.get("/preparer/semaine?du=2027-01-05").text
+    assert 'name="jusqu" value="2027-01-12"' in client_v2.get("/preparer/semaine?du=2027-01-08").text
+
+
+def test_choisir_la_date_deplace_les_courses(client_v2):
+    def dates():
+        return [p["date"] for p in lance(sys.modules["app.main"].db.lire_passages("2027-01-05")) if not p["appoint"]]
+    poste(client_v2, "/api/preparer", DU)
+    assert dates() == ["2027-01-05", "2027-01-09"]
+    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-08", "jusqu": "2027-01-12"})
+    assert dates() == ["2027-01-05", "2027-01-08"]                       # le 9 vient au 8
+    poste(client_v2, "/api/preparer/courses", {"du": "2027-01-08", "nb": 4, "jour": "2027-01-10", "oui": True})
+    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-08", "jusqu": "2027-01-11"})
+    assert dates() == ["2027-01-05", "2027-01-08", "2027-01-10"]         # un jour ajouté reste
+
+
+def test_habitude_d_une_portion_garde_les_autres_jours(client_v2):
+    for du, nb in (("2027-01-05", 3), ("2027-01-08", 4)):
+        poste(client_v2, "/api/preparer/habitude", {"du": du, "nb": nb})
+    from app.services import foyer
+    assert lance(foyer.charger())["courses"] == [1, 4]
+
+
+def test_deux_portions_font_une_semaine_equilibree(client_v2):
+    poste(client_v2, "/api/preparer", {"du": "2027-01-05", "nb": 3})
+    assert max(k[:10] for k, r in repas().items() if r["plats"]) == "2027-01-07"
+    poste(client_v2, "/api/preparer", {"du": "2027-01-08", "nb": 4})
+    r, fiches = repas(), lance(fiches_plats.charger())
+    ids = [x["plats"][0]["id"] for x in r.values() if x["plats"]]
+    assert len(ids) == len(set(ids))
+    assert sum(fiches[i]["poisson"] for i in ids) >= 2 and sum(fiches[i]["legsec"] for i in ids) >= 2
+    assert "Sur 7 jours" in client_v2.get("/preparer/repas?du=2027-01-08&nb=4").text
+    dates = [p["date"] for p in lance(sys.modules["app.main"].db.lire_passages("2027-01-05")) if not p["appoint"]]
+    assert dates == ["2027-01-05", "2027-01-08"]

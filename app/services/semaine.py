@@ -15,7 +15,7 @@ from app.services import avis, calendrier, fiches_plats, foyer, horloge, passage
 from app.services import moteur_semaine as moteur
 from app.services.pont import mots
 
-JOURS_DEFAUT, JOURS_MIN, JOURS_MAX = 7, 1, 10
+JOURS_SEMAINE, JOURS_DEFAUT, JOURS_MIN, JOURS_MAX = 7, 4, 1, 10
 JEUDI, DIMANCHE = 3, 6
 RESTE_JOURS = 2             # une recette « de reste » suit son plat de deux jours au plus
 SUITE_JOURS = 1             # « Préparer la suite » quand il reste ce jour et un autre
@@ -45,25 +45,41 @@ def debut_libre(repas: dict[str, dict]) -> str:
     return calendrier.ajouter_jours(dernier, 1) if dernier else auj
 
 
+def habituel(f: dict, cle: str) -> dict:
+    """Un repas vide, avec les présences habituelles."""
+    h = foyer.habitude(f, *calendrier.jour_moment(cle))
+    return calendrier.vide(h["personnes"], h["invites"])
+
+
 def initialiser(repas: dict[str, dict], f: dict, du: str, nb: int) -> None:
     """Pose, EN PLACE, les présences habituelles des repas de la période absents."""
     for jour in jours_de(du, nb):
         for m in calendrier.MOMENTS:
-            if f"{jour}:{m}" not in repas:
-                h = foyer.habitude(f, jour, m)
-                repas[f"{jour}:{m}"] = calendrier.vide(h["personnes"], h["invites"])
+            place(repas, f, f"{jour}:{m}")
+
+
+def fenetre(repas: dict[str, dict], du: str, nb: int) -> list[str]:
+    """Les jours qui servent à juger l'équilibre : la période, et ceux prévus
+    d'affilée juste avant, jusqu'à une semaine en tout."""
+    jours = jours_de(du, nb)
+    while len(jours) < JOURS_SEMAINE:
+        avant = calendrier.ajouter_jours(jours[0], -1)
+        if not any(calendrier.prevu(repas.get(f"{avant}:{m}")) for m in calendrier.MOMENTS):
+            break
+        jours.insert(0, avant)
+    return jours
 
 
 def jours_courses(f: dict, prevus: list[dict], du: str, nb: int) -> set[str]:
     """Jours de courses de la période : ceux déjà choisis, sinon l'habitude du
-    foyer, sinon deux passages (le premier jour et quatre jours après)."""
+    foyer, sinon le premier jour, et un second passage si la période est longue."""
     jours = jours_de(du, nb)
     choisis = {p["date"] for p in prevus if not p["appoint"] and p["date"] in jours}
     if choisis:
         return choisis
     if f["courses"]:
-        return {j for j in jours if date.fromisoformat(j).weekday() in f["courses"]}
-    return {jours[0], jours[min(4, nb - 1)]}
+        return {j for j in jours if date.fromisoformat(j).weekday() in f["courses"]} or {jours[0]}
+    return {jours[0], jours[4]} if nb > 5 else {jours[0]}
 
 
 # ── Restes et doubles ───────────────────────────────────────────────────
@@ -72,8 +88,7 @@ def jours_courses(f: dict, prevus: list[dict], du: str, nb: int) -> set[str]:
 def place(repas: dict[str, dict], f: dict, cle: str) -> dict:
     """Le repas `cle`, avec les présences habituelles s'il n'existe pas encore."""
     if cle not in repas:
-        h = foyer.habitude(f, *calendrier.jour_moment(cle))
-        repas[cle] = calendrier.vide(h["personnes"], h["invites"])
+        repas[cle] = habituel(f, cle)
     return repas[cle]
 
 
@@ -84,10 +99,7 @@ def midi_du_reste(repas: dict[str, dict], f: dict, dimanche: str) -> str | None:
     possibles = []
     for i in (1, 2):
         cle = f"{calendrier.ajouter_jours(dimanche, i)}:midi"
-        r = repas.get(cle)
-        if r is None:
-            h = foyer.habitude(f, *calendrier.jour_moment(cle))
-            r = calendrier.vide(h["personnes"], h["invites"])
+        r = repas.get(cle) or habituel(f, cle)
         occupe = (r["plats"] and r["choisi"]) or (r["reste_de"] and r["reste_de"] != origine)
         if calendrier.convives(r) and not occupe:
             possibles.append((calendrier.convives(r), -i, cle))
@@ -245,11 +257,12 @@ async def remplir(du: str, nb: int, tout: bool = False) -> tuple[dict, str]:
                     evites |= {p["id"] for p in r["plats"]}
                     calendrier.liberer(r)
         placer_restes(repas, f, jours, fiches)
-        ctx = await contexte(f, du, nb, repas)
+        autour = fenetre(repas, du, nb)
+        ctx = {**await contexte(f, du, nb, repas), "nb_jours": len(autour)}
         livre = [x for x in proposables(fiches, ctx["ecartes"]) if x["id"] not in evites]
         cases = [case(repas, k, ctx) for k in _a_venir(repas, jours)
                  if calendrier.convives(repas[k]) and not calendrier.prevu(repas[k])]
-        fixes = [x for x in assiettes(repas, jours, fiches, sauf={c["cle"] for c in cases}, restes=False) if x]
+        fixes = [x for x in assiettes(repas, autour, fiches, sauf={c["cle"] for c in cases}, restes=False) if x]
         choix = moteur.choisir(cases, livre, ctx, fixes)
         garnitures, deja = fiches_plats.garnitures(fiches), set()
         for c in cases:
@@ -274,7 +287,7 @@ def periode_autour(repas: dict[str, dict], cle: str) -> tuple[str, int]:
         if not any(calendrier.prevu(repas.get(f"{avant}:{m}")) for m in calendrier.MOMENTS):
             break
         debut = avant
-    return debut, JOURS_DEFAUT
+    return debut, JOURS_SEMAINE
 
 
 async def autre(cle: str, du: str = "", nb: int = 0) -> tuple[dict, str]:
@@ -287,8 +300,8 @@ async def autre(cle: str, du: str = "", nb: int = 0) -> tuple[dict, str]:
         if r["reste_de"] or not calendrier.convives(r) or horloge.passe(*calendrier.jour_moment(cle)):
             return {"error": "Ce repas ne peut pas être changé."}
         d, n = (du, nb) if du else periode_autour(repas, cle)
-        jours = jours_de(d, n)
-        ctx = await contexte(f, d, n, repas)
+        jours = fenetre(repas, d, n)
+        ctx = {**await contexte(f, d, n, repas), "nb_jours": len(jours)}
         c = case(repas, cle, ctx)
         actuels = {p["id"] for p in r["plats"]}
         fixes = [x for x in assiettes(repas, jours, fiches, sauf={cle}, restes=False) if x]

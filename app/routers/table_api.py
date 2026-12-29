@@ -27,24 +27,26 @@ async def _livre_lisible() -> bool:
 
 @router.post("/api/repas/{cle}/presence")
 async def presence(cle: str, request: Request):
-    """Qui mange : {"personne": id, "la": bool}, ou {"invites": 1 ou -1}. Un geste
-    à la fois : deux appuis rapides, ou deux téléphones, ne s'effacent pas."""
+    """Combien à table : {"plus": 1 ou -1}, ou qui : {"personne": id, "la": bool}. Un
+    geste à la fois : deux appuis rapides, ou deux téléphones, ne s'effacent pas."""
     cle, corps = calendrier.lire_cle(cle), await lire_json(request)
     if not cle:
         return erreur(INTROUVABLE, 404)
     if horloge.passe(*calendrier.jour_moment(cle)):
         return erreur("Ce repas est passé.", 409)
     f = await foyer.charger()
-    qui, plus = corps.get("personne"), corps.get("invites", 0)
+    qui, plus = corps.get("personne"), corps.get("plus", 0)
     ids = [p["id"] for p in f["personnes"]]
     if (qui is not None and qui not in ids) or plus not in (-1, 0, 1):
         return erreur("Présences invalides")
 
     def fn(repas: dict) -> None:
         r = semaine.place(repas, f, cle)
-        la = set(r["personnes"]) - {qui} | ({qui} if corps.get("la") is True else set())
-        r.update(personnes=[i for i in ids if i in la] if qui else r["personnes"],
-                 invites=max(0, min(foyer.INVITES_MAX, r["invites"] + plus)))
+        if qui:
+            la = set(r["personnes"]) - {qui} | ({qui} if corps.get("la") is True else set())
+            r["personnes"] = [i for i in ids if i in la]
+        elif plus:
+            foyer.compter(r, ids, plus)
 
     return _rendre(*await calendrier.modifier(fn, cle[:10]))
 
@@ -157,6 +159,23 @@ async def preparer(request: Request):
     return _rendre(res, jeton if corps.get("tout") is True else "", message)
 
 
+@router.post("/api/preparer/periode")
+async def periode(request: Request):
+    """D'une course à l'autre : {"du": jour des courses, "jusqu": celui des suivantes}."""
+    corps = await lire_json(request)
+    debut, fin = calendrier.lire_jour(corps.get("du")), calendrier.lire_jour(corps.get("jusqu"))
+    if not debut or not fin or debut < horloge.aujourdhui() or not 0 < (fin - debut).days <= semaine.JOURS_MAX:
+        return erreur(f"Les prochaines courses viennent après, dans {semaine.JOURS_MAX} jours au plus.")
+    d, n = semaine.bornes(debut.isoformat(), (fin - debut).days)
+    async with calendrier.verrou():
+        ouverts = {p["date"] for p in await passages.lire(d) if not p["appoint"]}
+        # Déjà un jour de courses : ceux ajoutés ensuite restent. Sinon, les courses viennent ici.
+        jours = ouverts & set(semaine.jours_de(d, n)) if d in ouverts else {d}
+        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+        await passages.recalculer()
+    return {**_rendre(None), "aller": f"/preparer/semaine?du={d}&nb={n}"}
+
+
 @router.post("/api/preparer/courses")
 async def jour_de_courses(request: Request):
     """Met ou retire un jour de courses : {"du", "nb", "jour", "oui"}."""
@@ -176,7 +195,8 @@ async def jour_de_courses(request: Request):
 
 @router.post("/api/preparer/habitude")
 async def habitude(request: Request):
-    """Fait de cette période la semaine habituelle : présences et jours de courses."""
+    """Retient ces jours comme habitude : présences et jours de courses. Les autres
+    jours de la semaine gardent la leur."""
     corps = await lire_json(request)
     d, n, f, jours = await _periode(corps)
     repas = await calendrier.lire(d, calendrier.ajouter_jours(d, n - 1))
@@ -186,7 +206,8 @@ async def habitude(request: Request):
         for cle, r in repas.items():
             jour, moment = calendrier.jour_moment(cle)
             x["semaine"][f"{calendrier.lire_jour(jour).weekday()}:{moment}"] = list(r["personnes"])
-        x["courses"] = sorted({calendrier.lire_jour(j).weekday() for j in jours})
+        ici = {calendrier.lire_jour(j).weekday() for j in semaine.jours_de(d, n)}
+        x["courses"] = sorted(set(x["courses"] or []) - ici | {calendrier.lire_jour(j).weekday() for j in jours})
 
     await foyer.modifier(fn)
     return _rendre(None, message="C'est retenu pour les prochaines semaines.")

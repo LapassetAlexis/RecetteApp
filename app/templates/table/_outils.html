@@ -8,7 +8,11 @@
 
 {% macro prot(r) %}{% if r.etat in ('plat', 'reste') %}{% if r.proteines is not none %}<span class="pr">{{ r.proteines | round | int }}&nbsp;g de protéines</span>{% else %}<span class="et">protéines à vérifier</span>{% endif %}{% endif %}{% endmacro %}
 
-{% macro faces(r) %}{% for p in r.gens %}<i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i>{% endfor %}{% if r.invites %}<i class="av inv" aria-hidden="true">+{{ r.invites }}</i>{% endif %}{% if not r.nb %}personne{% endif %}{% endmacro %}
+{# Combien à table : − 3 +. `rester` : dans une feuille, qui reste ouverte. #}
+{% macro compteur(r, pre='', rester=false) %}{% set id = r.jour ~ '-' ~ r.moment %}<div class="compteur" role="group" aria-label="Personnes, {{ r.long }}">
+    <button type="button" id="{{ pre }}moins-{{ id }}" aria-label="Une personne de moins, {{ r.long }}" data-post="/api/repas/{{ r.cle }}/presence"{{ ' data-rester' if rester }} data-corps='{"plus": -1}'{% if r.passe or not r.nb %} disabled{% endif %}>−</button>
+    <output id="{{ pre }}nb-{{ id }}">{{ r.nb }}</output>
+    <button type="button" id="{{ pre }}plus-{{ id }}" aria-label="Une personne de plus, {{ r.long }}" data-post="/api/repas/{{ r.cle }}/presence"{{ ' data-rester' if rester }} data-corps='{"plus": 1}'{% if r.passe %} disabled{% endif %}>+</button></div>{% endmacro %}
 
 {% macro personnes(n) %}{{ n }} pers.{% endmacro %}
 
@@ -38,8 +42,8 @@
 </div>
 {% endmacro %}
 
-{% macro bilan(lignes) %}
-{% if lignes %}<section class="c" aria-label="Équilibre de la semaine"><dl class="bilan">{% for x in lignes %}<div{% if x.attention %} class="a"{% endif %}><dt>{{ x.titre }}</dt><dd>{{ x.texte }}</dd></div>{% endfor %}</dl></section>{% endif %}
+{% macro bilan(lignes, sur=0) %}
+{% if lignes %}<section class="c" aria-label="Équilibre de la semaine">{% if sur %}<p class="p">Sur {{ sur }} jours, avec ceux d'avant</p>{% endif %}<dl class="bilan">{% for x in lignes %}<div{% if x.attention %} class="a"{% endif %}><dt>{{ x.titre }}</dt><dd>{{ x.texte }}</dd></div>{% endfor %}</dl></section>{% endif %}
 {% endmacro %}
 
 {# Une case de la grille (ordinateur). #}

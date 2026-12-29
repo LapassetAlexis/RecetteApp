@@ -1,8 +1,8 @@
-<h2>Qui mange ?</h2><p class="p">{{ r.long | capitalize }}</p>
+{% import "table/_outils.html" as o with context %}
+<h2>Combien à table ?</h2><p class="p">{{ r.long | capitalize }}</p>
+{{ o.compteur(r, 'f', true) }}
+{% if personnes | length > 1 %}<p class="p">Si tu veux préciser qui :</p>{% endif %}
 <div class="qui" role="group" aria-label="Personnes à table">{% for p in personnes %}{% set la = p.id in presents %}
     <button type="button" id="la-{{ p.id }}" aria-pressed="{{ 'true' if la else 'false' }}" data-post="/api/repas/{{ r.cle }}/presence" data-rester data-corps='{{ {"personne": p.id, "la": not la} | tojson }}'><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i>{{ p.nom }}</button>{% endfor %}</div>
-<div class="act invites"><b>Invités : <span id="nb-invites">{{ r.invites }}</span></b>
-    <button type="button" class="b2" id="inv-moins" aria-label="Un invité de moins"{% if not r.invites %} disabled{% endif %} data-post="/api/repas/{{ r.cle }}/presence" data-rester data-corps='{"invites": -1}'>−</button>
-    <button type="button" class="b2" id="inv-plus" aria-label="Un invité de plus" data-post="/api/repas/{{ r.cle }}/presence" data-rester data-corps='{"invites": 1}'>+</button></div>
 {% if not r.nb %}<p class="p">Personne à table : rien n'est prévu ni acheté pour ce repas.</p>{% endif %}
 <div class="act"><button type="button" class="b" data-ferme>C'est bon</button></div>

@@ -129,6 +129,22 @@ def habitude(foyer: dict, jour: str, moment: str) -> dict:
     return {"personnes": list(foyer["semaine"][f"{date.fromisoformat(jour).weekday()}:{moment}"]), "invites": 0}
 
 
+def compter(repas: dict, ids: list[str], plus: int) -> None:
+    """Une personne de plus ou de moins à table. Le foyer d'abord, les invités
+    ensuite ; on retire dans l'ordre inverse."""
+    la = [i for i in ids if i in repas["personnes"]]
+    if plus > 0:
+        if absents := [i for i in ids if i not in la]:
+            la = [i for i in ids if i in la or i == absents[0]]
+        else:
+            repas["invites"] = min(INVITES_MAX, repas["invites"] + 1)
+    elif repas["invites"]:
+        repas["invites"] -= 1
+    else:
+        la = la[:-1]
+    repas["personnes"] = la
+
+
 # ── « Ne plus proposer » ────────────────────────────────────────────────
 
 

@@ -112,15 +112,15 @@ async def preparer_avis(request: Request, qui: str = "", jours: int = vues_repas
 async def preparer_semaine(request: Request, du: str = "", nb: str = ""):
     p = await vues_repas.preparer(du, nb)
     return page(request, "semaine", {**p, "etape": "semaine", "jours": vues_repas.jours(p, p["du"], p["nb"]),
-                                     "explique": vues_repas.explique_courses(p),
-                                     "min_jours": semaine.JOURS_MIN, "max_jours": semaine.JOURS_MAX})
+                                     "explique": vues_repas.explique_courses(p)})
 
 
 @router.get("/preparer/repas", response_class=HTMLResponse)
 async def preparer_repas(request: Request, du: str = "", nb: str = ""):
     p = await vues_repas.preparer(du, nb)
+    autour = semaine.fenetre(p["repas"], p["du"], p["nb"])
     return page(request, "propositions", {**p, "etape": "repas", "jours": vues_repas.jours(p, p["du"], p["nb"]),
-                                          "bilan": vues_repas.bilan(p, p["liste"])})
+                                          "bilan": vues_repas.bilan(p, autour), "bilan_jours": len(autour)})
 
 
 # ── Réglages ────────────────────────────────────────────────────────────

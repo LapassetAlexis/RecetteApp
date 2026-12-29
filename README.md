@@ -116,9 +116,11 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
 
 1. **Noter** les plats passés pas encore notés : *J'adore*, *Ça va*, *Pas pour
    moi*, *Pas fait*. Un geste par plat, et on peut passer.
-2. **Qui est là, et quand ?** On touche un repas pour changer les personnes ou
-   ajouter des invités, et 🛒 pour choisir les jours de courses (deux au départ).
-   **En faire notre semaine habituelle** retient ces choix.
+2. **Quels jours, et combien ?** On prépare les repas d'une course à la suivante :
+   le jour des courses, celui des prochaines, puis − / + pour le nombre de
+   personnes à chaque repas. 🛒 ajoute un jour de courses si besoin. L'équilibre
+   compte aussi les jours déjà prévus juste avant. **Retenir pour les prochaines
+   fois** garde ces choix comme habitude.
 3. **On mange quoi ?** La semaine est remplie. **Autre** change un seul plat, son
    nom ouvre le détail (choisir un plat précis, échanger, ne pas cuisiner).
    Tout est déjà enregistré : il n'y a rien à valider.
@@ -415,7 +417,7 @@ volume), `NOM_CONTENEUR`, `APP_PORT`, `RECETTEAPP_PUBLIC_URL` et une `SECRET_KEY
 à elle, et `MODE_ESSAI=1`. Les recettes se lisent, mais ne se modifient pas. Les
 avis et les repas saisis à l'essai restent dans sa base.
 
-De la 2.0.0 à la 2.1.0, rien à lancer : la base est mise à jour au démarrage et
+De la 2.0.0 aux versions suivantes, rien à lancer : la base est mise à jour au démarrage et
 garde ce qui a été saisi. Ne pas relancer `migrer_v2` sur une copie fraîche, elle
 n'aurait pas ces saisies.
 
