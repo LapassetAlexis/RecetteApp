@@ -1,7 +1,7 @@
 // « Faire un retour » (retours.js) : dans la barre du haut sur ordinateur, en
 // bulle au-dessus de ce qui est collé en bas sur mobile.
 (function () {
-    const BAS = ['.tabbar', '.build-actions', '.detail-actions', '.actionbar', '.rf-actions', '.cu-barre-action', '.bulk'];
+    const BAS = ['.tabbar', '.build-actions', '.detail-actions', '.actionbar', '.rf-actions', '.bulk'];
     const large = matchMedia('(min-width:768px)');
     const r = window.Retours.installer({
         version: document.currentScript.dataset.version,

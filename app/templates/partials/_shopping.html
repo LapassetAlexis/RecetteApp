@@ -11,13 +11,12 @@
                placeholder="Ajouter un article : 2 l lait, café…" aria-label="Ajouter un article à la liste">
         <button type="submit" class="btn btn-secondary">＋ Ajouter</button>
     </form>
-    {# Deux actions visibles : Partager, Courses U ; le reste dans « ⋯ ». #}
+    {# Une action visible : Partager ; le reste dans « ⋯ ». #}
     <div class="shop-tools">
         {# Partage possible dès qu'il y a une liste, même faite seulement d'articles manuels. #}
         <span class="shop-share" id="shop-share"{% if not (shop.genere or shop.articles) %} hidden{% endif %}>
             <button type="button" class="btn btn-secondary" id="btn-share" title="Lien de partage public : la personne qui le reçoit peut cocher les articles">🔗 Partager</button>
         </span>
-        <button type="button" class="btn btn-primary" id="btn-coursesu"{% if not shop.articles %} hidden{% endif %} title="Ouvre Courses U avec les articles pas encore cochés">🛒 Courses U</button>
         <div class="shop-menu-w">
             <button type="button" class="btn btn-icon" id="shop-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="shop-menu" aria-label="Autres actions sur la liste">⋯</button>
             <div class="menu" id="shop-menu" role="menu" hidden>

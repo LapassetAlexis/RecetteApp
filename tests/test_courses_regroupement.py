@@ -2,7 +2,6 @@
 
 import pytest
 
-from app.services.coursesu_liste import analyser_liste
 from app.services.shopping_list import apply_check, purge_orphans, set_masque, shopping_view
 from app.text_utils import round_for_shopping
 
@@ -89,10 +88,3 @@ def test_cocher_une_ligne_en_partie_prise_ne_change_pas_la_version():
     pris = shopping_view(_data(courses_checked=["tomate|"]))
     tout = shopping_view(_data(courses_checked=["tomate|", "tomate|masse"]))
     assert pris["version"] == tout["version"]
-
-
-@pytest.mark.parametrize("ligne,article,quantite", [
-    ("Oignon (3 + quelques rondelles)", "Oignon", 3), ("Basilic (quelques feuilles + 2 pot)", "Basilic", 2)])
-def test_courses_u_ignore_la_partie_non_chiffree(ligne, article, quantite):
-    a = analyser_liste(ligne)["articles"][0]
-    assert (a["article"], a["quantite"]) == (article, quantite)

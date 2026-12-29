@@ -34,7 +34,9 @@ PLANNING_COLUMNS = ("id", "week_start", "created_at", "saison", "nb_personnes",
 PLANNING_RECIPE_COLUMNS = ("notion_id", "recipe_name", "repas_type", "jour", "moment")
 ENRICHED_COLUMNS = ("notion_id", "recipe_name", "ingredients", "cuisson_minutes", "saison",
                     "dernier_usage", "nutrition", "base_servings", "unite")
-# Courses U : {section exportée: (table, colonnes ; la première est la clé)}.
+# Courses U (automatisation retirée en 1.24.0) : plus lues ni remplies par l'app,
+# gardées telles quelles, export et restauration compris.
+# {section exportée: (table, colonnes ; la première est la clé)}.
 COURSESU_TABLES = {
     "produits": ("cu_produits", ("pid", "ean", "libelle", "marque", "format", "rayon", "prix", "unite_valeur",
                                  "unite_per", "frequence", "quantite_totale", "dernier_achat", "maj_le")),
@@ -124,7 +126,8 @@ class Database:
                     quand REAL NOT NULL
                 );
 
-                -- Courses U : produits déjà achetés (achats récents + commandes)
+                -- Courses U : tables inutilisées depuis la 1.24.0, gardées avec leurs
+                -- données. Produits déjà achetés (achats récents + commandes)
                 CREATE TABLE IF NOT EXISTS cu_produits (
                     pid TEXT PRIMARY KEY,
                     ean TEXT,

@@ -214,6 +214,12 @@ async def semaine_courante(vue: str = ""):
     return RedirectResponse(f"/planning/{pid}{suite}", status_code=303)
 
 
+@router.get("/coursesu")
+async def ancienne_page_courses_u():
+    """Page retirée en 1.24.0 : un ancien favori mène à la liste de courses."""
+    return RedirectResponse("/semaine?vue=courses", status_code=303)
+
+
 HISTORIQUE_PAGE = 20
 
 

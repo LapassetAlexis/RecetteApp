@@ -2,7 +2,7 @@
 Courses · Nutrition piloté par ?vue=, repas rangés par jour en mobile (jour
 courant en premier, jours passés repliés), un seul « ⋯ » par case, bouton
 « Cuisiner » du jour, liste de courses en une colonne avec « Déjà pris »,
-deux actions visibles et le pont « Courses U »."""
+une action visible, « Partager »."""
 
 import re
 from datetime import date, timedelta
@@ -134,9 +134,8 @@ def test_vue_courses_une_colonne_deja_pris_et_compteur(mobile: Page, server):
     assert min(b["height"] for b in boites) >= 52
     assert len({round(b["x"]) for b in boites}) == 1          # une seule colonne
     expect(mobile.locator("#shop-rest")).to_have_text(str(n))
-    # Deux actions visibles, le reste dans « ⋯ ».
+    # Une action visible, le reste dans « ⋯ ».
     expect(mobile.locator("#btn-share")).to_be_visible()
-    expect(mobile.locator("#btn-coursesu")).to_be_visible()
     for b in ("#btn-copy", "#btn-print", "#btn-regen", "#btn-placard"):
         expect(mobile.locator(b)).to_be_hidden()
     mobile.locator("#shop-menu-btn").click()
@@ -164,23 +163,6 @@ def test_vue_courses_une_colonne_deja_pris_et_compteur(mobile: Page, server):
     mobile.reload()
     expect(mobile.locator(f'#shop-pris-g .shop-i[data-item="{cle}"]')).to_have_count(1)
     pas_de_defilement_horizontal(mobile)
-
-
-def test_commander_sur_courses_u_prerempli_sans_les_coches(mobile: Page, server):
-    pid = _semaine_avec_liste(mobile, server, date(2026, 10, 19))
-    mobile.goto(f"{server}/planning/{pid}?vue=courses")
-    ligne = mobile.locator("#shop-g .shop-rayon .shop-i").filter(has_text="Thym")
-    with mobile.expect_response(lambda r: "/api/shopping-check/" in r.url):
-        ligne.locator(".shop-c").check()
-    mobile.locator("#btn-coursesu").click()
-    expect(mobile).to_have_url(re.compile(r"/coursesu$"))
-    texte = mobile.locator("#cu-liste").input_value()
-    assert all(lg.startswith("- ") for lg in texte.splitlines()), texte
-    assert "Thym" not in texte                                # coché : déjà pris
-    assert "—" not in texte                                   # pas de titres de rayon
-    assert "Repas libres" not in texte
-    # Lu une seule fois : un rechargement repart d'une liste vide.
-    assert mobile.evaluate("sessionStorage.getItem('cu-liste')") is None
 
 
 def test_vue_nutrition_sans_defilement_horizontal(mobile: Page, server):
@@ -220,6 +202,6 @@ def test_courses_mobile_message_au_dessus_des_onglets(mobile: Page, server, larg
     mobile.locator(".toast").evaluate("t => Promise.all(t.getAnimations().map(a => a.finished))")
     toast, onglets = mobile.locator(".toast").bounding_box(), mobile.locator(".tabbar").bounding_box()
     assert toast["y"] + toast["height"] <= onglets["y"]
-    hauteurs = [mobile.locator(s).bounding_box() for s in ("#btn-share", "#btn-coursesu", "#shop-menu-btn")]
+    hauteurs = [mobile.locator(s).bounding_box() for s in ("#btn-share", "#shop-menu-btn")]
     assert max(h["y"] for h in hauteurs) < min(h["y"] + h["height"] for h in hauteurs)
     assert max(h["height"] for h in hauteurs) <= 52

@@ -500,7 +500,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 
 /* ══ Composants de base (rapport UX, section 4) ══════════════════════════ */
 
-/* Pastille : 13 px gras. Remplacera .chip-*, .cu-st-*, .nutri-tag, .meal-warn. */
+/* Pastille : 13 px gras. Remplacera .chip-*, .nutri-tag, .meal-warn. */
 .badge { display:inline-flex; align-items:center; gap:var(--sp-1); padding:2px 8px; border-radius:var(--r-pill); font-size:var(--fs-xs); font-weight:700; line-height:1.5; white-space:nowrap; background:var(--surface-2); color:var(--text-2); }
 .badge-neutral { background:var(--surface-2); color:var(--text-2); }
 .badge-ok { background:var(--ok-soft); color:var(--ok); }
@@ -618,7 +618,7 @@ a.meal-warn:hover { background:#f9e0c4; }
 .rendement .rd-opt small { display:inline; }
 .hist-actions > .btn { margin-top:0; }
 /* Barre d'actions collée en bas : le message passe au-dessus d'elle aussi. */
-body:has(.build-actions, .detail-actions, .actionbar, .rf-actions, .cu-barre-action:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 84px); }
+body:has(.build-actions, .detail-actions, .actionbar, .rf-actions) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 84px); }
 body:has(#plan-modal:not([hidden])) .toast-zone { bottom:calc(var(--tabbar-h, 0px) + 16px); }
 /* Feuille ouverte en bas : le message (7 s avec « Annuler ») ne couvre pas ses boutons. */
 body:has(.sheet:not([hidden])) .toast-zone { bottom:auto; top:16px; }

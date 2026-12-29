@@ -47,11 +47,6 @@ class Settings:
         default_factory=lambda: os.getenv("RECETTEAPP_PUBLIC_URL", "https://agonerecettes.duckdns.org").rstrip("/")
     )
 
-    # Courses U : serveur MCP magasins-u (réseau local uniquement, jamais
-    # exposé sur Internet) et son jeton. Vides = page Courses U inactive.
-    coursesu_mcp_url: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_URL", "").strip())
-    coursesu_mcp_token: str = field(default_factory=lambda: os.getenv("COURSESU_MCP_TOKEN", "").strip())
-
     # Relais (Caddy) dont les en-têtes « vraie adresse » et « https » sont crus,
     # cf. `app.relais`. Vides = en-têtes ignorés.
     relais_cle: str = field(default_factory=lambda: os.getenv("RELAIS_CLE", "").strip())
@@ -61,9 +56,8 @@ class Settings:
     retours_url: str = field(default_factory=lambda: os.getenv("RETOURS_URL", "").strip())
     retours_cle: str = field(default_factory=lambda: os.getenv("RETOURS_CLE", "").strip())
 
-    # DeepSeek : seule IA de l'app (import/enrichissement des recettes, choix
-    # du produit Courses U). Vide = pas d'IA : import par JSON-LD seulement,
-    # l'article Courses U reste « À choisir ».
+    # DeepSeek : seule IA de l'app (import/enrichissement des recettes).
+    # Vide = pas d'IA : import par JSON-LD seulement.
     deepseek_api_key: str = field(default_factory=lambda: os.getenv("DEEPSEEK_API_KEY", "").strip())
     deepseek_base_url: str = field(
         default_factory=lambda: os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")

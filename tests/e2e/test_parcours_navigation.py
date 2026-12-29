@@ -1,6 +1,6 @@
 """Navigation (rapport UX, lot 2) : en 390 px, onglets fixes en bas
 (Accueil, Semaine, Recettes, Courses, Plus) et feuille « Plus » ; à partir de 768 px,
-barre du haut « Aujourd'hui · Cette semaine · Planifier · Recettes · Courses U ·
+barre du haut « Aujourd'hui · Cette semaine · Planifier · Recettes ·
 Historique » + menu « ⋯ ». « Cette semaine » mène au planning en cours ;
 bandeau de la page « Données » sans auth."""
 
@@ -45,7 +45,7 @@ def test_cette_semaine_depuis_le_menu(page: Page, server):
 def test_ordre_du_menu_ordinateur_et_menu_plus(page: Page, server):
     page.goto(server + "/recettes")
     liens = page.locator(".nav-links a")
-    expect(liens).to_have_text(["Aujourd'hui", "Cette semaine", "Planifier", "Recettes", "Courses U", "Historique"])
+    expect(liens).to_have_text(["Aujourd'hui", "Cette semaine", "Planifier", "Recettes", "Historique"])
     expect(page.locator(".tabbar")).to_be_hidden()
     plus = page.locator(".nav-links .nav-more")
     plus.click()
@@ -86,7 +86,7 @@ def _onglets(page: Page) -> dict:
     }""")
 
 
-@pytest.mark.parametrize("chemin", ["/", "/planifier", "/historique", "/admin", "/recettes", "/coursesu"])
+@pytest.mark.parametrize("chemin", ["/", "/planifier", "/historique", "/admin", "/recettes"])
 def test_onglets_du_bas_en_mobile(mobile: Page, server, chemin):
     mobile.goto(server + chemin)
     expect(mobile.locator(".tabbar")).to_be_visible()
@@ -148,6 +148,15 @@ def test_cette_semaine_en_mobile(mobile: Page, server):
         .map(l => { const b = l.getBoundingClientRect(); return Math.min(b.width, b.height); })""")
     assert tailles and min(tailles) >= 44, tailles
     pas_de_defilement_horizontal(mobile)
+
+
+def test_ancienne_adresse_courses_u_mene_a_la_liste(mobile: Page, server):
+    pid = _planning_du_jour(mobile, server)
+    mobile.goto(server + "/coursesu")
+    expect(mobile).to_have_url(re.compile(rf"/planning/{pid}\?vue=courses$"))
+    expect(mobile.locator("#shop-card")).to_be_visible()
+    expect(mobile.locator(".tabbar a[aria-current=page]")).to_contain_text("Courses")
+    expect(mobile.get_by_text("Courses U")).to_have_count(0)
 
 
 def test_onglet_courses_ouvre_la_liste(mobile: Page, server):

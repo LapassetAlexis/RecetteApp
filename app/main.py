@@ -28,7 +28,6 @@ from app.routers import (
     compte,
     construire,
     courses,
-    coursesu,
     cuisine,
     pages,
     partage,
@@ -160,5 +159,5 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 for _router in (pages.router, planning.router, construire.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
-                coursesu.router, propositions.router, partage.router, retours.router, compte.router):
+                propositions.router, partage.router, retours.router, compte.router):
     app.include_router(_router)

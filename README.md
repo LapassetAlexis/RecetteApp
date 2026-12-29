@@ -34,7 +34,7 @@ il ne choisit pas les repas.
 
 - Docker et Docker Compose
 - Une intégration Notion ayant accès à la base de recettes
-- Pour l'import de recettes (et Courses U) : une clé API DeepSeek
+- Pour l'import de recettes : une clé API DeepSeek
 
 ### Installation
 
@@ -307,52 +307,6 @@ qui crée la page dans Notion.
 
 ---
 
-### 9. Courses U (`/coursesu`)
-
-Remplit le panier du drive Courses U à partir d'une liste, par le serveur MCP
-[magasins-u-mcp-server](https://github.com/Cohozen/magasins-u-mcp-server) qui
-tourne sur le réseau local (vrai navigateur, connexion faite à la main par
-noVNC, 3 à 8 s entre deux requêtes au site). RecetteApp ne connaît ni
-identifiant ni mot de passe, ne passe aucune commande et ne réserve aucun
-créneau.
-
-1. **Importer l'historique** : achats récents et lignes des commandes pas
-   encore lues (quantité tirée du badge « Qté : n »). Par produit : EAN,
-   libellé, marque, format, rayon, fréquence et dernier achat.
-2. **Coller la liste** : un article par ligne, quantité optionnelle
-   (« 2 lait », « lait x2 », « Carotte (6) », « Brocolis (150 g) »,
-   « Concentré de tomates (2 boîte) »). La liste du planning se colle telle
-   quelle : titres de rayon (« — Fruits & légumes — », lignes finissant par
-   « : ») ignorés, le rayon restant affiché ; repas sans ingrédients
-   (« Soupe (dimanche soir) », lignes sous « Repas … ») mis à part, jamais
-   cherchés.
-3. **Trouver les produits** : article déjà connu → produit retenu la dernière
-   fois (« Repris »). Sinon : produits déjà achetés qui ressemblent (le nom
-   principal de l'article doit être celui du produit : « Poivron rouge » ne
-   donne pas « Oignon rouge », « Tomates » pas « Purée de tomates »), puis
-   recherche Courses U ; l'IA (DeepSeek) choisit seulement si elle est sûre,
-   sinon la ligne reste « À choisir ». Un équivalent en promo (même rayon fin,
-   format proche, au moins 15 % moins cher au kg / L une fois l'offre
-   décodée : « 20% EN € », « 2+1 OFFERT », « -80% SUR LE 2ÈME »…) est proposé
-   (« Promo plus intéressante »).
-4. **Valider** : changer le produit, la quantité, décocher une ligne. Les
-   choix sont retenus pour la prochaine fois. La liste déroulante va du moins
-   cher au plus cher au kg / L (puis à la pièce, puis sans prix unitaire),
-   prix au kg affiché, ★ pour un produit déjà acheté. La quantité suit le
-   conditionnement du produit choisi, arrondie au supérieur, avec le calcul
-   affiché (« 6 carotte ≈ 900 g → 1 × 2 kg ») : poids moyen par pièce des
-   fruits et légumes courants (`POIDS_PIECE` dans `coursesu_liste.py`),
-   contenance lue dans le format ou déduite du prix et du prix au kg.
-5. **Remplir le panier** : seules les lignes cochées avec un produit sont
-   ajoutées (en plus de ce que contient déjà le panier), puis le panier réel
-   est relu : compte rendu des ajouts et des échecs (indisponible, quantité
-   limitée). Le créneau et la validation se font sur coursesu.com.
-   Un remplissage interrompu puis relancé dans les 3 jours n'ajoute que ce qui
-   manque, d'après le panier réel.
-
-Session Courses U expirée : la page l'indique avec le lien noVNC local où se
-reconnecter ; rien ne se reconnecte tout seul.
-
 ## 💾 Données (`/admin`)
 
 Les recettes vivent dans Notion, mais les plannings, listes de courses,
@@ -360,8 +314,7 @@ ingrédients structurés et réglages du foyer n'existent que dans la base SQLit
 du volume `/data`. La page **Données** (lien en pied de page, protégée par la
 connexion quand elle est active) permet de :
 
-- **Exporter** toute la base locale, correspondances Courses U comprises, dans
-  un fichier JSON ;
+- **Exporter** toute la base locale dans un fichier JSON ;
 - **Importer** un tel fichier, en **fusion** ou en **remplacement** : le
   fichier est d'abord validé et un récapitulatif est affiché ; rien n'est écrit
   avant la confirmation, puis tout s'applique en une seule transaction (20 Mo
@@ -462,9 +415,8 @@ normalement mais sans mode hors ligne.
 ### IA (DeepSeek)
 
 Utilisée pour l'import et l'enrichissement des recettes (repli quand la page
-n'a pas de données structurées, texte collé, classement) et pour choisir un
-produit Courses U. Un seul fournisseur : DeepSeek (API compatible OpenAI),
-`DEEPSEEK_API_KEY` + `DEEPSEEK_MODEL`. Chaque appel est retenté sur les
+n'a pas de données structurées, texte collé, classement). Un seul
+fournisseur : DeepSeek (API compatible OpenAI), `DEEPSEEK_API_KEY` + `DEEPSEEK_MODEL`. Chaque appel est retenté sur les
 erreurs transitoires (timeout, 429, 5xx). Sans clé, l'import marche encore
 pour les sites à données structurées (JSON-LD) ; le reste se saisit à la main.
 
@@ -481,9 +433,7 @@ pour les sites à données structurées (JSON-LD) ; le reste se saisit à la mai
 | `DATABASE_PATH` | `/data/app_recettes.db` | Fichier SQLite |
 | `RECETTEAPP_API_KEY` | — | Clé partagée de l'[API pont](#-api-pont-muscuapp). Vide = API désactivée |
 | `RECETTEAPP_PUBLIC_URL` | `https://agonerecettes.duckdns.org` | Adresse publique, pour les liens de l'API pont et le retour du [compte commun](#entrer-avec-mon-compte-pocket-id) |
-| `COURSESU_MCP_URL` | — | Adresse locale du serveur MCP Courses U (`http://<ip>:<port>/mcp`). Vide = page `/coursesu` inactive |
-| `COURSESU_MCP_TOKEN` | — | Jeton du serveur MCP Courses U (son `MCP_TOKEN`) |
-| `DEEPSEEK_API_KEY` | — | Clé DeepSeek : import/enrichissement des recettes et choix d'un produit Courses U. Vide = pas d'IA |
+| `DEEPSEEK_API_KEY` | — | Clé DeepSeek : import/enrichissement des recettes. Vide = pas d'IA |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | Modèle DeepSeek |
 | `RELAIS_CLE` | — | Clé que le relais (Caddy) joint à chaque visite, cf. [Derrière un relais](#derrière-un-relais-caddy). Vide = clé non exigée |
 | `RELAIS_ADRESSES` | — | Adresses du relais, séparées par des virgules (IP, plage, ou `passerelle`). Vide = adresse non exigée |
@@ -707,7 +657,6 @@ RecetteApp/
 │   │   ├── cuisine.py           # Mode cuisine
 │   │   ├── catalogue.py         # Catalogue JSON du sélecteur
 │   │   ├── admin.py             # Page « Données » : export, import, réhydratation
-│   │   ├── coursesu.py          # Courses U : liste préparée, recherche, remplissage du panier
 │   │   ├── pont.py              # API pont serveur à serveur (MuscuApp), clé partagée
 │   │   ├── compte.py            # Entrer par le compte commun, « Déconnecter partout »
 │   │   ├── retours.py           # « Faire un retour »
@@ -735,7 +684,6 @@ RecetteApp/
 │   │   ├── retours_envoi.py     # Envoi des retours, file d'attente (composant commun, copié tel quel)
 │   │   ├── recettes.py          # Recettes : détail, étapes, import
 │   │   ├── enrichissement.py    # Enrichissement d'une recette par le LLM
-│   │   ├── coursesu*.py         # Courses U : client MCP, liste, historique, remplissage du panier
 │   │   ├── nutrition_week.py    # Nutrition de la semaine
 │   │   ├── pont.py              # API pont : fiches, recherche tolérante, import idempotent
 │   │   ├── pont_ingredients.py  # API pont : ingrédients d'une ou plusieurs recettes
@@ -837,7 +785,10 @@ manquent ; une propriété absente donne une valeur vide sans bloquer l'app.
 - **`planning_recipes`** : recettes utilisées par chaque planning
 - **`enriched_recipes`** : cache des ingrédients, portions et nutrition par recette
 - **`app_prefs`** : réglages du foyer, dont le placard ; recettes
-  partagées, dernières suppressions, remplissage Courses U en cours
+  partagées, dernières suppressions
+- **`cu_produits`**, **`cu_commandes`**, **`cu_correspondances`** : données de
+  l'ancienne automatisation Courses U, retirée en 1.24.0. L'app ne s'en sert plus ;
+  elles restent en base et dans les sauvegardes
 - **`coupures`** : date du dernier « Déconnecter partout » ; absente des sauvegardes
 
 ---
