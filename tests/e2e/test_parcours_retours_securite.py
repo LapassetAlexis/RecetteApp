@@ -83,7 +83,7 @@ def test_toutes_les_pages_sans_refus_de_la_politique(browser: Browser, page: Pag
         p.route("https://images.example.org/**", lambda r: r.fulfill(body=PNG, content_type="image/png"))
         for chemin in ("/", f"/planning/{pid}", f"/planning/{pid}?vue=courses", f"/planning/{pid}?vue=nutrition",
                        "/planifier", "/habitudes", "/recettes", "/recette/c1", "/recette/c1/cuisine",
-                       "/recette/c1/enrichir", "/ajouter", "/coursesu", "/historique", "/admin",
+                       "/recette/c1/enrichir", "/ajouter", "/historique", "/admin",
                        liste, lien, "/static/offline.html"):
             assert p.goto(server + chemin).ok, chemin
             p.evaluate("""() => new Promise((ok, non) => { const i = new Image(); i.onload = ok;

@@ -21,16 +21,13 @@ services:
       # API pont serveur à serveur (MuscuApp) : vide = désactivée
       RECETTEAPP_API_KEY: "${RECETTEAPP_API_KEY:-}"
       RECETTEAPP_PUBLIC_URL: "${RECETTEAPP_PUBLIC_URL:-https://agonerecettes.duckdns.org}"
-      # Courses U : serveur MCP du réseau local (vide = page /coursesu inactive)
-      COURSESU_MCP_URL: "${COURSESU_MCP_URL:-}"
-      COURSESU_MCP_TOKEN: "${COURSESU_MCP_TOKEN:-}"
       # Relais (Caddy) dont la vraie adresse du visiteur et le https sont crus : cf. README
       RELAIS_CLE: "${RELAIS_CLE:-}"
       RELAIS_ADRESSES: "${RELAIS_ADRESSES:-}"
       # « Faire un retour » : vide = pas de bouton
       RETOURS_URL: "${RETOURS_URL:-}"
       RETOURS_CLE: "${RETOURS_CLE:-}"
-      # IA (import de recettes, choix des articles Courses U) : vide = pas d'IA
+      # IA (import de recettes) : vide = pas d'IA
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       DEEPSEEK_MODEL: "${DEEPSEEK_MODEL:-deepseek-flash}"
     # Le serveur joint le service de comptes par Caddy, sur cette machine, sans sortir par la box.

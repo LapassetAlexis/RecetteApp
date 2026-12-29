@@ -11,7 +11,6 @@ import pytest
 
 import app.main as main
 from app.services import unites
-from app.services.coursesu_liste import analyser_liste, convertir_quantite
 from app.services.nutrition_week import _week_nutrition
 from app.services.planning_builder import builder_from_plats, parse_builder_meals
 from app.text_utils import merge_ingredients, normalize_cached_ingredient, parse_ingredient_line
@@ -131,12 +130,6 @@ def test_fusion_sachet_paquet_et_ligne_sans_quantite():
         ("fromages à pizza", "2", "paquet", ["A", "B"]),
         ("Sauce tomate", "150", "g", ["A", "B"]),
     ]
-
-
-def test_courses_u_deux_sachets_donnent_deux_sachets():
-    a = analyser_liste("fromages à pizza (2 sachets)")["articles"][0]
-    assert a["quantite"] == 2 and a["besoin"]["unite"] == "cond"
-    assert convertir_quantite(a["article"], a["besoin"], {"name": "Fromage râpé 200g"})["quantite"] == 2
 
 
 # ── Fonctions pures ──────────────────────────────────────────────────────

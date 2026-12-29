@@ -785,7 +785,7 @@ class LLMClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": False,
-            # Sans raisonnement (comme Courses U) : sinon les jetons de réflexion
+            # Sans raisonnement : sinon les jetons de réflexion
             # mangent `max_tokens` et la réponse arrive vide (petits appels).
             "thinking": {"type": "disabled"},
         }

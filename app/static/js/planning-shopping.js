@@ -102,7 +102,6 @@
         const compte = document.querySelector('.shop-compte');
         if (compte) compte.hidden = total === 0;
         if ($('shop-rest-l')) $('shop-rest-l').textContent = restants > 1 ? 'restants' : 'restant';
-        if ($('btn-coursesu')) $('btn-coursesu').hidden = restants === 0;
     }
     // Remet à leur place les articles dont l'état a changé ; `ranger` : descend
     // aussi les articles cochés.
@@ -315,15 +314,13 @@
         const q = l.querySelector('small')?.textContent.trim();
         return `- ${l.querySelector('.shop-nom').textContent.trim()}${q ? ` (${q})` : ''}`;
     };
-    // Repas sans recette à part, en tête : Courses U les montre sans les chercher.
+    // Repas sans recette à part, en tête de la copie.
     function repasSansRecette() {
         const l = [...document.querySelectorAll('#shop-g .shop-rayon .shop-libre')].filter(x => !x.querySelector('.shop-c').checked);
         return l.length ? ['📝 Repas sans recette (à acheter) :', ...l.map(ligneTexte), ''] : [];
     }
     // Articles NON cochés, rangés par rayon (« — Rayon — » puis « - Nom (qté) »).
-    // Sans titres (titres=false) : format remis à Courses U, « - nom (quantité
-    // unité) » que parse_liste convertit selon le conditionnement.
-    function lignesParRayon(titres = true) {
+    function lignesParRayon() {
         const lines = [];
         document.querySelectorAll('#shop-g .shop-rayon').forEach(sec => {
             const items = [];
@@ -332,20 +329,10 @@
                 items.push(ligneTexte(l));
             });
             if (!items.length) return;   // rayon entièrement coché → omis
-            if (titres) lines.push(`\n— ${sec.dataset.rayon} —`);
+            lines.push(`\n— ${sec.dataset.rayon} —`);
             lines.push(...items);
         });
         return lines;
-    }
-
-    // ── Vers Courses U : articles non cochés, repas sans recette à part ─────
-    function commanderCoursesU() {
-        const texte = [...repasSansRecette(), ...lignesParRayon(false)].join('\n').trim();
-        if (!texte) { toast('Plus rien à acheter : tout est coché', 'info'); return; }
-        try { sessionStorage.setItem('cu-liste', texte); }
-        catch (e) { toast('Impossible de préparer la liste', 'error'); return; }
-        window.navStart?.();
-        location.href = '/coursesu';
     }
 
     // ── Génération / régénération de la liste ───────────────────────────
@@ -417,7 +404,6 @@
     flushQueue();  // rejoue les changements offline en attente
     $('shop-add')?.addEventListener('submit', addExtra);
     $('btn-copy')?.addEventListener('click', copyShop);
-    $('btn-coursesu')?.addEventListener('click', commanderCoursesU);
     $('btn-share')?.addEventListener('click', partagerListe);
     $('btn-unshare')?.addEventListener('click', revoquerLien);
     $('btn-placard')?.addEventListener('click', openPlacard);

@@ -25,7 +25,6 @@
     {%- elif path == '/' -%}{% set actif = 'accueil' %}
     {%- elif path == '/planifier' or path == '/habitudes' -%}{% set actif = 'planifier' %}
     {%- elif path.startswith('/recette') or path == '/ajouter' -%}{% set actif = 'recettes' %}
-    {%- elif path.startswith('/coursesu') -%}{% set actif = 'coursesu' %}
     {%- elif path.startswith('/historique') or path.startswith('/planning') -%}{% set actif = 'historique' %}
     {%- elif path.startswith('/admin') -%}{% set actif = 'admin' %}
     {%- else -%}{% set actif = '' %}{%- endif %}
@@ -41,7 +40,6 @@
                 {{ lien('/semaine', 'semaine', 'Cette semaine', 'Planning de la semaine en cours') }}
                 {{ lien('/planifier', 'planifier', 'Planifier') }}
                 {{ lien('/recettes', 'recettes', 'Recettes') }}
-                {{ lien('/coursesu', 'coursesu', 'Courses U', 'Remplir le panier Courses U depuis une liste') }}
                 {{ lien('/historique', 'historique', 'Historique') }}
                 <button type="button" class="nav-more{% if actif == 'admin' %} active{% endif %}" data-nav-plus aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-plus" aria-label="Plus : ajouter une recette, données, déconnexion">⋯</button>
             </div>
@@ -53,7 +51,7 @@
         <a href="/" class="tab"{% if actif == 'accueil' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🍽️</span><span class="tab-l">Accueil</span></a>
         <a href="/semaine" class="tab"{% if actif == 'semaine' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📅</span><span class="tab-l">Semaine</span></a>
         <a href="/recettes" class="tab"{% if actif == 'recettes' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">📖</span><span class="tab-l">Recettes</span></a>
-        <a href="/semaine?vue=courses" class="tab"{% if actif in ('courses', 'coursesu') %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🛒</span><span class="tab-l">Courses</span></a>
+        <a href="/semaine?vue=courses" class="tab"{% if actif == 'courses' %} aria-current="page"{% endif %}><span class="tab-i" aria-hidden="true">🛒</span><span class="tab-l">Courses</span></a>
         <button type="button" class="tab{% if actif in ('planifier', 'historique', 'admin') %} tab-on{% endif %}" data-nav-plus aria-haspopup="dialog" aria-expanded="false" aria-controls="nav-plus"><span class="tab-i" aria-hidden="true">☰</span><span class="tab-l">Plus</span></button>
     </nav>
     {#- « Plus » : feuille en bas sur mobile, menu sous « ⋯ » sur ordinateur. -#}

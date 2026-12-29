@@ -1,5 +1,5 @@
 """Défauts corrigés en 1.19.1 : créations Notion interrompues, enrichissement,
-import par URL, liste Courses U longue, cache des recettes. Aucun appel réseau."""
+import par URL, cache des recettes. Aucun appel réseau."""
 
 import asyncio
 import json
@@ -10,7 +10,6 @@ import pytest
 import app.llm_client as L
 import app.main as main
 from app.notion_client import NotionClient
-from app.services import coursesu
 from app.services.backup import ingredients_from_text
 from app.services.enrichissement import enrich_one
 from app.text_utils import parse_ingredient_line
@@ -138,25 +137,6 @@ def test_attente_imposee_par_l_ia_bornee(monkeypatch):
     with pytest.raises(L.LLMError):
         asyncio.run(llm._chat("s", "u"))
     assert attentes and max(attentes) <= 30
-
-
-# ── Courses U ────────────────────────────────────────────────────────────
-
-
-def test_liste_longue_aucun_article_perdu(monkeypatch):
-    """Au-delà de 40 articles, la fin de la liste disparaissait sans un mot."""
-    cherches = []
-
-    async def _cherche(article, quantite, *a):
-        cherches.append(article)
-        return {"article": article, "choix": {"pid": "1"}, "candidats": [{"pid": "1"}]}
-    monkeypatch.setattr(coursesu, "produits_connus", _async([]))
-    monkeypatch.setattr(coursesu, "rapprocher_article", _cherche)
-    liste = "\n".join(f"- article{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(45))
-    r = asyncio.run(coursesu.rapprocher({}, liste))
-    assert len(r["lignes"]) == 45
-    assert len(cherches) == 40                                   # pas de recherche en plus
-    assert all(lg["choix"] is None for lg in r["lignes"][40:])   # à choisir à la main
 
 
 # ── Cache des recettes ───────────────────────────────────────────────────
