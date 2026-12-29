@@ -38,6 +38,8 @@ def _fondre(membres: list[dict], lots: dict[str, int]) -> dict:
         "checked": not reste,
         "deja_pris": joindre([*(v["qte"] for v in pris), *(v["deja_pris"] for v in lignes)]),
         "recettes": list(dict.fromkeys(r for v in membres for r in v.get("recettes") or [])),
+        **({"pour": sorted({k for v in membres for k in v["pour"]})} if all("pour" in v for v in membres) else {}),
+        **next(({"reserve_qte": v["reserve_qte"]} for v in membres if v.get("reserve_qte")), {}),
     }
 
 

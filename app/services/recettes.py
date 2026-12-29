@@ -17,6 +17,7 @@ from app.config import (
     recipe_base,
     recipe_nature,
     recipe_types,
+    settings,
 )
 from app.deps import BASE_SERVINGS, db
 from app.nutrition import estimate_nutrition
@@ -202,6 +203,9 @@ def attach_usage(recettes: list[dict], usage: dict[str, dict]) -> None:
 async def recipe_usage() -> dict[str, dict]:
     """Usage de toutes les recettes, vide si la lecture échoue (best-effort)."""
     try:
+        if not settings.anciens_ecrans:
+            from app.services import calendrier
+            return await calendrier.usage()
         return await db.get_recipe_usage()
     except Exception as e:
         logger.warning(f"Lecture de l'usage des recettes échouée: {e}")

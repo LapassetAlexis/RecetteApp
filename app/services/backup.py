@@ -17,6 +17,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from app import calendrier_db
 from app.database import COURSESU_TABLES, Database
 from app.text_utils import clean_recipe_title, parse_ingredient_lines
 
@@ -151,6 +152,13 @@ def _check_coursesu(section: Any) -> dict[str, list[dict[str, Any]]] | None:
     return out
 
 
+def _check_calendrier(section: Any) -> dict[str, list[dict[str, Any]]] | None:
+    try:
+        return calendrier_db.verifier(section)
+    except ValueError as e:
+        raise BackupError(str(e)) from e
+
+
 def validate_backup(data: Any) -> dict[str, Any]:
     """Vérifie un contenu de sauvegarde et le renvoie normalisé.
 
@@ -180,6 +188,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
         "enriched": enriched,
         "prefs": prefs,
         "coursesu": _check_coursesu(data.get("coursesu")),
+        "calendrier": _check_calendrier(data.get("calendrier")),
     }
 
 
@@ -218,7 +227,7 @@ async def import_all(db: Database, data: Any, mode: str = "merge") -> dict[str, 
         await _retire_jetons_pris(db, clean["plannings"])
     return await db.restore_all(
         clean["plannings"], clean["enriched"], clean["prefs"], replace=(mode == "replace"),
-        coursesu=clean["coursesu"],
+        coursesu=clean["coursesu"], calendrier=clean["calendrier"],
     )
 
 

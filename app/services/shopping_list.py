@@ -259,11 +259,14 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
     # enregistrées avant cet arrondi (« 2,25 œufs » → 3).
     achat = round_for_shopping({**it, "quantite": it["encore"]} if en_plus else it)
     qte = fmt_quantite(achat.get("quantite"))
+    qte = f"{qte} {str(it.get('unite') or '').strip()}".strip() if qte else ""
+    if it.get("reserve_qte"):       # un même article pour un repas et pour la réserve (`services.passages`)
+        qte = f"{qte} + {it['reserve_qte']}" if qte else it["reserve_qte"]
     return {
         **it,
         "key": key,
         "rayon": rayon if rayon in RAYON_ORDER else "Autre",
-        "qte": f"{qte} {str(it.get('unite') or '').strip()}".strip() if qte else "",
+        "qte": qte,
         "checked": pris,
         "deja_pris": " ".join(fmt_quantite(x) for x in it["deja"] if x) if en_plus else "",
         "extra": extra,

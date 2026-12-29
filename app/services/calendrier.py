@@ -1,0 +1,232 @@
+"""Le calendrier des repas : une ligne par vraie date et par moment, sans
+« planning » autour. Un reste peut donc tomber dans la semaine suivante.
+
+Un repas :
+    personnes  identifiants de ceux qui mangent (cf. `foyer`)
+    invites    nombre d'invités en plus
+    plats      [{nom, id (Notion, vide si écrit à la main), acheter?}]
+    cotes      accompagnements, même forme
+    reste_de   « 2026-01-04:midi » : on mange ce qui a été cuisiné ce jour-là
+    duo        le même plat, prévu pour deux midis
+    raison     pourquoi ce plat ; choisi : par quelqu'un, pas par l'app
+    vus        plats déjà montrés par « Autre »
+
+Un reste n'a pas de plat à lui : il suit son repas d'origine, et ses parts sont
+achetées avec lui. Si l'origine disparaît, la place se libère (`relier`)."""
+
+import copy
+import secrets
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
+
+from app.deps import db
+from app.services import foyer, horloge, store
+
+MEMOIRE_JOURS = 10
+JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+        "novembre", "décembre")
+MOMENTS = foyer.MOMENTS
+
+
+# ── Dates ───────────────────────────────────────────────────────────────
+
+
+def lire_jour(valeur, defaut: date | None = None) -> date | None:
+    try:
+        return date.fromisoformat(str(valeur or ""))
+    except ValueError:
+        return defaut
+
+
+def lire_cle(valeur) -> str | None:
+    """« 2026-01-05:midi » si c'est bien un repas, None sinon."""
+    jour, _, moment = str(valeur or "").partition(":")
+    d = lire_jour(jour)
+    return f"{d.isoformat()}:{moment}" if d and moment in MOMENTS else None
+
+
+def jour_moment(cle: str) -> tuple[str, str]:
+    jour, _, moment = cle.partition(":")
+    return jour, moment
+
+
+def ajouter_jours(jour: str, n: int) -> str:
+    return (date.fromisoformat(jour) + timedelta(days=n)).isoformat()
+
+
+def _numero(d: date) -> str:
+    return "1er" if d.day == 1 else str(d.day)
+
+
+def jour_court(jour: str) -> str:
+    d = date.fromisoformat(jour)
+    return f"{JOURS[d.weekday()][:3]}. {_numero(d)}"
+
+
+def jour_long(jour: str, mois: bool = False) -> str:
+    d = date.fromisoformat(jour)
+    return f"{JOURS[d.weekday()]} {_numero(d)}" + (f" {MOIS[d.month - 1]}" if mois else "")
+
+
+def periode(du: str, au: str) -> str:
+    """« Du mardi 5 au lundi 11 janvier »."""
+    memes = du[:7] == au[:7]
+    return f"Du {jour_long(du, not memes)} au {jour_long(au, True)}"
+
+
+# ── Repas ───────────────────────────────────────────────────────────────
+
+
+def vide(personnes: list[str] | None = None, invites: int = 0) -> dict:
+    return {"personnes": list(personnes or []), "invites": invites, "plats": [], "cotes": [], "reste_de": "",
+            "duo": False, "raison": "", "choisi": False, "vus": []}
+
+
+def propres(lignes: dict[str, dict]) -> dict[str, dict]:
+    """Complète les champs absents, et les remet dans l'ordre du temps."""
+    return {k: {**vide(), **lignes[k]} for k in sorted(lignes)}     # « midi » passe avant « soir »
+
+
+def convives(r: dict) -> int:
+    return len(r["personnes"]) + max(0, int(r["invites"] or 0))
+
+
+def prevu(r: dict | None) -> bool:
+    return bool(r and (r["plats"] or r["reste_de"]))
+
+
+def suites(repas: dict[str, dict], cle: str) -> list[str]:
+    """Repas qui finissent les restes de `cle`."""
+    return [k for k, r in repas.items() if r["reste_de"] == cle]
+
+
+def parts(repas: dict[str, dict], cle: str) -> list[tuple[dict, int]]:
+    """[(plat ou accompagnement, parts à cuisiner)], restes compris. Plusieurs
+    plats : chacun nourrit une partie de la table."""
+    r = repas[cle]
+    total = convives(r) + sum(convives(repas[s]) for s in suites(repas, cle))
+    part = -(-total // len(r["plats"])) if r["plats"] else 0
+    return [*((p, part) for p in r["plats"]), *((c, total) for c in r["cotes"])]
+
+
+def refus(texte: str) -> dict:
+    """Un geste refusé pendant l'écriture : rien n'est enregistré, le texte s'affiche."""
+    return {"error": texte}
+
+
+def liberer(r: dict) -> None:
+    r.update(plats=[], cotes=[], reste_de="", duo=False, raison="", choisi=False, vus=[])
+
+
+def relier(repas: dict[str, dict]) -> None:
+    """Libère, EN PLACE, les restes dont l'origine n'existe plus : plat retiré,
+    repas passé après, ou devenu lui-même un reste. Personne à table : idem."""
+    for r in repas.values():
+        if prevu(r) and not convives(r):
+            liberer(r)
+    for k, r in repas.items():
+        if r["reste_de"]:
+            origine = repas.get(r["reste_de"])
+            if origine is None and r["reste_de"] < min(repas):
+                continue                    # plus vieux que ce qui est chargé
+            if not origine or not origine["plats"] or origine["reste_de"] or r["reste_de"] >= k:
+                liberer(r)
+
+
+def mettre(r: dict, plats: list[dict], cotes: list[dict] | None = None, raison: str = "",
+           choisi: bool = False) -> None:
+    r.update(plats=plats, cotes=cotes or [], reste_de="", duo=False, raison=raison, choisi=choisi)
+
+
+def echanger(repas: dict[str, dict], a: str, b: str) -> None:
+    """Échange deux repas. Les personnes à table restent à leur place ; les restes
+    suivent leur plat."""
+    champs = ("plats", "cotes", "reste_de", "duo", "raison", "choisi", "vus")
+    ra, rb = repas[a], repas[b]
+    for c in champs:
+        ra[c], rb[c] = rb[c], ra[c]
+    for k, r in repas.items():
+        if k not in (a, b) and r["reste_de"] in (a, b):
+            r["reste_de"] = b if r["reste_de"] == a else a
+
+
+# ── Écritures ───────────────────────────────────────────────────────────
+
+_annulations: dict[str, dict[str, dict | None]] = {}     # en mémoire : « Annuler » vaut quelques minutes
+_ANNULATIONS_MAX = 30
+
+
+async def lire(du: str = "", au: str = "9999") -> dict[str, dict]:
+    return propres(await db.lire_repas(du, au))
+
+
+@asynccontextmanager
+async def verrou():
+    """Une seule écriture du calendrier et des courses à la fois."""
+    async with store._lock("calendrier"):
+        yield
+
+
+async def modifier(fn, du: str = "") -> tuple[object, str]:
+    """Applique `fn(repas)` (synchrone ou non) au calendrier depuis `du`, enregistre ce
+    qui a changé et remet les courses d'accord. Renvoie (résultat, jeton « Annuler »).
+    Si `fn` renvoie {"error": …}, rien n'est écrit."""
+    from app.services import passages  # les courses dépendent du calendrier
+    depuis = min(du or "9999", (horloge.aujourdhui() - timedelta(days=MEMOIRE_JOURS)).isoformat())
+    async with verrou():
+        repas = propres(await db.lire_repas(depuis))
+        avant = copy.deepcopy(repas)
+        res = fn(repas)
+        if hasattr(res, "__await__"):
+            res = await res
+        if isinstance(res, dict) and res.get("error"):
+            return res, ""
+        relier(repas)
+        change = {k: r for k, r in repas.items() if avant.get(k) != r}
+        change |= {k: None for k in avant if k not in repas}
+        await db.ecrire_repas(change)
+        await passages.recalculer()
+    if not change:
+        return res, ""
+    jeton = secrets.token_urlsafe(8)
+    _annulations[jeton] = {k: avant.get(k) for k in change}
+    while len(_annulations) > _ANNULATIONS_MAX:
+        _annulations.pop(next(iter(_annulations)))
+    return res, jeton
+
+
+async def annuler(jeton: str) -> bool:
+    ancien = _annulations.pop(jeton, None)
+    if ancien is None:
+        return False
+
+    def fn(repas: dict[str, dict]) -> None:
+        for k, r in ancien.items():
+            if r is None:
+                repas.pop(k, None)
+            else:
+                repas[k] = r
+
+    await modifier(fn, min(ancien))
+    return True
+
+
+async def usage() -> dict[str, dict]:
+    """{id de recette: {count, last}} des repas passés ; un reste ne compte pas, un
+    repas « Pas fait » non plus."""
+    from app.services import avis
+    auj = horloge.aujourdhui().isoformat()
+    rates = avis.non_faits(await db.lire_avis())
+    out: dict[str, dict] = {}
+    for cle, r in propres(await db.lire_repas("", auj)).items():
+        for p in [] if r["reste_de"] else r["plats"] + r["cotes"]:
+            if p["id"] and (cle, p["id"]) not in rates:
+                u = out.setdefault(p["id"], {"count": 0, "last": ""})
+                u["count"], u["last"] = u["count"] + 1, max(u["last"], cle[:10])
+    return out
+
+
+def dernier_jour(repas: dict[str, dict], auj: str) -> str | None:
+    """Dernier jour où un plat est prévu ; un reste réservé plus loin ne compte pas."""
+    return max((jour_moment(k)[0] for k, r in repas.items() if r["plats"] and k >= auj), default=None)

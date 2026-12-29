@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.essai import verrou_notion
 from app.etapes import Ligne, nettoyer, nettoyer_textes
 
 logger = logging.getLogger(__name__)
@@ -110,7 +111,7 @@ class NotionClient:
         `asyncio.run`) : un client httpx ne survit pas à sa boucle."""
         loop = asyncio.get_running_loop()
         if self._client is None or self._client.is_closed or self._client_loop is not loop:
-            self._client = httpx.AsyncClient()
+            self._client = httpx.AsyncClient(event_hooks={"request": [verrou_notion]})
             self._client_loop = loop
         return self._client
 

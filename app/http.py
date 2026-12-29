@@ -5,6 +5,7 @@ un corps `{"error": "message lisible", "code"?: "..."}`. Jamais de 200 avec
 `error`, jamais le texte d'une exception (il va dans les logs) :
 
 - 400 : corps ou paramètres invalides ;
+- 403 : écriture coupée (version d'essai, `code` « essai ») ;
 - 404 : planning, recette ou article introuvable ;
 - 409 : repas modifié ailleurs entre-temps (`code` « conflit ») ;
 - 413 : corps trop volumineux ;
@@ -18,6 +19,8 @@ from typing import Any
 import httpx
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
+
+from app.essai import EcritureCoupee
 
 MAX_BODY = 64 * 1024  # 64 Ko : très au-delà de tout corps JSON légitime
 
@@ -99,6 +102,8 @@ def externe(exc: BaseException) -> bool:
 def erreur_exception(exc: BaseException, message_externe: str = ERREUR_NOTION) -> JSONResponse:
     """Erreur d'une exception déjà journalisée : 502 si un service externe a
     échoué, 500 sinon. Jamais le texte de l'exception."""
+    if isinstance(exc, EcritureCoupee):
+        return erreur(str(exc), 403, "essai")
     if externe(exc):
         return erreur(message_externe, 502)
     return erreur(ERREUR_INTERNE, 500)
