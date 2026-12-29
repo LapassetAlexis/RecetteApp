@@ -66,7 +66,7 @@ def test_constructeur_autre_garder_annuler(page: Page, server_isole):
     expect(cellule(page, "3:midi").locator(".prop-nom")).to_have_text(re.compile(re.escape(nom)))
 
 
-def test_constructeur_toucher_le_texte_ouvre_le_selecteur(page: Page, server_isole):
+def test_constructeur_choisir_ouvre_le_selecteur(page: Page, server_isole):
     _constructeur(page, server_isole)
     choisir_plat(page, "1:midi", "Bœuf bourguignon", recherche="bourguignon")
     expect(cellule(page, "1:midi").locator(".prop-acts")).to_have_count(0)

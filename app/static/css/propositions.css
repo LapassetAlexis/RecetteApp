@@ -6,19 +6,21 @@
 .prop-barre[hidden] { display: none; }
 .prop-barre-t { flex: 1 1 auto; }
 .prop-hab { white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; color: var(--accent-text); }
-.b-add.prop, .meal-add.prop { border: 0; background: transparent; color: var(--text-2); text-align: left;
-    padding: 4px 0; min-height: 44px; font-size: var(--fs-sm); font-weight: 400; line-height: 1.35; }
-.b-add.prop:hover, .meal-add.prop:hover { background: transparent; text-decoration: underline; }
+.prop { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.35; }
 .prop-prot { display: block; font-size: var(--fs-xs); }
 .prop-barre .btn { padding: 0 10px; }
 .prop-acts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+.week-grid .prop-acts { column-gap: 2px; }
 .prop-acts[hidden] { display: none; }
 .prop-acts button { min-height: 40px; padding: 0 var(--sp-2) 0 0; border: 0;
     background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+/* « Choisir… » : le bouton de la case vide, rangé avec les deux autres. */
+.prop-acts button.b-add, .prop-acts button.meal-add { flex: none; background: transparent; color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .prop-acts .prop-garder { color: var(--ok); }
 .prop-acts button:hover { text-decoration: underline; }
 @media (max-width: 767px) { .prop-acts button, .prop-hab { min-height: 44px; } }
 .week-list .meal-empty.a-prop { flex-wrap: wrap; }
+.week-list .meal-empty.a-prop .prop { flex: 1; min-width: 0; }
 .week-list .meal-empty.a-prop .prop-acts { flex-basis: 100%; }
 
 /* Page « Mes habitudes » : un plat par ligne, le détail au toucher. */

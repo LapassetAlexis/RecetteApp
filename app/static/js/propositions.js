@@ -1,6 +1,6 @@
 // Propositions de repas des cases vides : moteur commun au constructeur et à la
 // page planning. Rien n'est enregistré ici : le serveur calcule, la page affiche.
-// À charger après common.js.
+// À charger après common.js et recette-apercu.js.
 (function () {
     'use strict';
     const { esc, postJson } = window.Common;
@@ -45,28 +45,37 @@
         };
     }
 
-    const texteHtml = p => `💡 <span class="prop-nom">${esc(p.texte)}</span>`
+    const texteHtml = (p, portions) => `💡 <span class="prop-nom">${p.noms.map(n => window.RecetteApercu.lienHtml(n, portions)).join(' · ')}</span>`
         + (p.proteines ? ` <small class="prop-prot">${esc(p.proteines)} par part</small>` : '');
 
-    // Remplit une case vide : `bouton` (ouvre toujours le sélecteur) montre la
-    // proposition, `actes` porte « Garder » et « Autre ». Sans proposition, la
-    // case reprend son libellé d'origine. Mise à jour sur place : le focus reste.
-    function remplir(bouton, actes, p, { garder, autre, lie, ou }) {
+    // Remplit une case vide. Sans proposition : `bouton` (ouvre le sélecteur)
+    // seul, avec son libellé d'origine. Avec : la zone `.prop` montre les plats,
+    // dont chaque nom ouvre sa recette, et `actes` porte « Garder », « Autre » et
+    // `bouton`, devenu « Choisir… ». Mise à jour sur place : le focus reste.
+    function remplir(bouton, actes, p, { garder, autre, lie, ou, portions }) {
         if (bouton.dataset.vide === undefined) {
             bouton.dataset.vide = bouton.textContent;
             bouton.dataset.nom = bouton.getAttribute('aria-label') || '';
         }
-        bouton.classList.toggle('prop', !!p);
+        let zone = actes.parentNode.querySelector('.prop');
         actes.hidden = !p;
         if (!p) {
+            zone?.remove();
+            if (bouton.parentNode === actes) deplacer(bouton, () => actes.before(bouton));
             bouton.textContent = bouton.dataset.vide;
             if (bouton.dataset.nom) bouton.setAttribute('aria-label', bouton.dataset.nom);
             else bouton.removeAttribute('aria-label');
             return;
         }
-        bouton.innerHTML = texteHtml(p);
-        bouton.setAttribute('aria-label', `${bouton.dataset.nom || 'Choisir un repas'}. Proposition : ${p.texte}`);
-        if (!actes.childElementCount) {
+        if (!zone) {
+            zone = document.createElement('div');
+            zone.className = 'prop';
+            actes.before(zone);
+        }
+        const html = texteHtml(p, portions);
+        if (zone.contenu !== html) zone.innerHTML = zone.contenu = html;
+        zone.dataset.idee = p.id;
+        if (!actes.querySelector('.prop-garder')) {
             const b = (classe, clic) => {
                 const x = document.createElement('button');
                 x.type = 'button';
@@ -78,11 +87,21 @@
             b('prop-garder', garder);
             b('prop-autre', autre).textContent = '↻ Autre';
         }
-        const [ok, non] = actes.children;
+        if (bouton.parentNode !== actes) deplacer(bouton, () => actes.append(bouton));
+        bouton.textContent = 'Choisir…';
+        bouton.setAttribute('aria-label', `Choisir un autre repas ${ou}`);
+        const ok = actes.querySelector('.prop-garder');
+        actes.dataset.lie = lie ? '1' : '';
         ok.textContent = lie ? '✓ Garder les deux' : '✓ Garder';
         ok.title = lie ? 'Garde aussi le repas dont ce sont les restes' : '';
         ok.setAttribute('aria-label', `${lie ? 'Garder les deux repas' : 'Garder'} ${ou} : ${p.texte}`);
-        non.setAttribute('aria-label', `Autre proposition ${ou}`);
+        actes.querySelector('.prop-autre').setAttribute('aria-label', `Autre proposition ${ou}`);
+    }
+    // Déplacer un bouton dans la page lui fait perdre le focus : on le lui rend.
+    function deplacer(bouton, geste) {
+        const actif = document.activeElement === bouton;
+        geste();
+        if (actif) bouton.focus({ preventScroll: true });
     }
 
     // Ligne au-dessus de la semaine : nombre de propositions, « Tout garder »,

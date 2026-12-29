@@ -1,0 +1,20 @@
+/* Détail d'une recette ouvert par-dessus le planning (recette-apercu.js). */
+.ap-lien { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.ap-lien:hover { text-decoration-thickness: 2px; }
+/* Au doigt : 44 px de haut, même quand plusieurs noms se suivent. */
+@media (max-width: 767px), (pointer: coarse) { .ap-lien { display: inline-block; padding: 12px 0; } }
+
+.ap-sheet .sheet-box { display: flex; flex-direction: column; max-height: 92vh; max-height: 92dvh; padding: 0; overflow: hidden; }
+.ap-sheet .sheet-h { flex: none; margin: 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+.ap-sheet .sheet-h h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.25; overflow-wrap: anywhere; }
+.ap-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4); }
+.ap-corps:focus-visible { outline: 2px solid var(--pr); outline-offset: -2px; }
+.ap-corps .detail { padding-bottom: 0; }
+.ap-corps .card { padding: 0; box-shadow: none; margin-bottom: var(--sp-5); }
+.ap-etat { padding: var(--sp-6) 0; text-align: center; color: var(--text-2); }
+.ap-fiche { margin: 0; font-size: var(--fs-sm); }
+.ap-fiche a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); }
+.ap-acts { flex: none; display: flex; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.ap-acts[hidden] { display: none; }
+.ap-acts .btn { flex: 1 1 0; padding: 0 var(--sp-2); }
+@media (min-width: 768px) { .ap-sheet .sheet-box { width: min(680px, 92vw); max-height: 88vh; } }

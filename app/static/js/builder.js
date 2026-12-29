@@ -693,23 +693,20 @@
     // Libellé court « Lun 13/07 » pour les lignes de la grille.
     function dayLabel(idx) { const i = info(idx); return i.date ? `${i.court} ${i.date}` : i.court; }
 
-    // Libellé du repas principal : lien (nouvel onglet) vers la recette, ou simple
-    // texte pour une brique (Nature=Ingrédient, pas de fiche recette dédiée).
-    function mainLabel(m) {
+    // Libellé d'un plat : son nom ouvre la recette par-dessus la grille
+    // (recette-apercu.js), aux parts du repas. Sans fiche, simple texte.
+    function mainLabel(m, parts) {
         if (m.reste_de) return `<span title="Aucun plat en plus à cuisiner : les quantités du repas d'origine augmentent">🍱 ${esc(m.nom)}</span>`;
         // Repas libre : titre saisi à la main, non lié à une recette.
         if (m.libre || !m.notion_id) {
             return `<span title="Repas libre (pense à acheter les ingrédients)">📝 ${esc(m.nom)}</span>`;
         }
-        const inner = '🍽️ ' + esc(m.nom);
-        if (m.nature === 'Recette' && m.notion_id) {
-            return `<a href="/recette/${encodeURIComponent(m.notion_id)}" target="_blank" rel="noopener" class="b-main-link" title="Ouvrir la recette">${inner}</a>`;
-        }
-        return `<span>${inner}</span>`;
+        return `<span>🍽️ ${window.RecetteApercu.lienHtml(m, m.unite ? 0 : parts)}</span>`;
     }
     // Accompagnement libre (saisi à la main, sans recette) : même pictogramme que
     // le repas libre pour rappeler qu'il n'apporte aucun ingrédient en base.
     function sideIcon(a) { return a.entree ? '🥣' : (a.libre || !a.notion_id) ? '📝' : '🥗'; }
+    const sideLabel = (a, c) => `<span>${sideIcon(a)} ${window.RecetteApercu.lienHtml(a, c.persons)}</span>`;
 
     // ── Rendu de la grille ─────────────────────────────────────────────
     // Case allégée : moment, pastille « 👤 2 » (ouvre le compteur de la case),
@@ -754,13 +751,13 @@
             if (ed && ed !== c.jour) {
                 const src = state[ed + ':midi'];
                 if (src.main) {
-                    src.accompagnements.filter(a => a.entree).forEach(a => { h += `<div class="b-side ro"><span>🥣 ${esc(a.nom)}</span></div>`; });
+                    src.accompagnements.filter(a => a.entree).forEach(a => { h += `<div class="b-side ro">${sideLabel(a, src)}</div>`; });
                     platsOf(src).forEach((p, i) => {
                         const parts = p.unite ? ` <small class="b-parts-ro">· ${esc(uniteLabel(p))}</small>`
                             : platsOf(src).length > 1 ? ` <small class="b-parts-ro">· ${partsFor(src, i)} parts</small>` : '';
-                        h += `<div class="b-main ro">${mainLabel(p)}${parts}</div>`;
+                        h += `<div class="b-main ro">${mainLabel(p, partsFor(src, i))}${parts}</div>`;
                     });
-                    src.accompagnements.filter(a => !a.entree).forEach(a => { h += `<div class="b-side ro"><span>${sideIcon(a)} ${esc(a.nom)}</span></div>`; });
+                    src.accompagnements.filter(a => !a.entree).forEach(a => { h += `<div class="b-side ro">${sideLabel(a, src)}</div>`; });
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court}</small>`;
                 } else {
                     h += `<small class="b-follow-note">↳ même repas que ${info(ed).court} <em>(à définir)</em></small>`;
@@ -769,7 +766,7 @@
             }
         }
         if (c.main) {
-            const sideHtml = (a, i) => `<div class="b-side${a.entree ? ' b-entree' : ''}"><span>${sideIcon(a)} ${esc(a.nom)}</span><button type="button" class="b-x" data-act="rm-side" data-i="${i}" title="Retirer" aria-label="Retirer ${a.entree ? "l'entrée" : "l'accompagnement"} ${esc(a.nom)}">✕</button></div>`;
+            const sideHtml = (a, i) => `<div class="b-side${a.entree ? ' b-entree' : ''}">${sideLabel(a, c)}<button type="button" class="b-x" data-act="rm-side" data-i="${i}" title="Retirer" aria-label="Retirer ${a.entree ? "l'entrée" : "l'accompagnement"} ${esc(a.nom)}">✕</button></div>`;
             // Le soir en deux temps : la soupe, puis le plat ou les restes.
             c.accompagnements.forEach((a, i) => { if (a.entree) h += sideHtml(a, i); });
             // Un plat par ligne ; à partir de deux plats, ses parts (− n +).
@@ -796,7 +793,7 @@
                         + `<span class="stepper-n" title="${p.parts ? 'Parts réglées à la main' : 'Convives ÷ plats, arrondi au-dessus'}">${n}<span class="sr-only"> parts</span></span>`
                         + `<button type="button" data-act="parts" data-i="${i}" data-step="1" aria-label="Une part de plus : ${esc(p.nom)}"${n >= 99 ? ' disabled' : ''}>+</button></span>`;
                 }
-                h += `<div class="b-main${plats.length > 1 ? ' b-plat' : ''}">${mainLabel(p)}${parts}<button type="button" class="b-x" data-act="${i ? 'rm-plat' : 'clear-main'}" data-i="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">✕</button></div>`;
+                h += `<div class="b-main${plats.length > 1 ? ' b-plat' : ''}">${mainLabel(p, partsFor(c, i))}${parts}<button type="button" class="b-x" data-act="${i ? 'rm-plat' : 'clear-main'}" data-i="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">✕</button></div>`;
             });
             c.accompagnements.forEach((a, i) => { if (!a.entree) h += sideHtml(a, i); });
             const soupe = c.moment === 'soir' && !c.accompagnements.some(a => a.entree)
@@ -1057,6 +1054,13 @@
             }
         } else {
             const c = state[fromKey];
+            if (c.persons > 0 && !isFollowerMidi(state, activeDays, c)) {
+                const nom = platsOf(c).length > 1 ? ` <small>(${esc(c.main.nom)})</small>` : '';
+                pop.appendChild(menuItem(c.main ? `↻ Changer le plat…${nom}` : '🔎 Choisir un repas…', () => {
+                    closeMealMenu(false);
+                    window.BuilderPicker.open('main', c, renderGrid);
+                }));
+            }
             if (c.main && c.persons > 0 && !isFollowerMidi(state, activeDays, c)) {
                 // Un plat de plus sur ce repas (deux pizzas, même recette deux fois…).
                 pop.appendChild(menuItem('➕ Ajouter un plat', () => {

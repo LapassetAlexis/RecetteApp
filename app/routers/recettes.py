@@ -91,6 +91,41 @@ async def liste_recettes(request: Request):
     )
 
 
+async def _fiche(page_id: str, portions: str | None) -> dict | None:
+    """Contenu affiché d'une recette (fiche et aperçu) ; None si elle n'existe pas."""
+    # Ingrédients structurés depuis le cache local
+    cached = await db.get_enriched(page_id)
+    ingredients = cached_ingredients(cached)
+    duree = cached.get("cuisson_minutes") if cached else 0
+    cache = await lire_cache()
+    sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
+    faites = [s for s in sous["sous_recettes"] if s["ok"]]
+
+    # Notion : la fiche, ses étapes et celles des sous-recettes, ensemble.
+    recette, instructions, *etapes = await asyncio.gather(
+        notion.get_recipe(page_id),
+        etapes_ou_vide(notion, page_id), *(etapes_ou_vide(notion, s["id"]) for s in faites))
+    if not recette:
+        return None
+    for s in sous["sous_recettes"]:
+        s["etapes"] = etapes.pop(0) if s["ok"] else []
+
+    # Base de portions de CETTE recette : priorité au cache, repli sur la
+    # valeur Notion (Portions) lue par _parse_page, défaut 4.
+    base_servings = detail_base_servings(cached, recette)
+    return {
+        "recette": recette,
+        "ingredients": ingredients,
+        "base_servings": base_servings,
+        "unite": unites.rendement(cached)[0],
+        "portions": portions_demandees(portions, base_servings),
+        "instructions": instructions,
+        "nutrition": detail_nutrition(cached, ingredients, base_servings, cache, page_id),
+        "duree": duree or 0,
+        **sous,
+    }
+
+
 @router.get("/recette/{page_id}", response_class=HTMLResponse)
 async def detail_recette(request: Request, page_id: str, portions: str | None = None):
     """Fiche détail : ingrédients (Cooklang, portions ajustables) + instructions.
@@ -100,49 +135,36 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
         if garde:  # fiche fusionnée dans une autre : on y mène
             suite = "?" + urlencode({"portions": portions}) if portions else ""
             return RedirectResponse(url=f"/recette/{quote(garde)}{suite}", status_code=302)
-        # Ingrédients structurés depuis le cache local
-        cached = await db.get_enriched(page_id)
-        ingredients = cached_ingredients(cached)
-        duree = cached.get("cuisson_minutes") if cached else 0
-        cache = await lire_cache()
-        sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
-        faites = [s for s in sous["sous_recettes"] if s["ok"]]
-
-        # Notion : la fiche, ses étapes et celles des sous-recettes, ensemble.
-        recette, instructions, *etapes = await asyncio.gather(
-            notion.get_recipe(page_id),
-            etapes_ou_vide(notion, page_id), *(etapes_ou_vide(notion, s["id"]) for s in faites))
-        if not recette:
+        fiche = await _fiche(page_id, portions)
+        if not fiche:
             return recette_introuvable(request)
-        for s in sous["sous_recettes"]:
-            s["etapes"] = etapes.pop(0) if s["ok"] else []
-
-        # Base de portions de CETTE recette : priorité au cache, repli sur la
-        # valeur Notion (Portions) lue par _parse_page, défaut 4.
-        base_servings = detail_base_servings(cached, recette)
-
-        usage = (await recipe_usage()).get(page_id)
         return templates.TemplateResponse(
             request,
             "recette_detail.html",
             {
-                "recette": recette,
-                "ingredients": ingredients,
-                "base_servings": base_servings,
-                "unite": unites.rendement(cached)[0],
-                "portions": portions_demandees(portions, base_servings),
-                "instructions": instructions,
-                "nutrition": detail_nutrition(cached, ingredients, base_servings, cache, page_id),
-                "duree": duree or 0,
-                **sous,
-                "usage_label": usage_label(usage),
+                **fiche,
+                "usage_label": usage_label((await recipe_usage()).get(page_id)),
                 "drafts": await draft_choices_safe(),
                 "partagee": bool(await partage_recette.jeton_de(page_id)),
-                "restaurable": bool(recette.get("archive") and await corbeille.trouver(page_id)),
+                "restaurable": bool(fiche["recette"].get("archive") and await corbeille.trouver(page_id)),
             },
         )
     except Exception as e:
         logger.exception("Erreur détail recette")
+        return erreur_html_exception(request, e)
+
+
+@router.get("/recette/{page_id}/apercu", response_class=HTMLResponse)
+async def apercu_recette(request: Request, page_id: str, portions: str | None = None):
+    """Fragment HTML de la fiche (photo, temps, protéines, ingrédients, étapes),
+    ouvert par-dessus le planning en cours sans le quitter."""
+    try:
+        fiche = await _fiche(await fusions.cible(page_id) or page_id, portions)
+        if not fiche:
+            return recette_introuvable(request)
+        return templates.TemplateResponse(request, "partials/_recette_apercu.html", fiche)
+    except Exception as e:
+        logger.exception("Erreur aperçu recette")
         return erreur_html_exception(request, e)
 
 

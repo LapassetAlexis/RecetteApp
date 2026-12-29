@@ -2,7 +2,8 @@
 {% block title %}Planning semaine{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/planning.css?v={{ asset_version }}">
 <link rel="stylesheet" href="/static/css/courses.css?v={{ asset_version }}">
-<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">{% endblock %}
+<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/apercu.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
 <div class="pl-head">
     <div class="pl-titre">
@@ -106,6 +107,8 @@
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
 <script type="application/json" id="page-data">{{ {"pid": planning.id, "vu": vu, "day_labels": day_labels, "partage": shop.jeton, "nb_jours": nb_jours | default(7), "passes": jours_vue.passes | map(attribute="jour") | list} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/recette-portions.js?v={{ asset_version }}"></script>
+<script src="/static/js/recette-apercu.js?v={{ asset_version }}"></script>
 <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/planning-week.js?v={{ asset_version }}"></script>
 <script src="/static/js/planning-shopping.js?v={{ asset_version }}"></script>

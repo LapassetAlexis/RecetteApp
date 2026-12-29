@@ -1,0 +1,10 @@
+{# Fragment de la fiche recette, ouvert par-dessus une page (recette-apercu.js) :
+   mêmes blocs que la fiche, sans les actions ni les liens qui en sortent. #}
+{% set apercu = True %}
+<div class="detail" data-nom="{{ recette.nom | clean_title }}" data-base="{{ base_servings }}" data-portions="{{ portions }}">
+    {% if recette.archive %}<div class="alert alert-warn" role="status">Cette recette a été supprimée.</div>{% endif %}
+    {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="">{% endif %}
+    <div class="detail-head">{% include "partials/_fiche_faits.html" %}</div>
+    {% include "partials/_fiche_recette.html" %}
+    {% include "partials/_fiche_nutrition.html" %}
+</div>

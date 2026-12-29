@@ -17,18 +17,7 @@
     {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="{{ recette.nom | clean_title }}">{% else %}<div class="detail-img detail-img-ph" aria-hidden="true">🍽️</div>{% endif %}
     <header class="detail-head">
         <h1>{{ recette.nom | clean_title }}</h1>
-        {% set faits = [] %}
-        {% if duree_label %}{% set _ = faits.append('⏱ ' ~ duree_label) %}{% elif duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
-        {% if nutrition and nutrition.calories %}{% set _ = faits.append(nutrition.calories | round | int ~ ' kcal') %}{% endif %}
-        {% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines' ~ (' (peu fiable)' if nutrition.doutes)) %}{% endif %}
-        {% if faits %}<p class="detail-faits">{{ faits | join(' · ') }}{% if nutrition and (nutrition.calories or nutrition.proteines) %} par part{% endif %}</p>{% endif %}
-        <div class="detail-chips">
-            {% for t in recette.repas %}<span class="chip chip-repas">{{ t }}</span>{% endfor %}
-            {% for b in recette.base %}<span class="chip chip-base">{{ b }}</span>{% endfor %}
-            {% if recette.etat %}<span class="chip chip-etat">{{ recette.etat }}</span>{% endif %}
-            {% if recette.moment %}<span class="chip chip-moment">{{ recette.moment }}</span>{% endif %}
-            {% for t in recette.tags %}<span class="tag">{{ t }}</span>{% endfor %}
-        </div>
+        {% include "partials/_fiche_faits.html" %}
         {% set note_len = (recette.note or '')|length %}
         <div class="recipe-stars" role="group" aria-label="Note de la recette" data-id="{{ recette.id }}" data-note="{{ recette.note }}">
             {% for s in range(5) %}
@@ -62,98 +51,11 @@
         </div>
     </div>
 
-    {% if ingredients %}
-    <section class="card" aria-labelledby="ing-t">
-        <div class="ing-head">
-            <h2 id="ing-t">Ingrédients</h2>
-            <div class="stepper serv" role="group" aria-label="Nombre de personnes">
-                <button type="button" id="srv-minus" aria-label="Une personne de moins">−</button>
-                <span class="stepper-n"><span id="srv-n">{{ portions }}</span> 👤</span>
-                <button type="button" id="srv-plus" aria-label="Une personne de plus">+</button>
-            </div>
-        </div>
-        {% if unite %}<p class="muted-sm rd-note">Recette pour 1 {{ unite }} entière = {{ base_servings }} part{{ 's' if base_servings > 1 }} (nutrition par part).</p>{% endif %}
-        {% set sr_par_id = {} %}{% for s in sous_recettes or [] %}{% set _ = sr_par_id.update({s.id: s}) %}{% endfor %}
-        <ul class="ing-list">
-            {% for i in ingredients %}
-            {% set s = sr_par_id.get(i.sous_recette.id) if i.sous_recette else none %}
-            {% if s and s.ok %}
-            <li class="ing-sr">
-                <details class="sr-det">
-                    <summary><span class="ing-n">{{ s.nom }}</span><span class="sr-q" data-portions="{{ s.portions }}" data-base="{{ s.base }}">{{ s.libelle }}</span></summary>
-                    <a class="sr-lien" href="/recette/{{ s.id }}">Ouvrir la recette « {{ s.nom }} » →</a>
-                    <ul class="ing-list sr-ings">
-                        {% for j in s.ingredients %}
-                        <li class="ing" data-qty="{{ j.quantite }}" data-unit="{{ j.unite }}"><span class="ing-q"></span><span class="ing-n">{{ j.nom }}</span></li>
-                        {% endfor %}
-                    </ul>
-                </details>
-            </li>
-            {% else %}
-            <li class="ing" data-qty="{{ i.quantite }}" data-unit="{{ i.unite }}">
-                <span class="ing-q"></span><span class="ing-n">{{ i.nom }}</span>
-            </li>
-            {% endif %}
-            {% endfor %}
-        </ul>
-    </section>
-    {% else %}
-    <div class="card empty">
-        <p>Aucun ingrédient enregistré pour cette recette.</p>
-        <a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>
-    </div>
-    {% endif %}
-
-    {% set avant = (sous_recettes or []) | selectattr('ok') | selectattr('etapes') | list %}
-    {% if avant %}
-    <details class="card sr-avant" id="sr-avant">
-        <summary><h2>À préparer avant</h2><span class="fsec-resume">{{ avant | map(attribute='nom') | join(' · ') }}</span></summary>
-        {% for s in avant %}
-        <h3 class="sr-avant-t"><a href="/recette/{{ s.id }}">{{ s.nom }}</a></h3>
-        <ol class="instr-list">{% for e in s.etapes %}<li>{{ e }}</li>{% endfor %}</ol>
-        {% endfor %}
-    </details>
-    {% endif %}
-
-    {% if instructions %}
-    <section class="card" aria-labelledby="instr-t">
-        <h2 id="instr-t">Étapes</h2>
-        <ol class="instr-list">
-            {% for step in instructions %}<li>{{ step }}</li>{% endfor %}
-        </ol>
-    </section>
-    {% endif %}
+    {% include "partials/_fiche_recette.html" %}
 
     {% if recette.url %}<p class="print-only print-source">Source : {{ recette.url }}</p>{% endif %}
 
-    {% if nutrition %}
-    <section class="card nutri" aria-labelledby="nutri-t">
-        <div class="nutri-head">
-            <h2 id="nutri-t">Nutrition <small class="muted-sm">/ part</small></h2>
-            <span class="nutri-tag badge conf-{{ nutrition.confiance|lower }}">Confiance : {{ nutrition.confiance }}</span>
-        </div>
-        <div class="nutri-grid">
-            <div class="nutri-item nutri-prot"><span class="nv">{{ nutrition.proteines }}<small>g</small></span><span class="nl">protéines</span></div>
-            <div class="nutri-item"><span class="nv">{{ nutrition.calories }}</span><span class="nl">kcal</span></div>
-            <div class="nutri-item"><span class="nv">{{ nutrition.glucides }}<small>g</small></span><span class="nl">glucides</span></div>
-            <div class="nutri-item"><span class="nv">{{ nutrition.lipides }}<small>g</small></span><span class="nl">lipides</span></div>
-        </div>
-        {% if nutrition.source == 'source' %}
-        <small class="muted-sm">Valeurs publiées par le site.</small>
-        {% else %}
-        <small class="muted-sm">Estimation ({{ nutrition.matched }}/{{ nutrition.total }} ingrédients reconnus) — indicative, pas une valeur diététique exacte.</small>
-        {% if nutrition.non_chiffres %}
-        <small class="muted-sm nutri-non-chiffres">Non comptés (à préciser dans la fiche) : {{ nutrition.non_chiffres|join(' · ') }}.</small>
-        {% endif %}
-        {% if nutrition.doutes %}
-        <small class="muted-sm nutri-doutes">Protéines peu fiables : {{ nutrition.doutes|join(' · ') }}.</small>
-        {% endif %}
-        {% if nutrition.hypotheses %}
-        <small class="muted-sm nutri-hypotheses">Poids supposés : {{ nutrition.hypotheses|join(' · ') }}.</small>
-        {% endif %}
-        {% endif %}
-    </section>
-    {% endif %}
+    {% include "partials/_fiche_nutrition.html" %}
 
     {% if ingredients %}
     <details class="cook-raw-box card" id="cook-box">
@@ -232,5 +134,6 @@
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
 <script src="/static/js/rating.js?v={{ asset_version }}"></script>
 <script src="/static/js/recette-planifier.js?v={{ asset_version }}"></script>
+<script src="/static/js/recette-portions.js?v={{ asset_version }}"></script>
 <script src="/static/js/recette-fiche.js?v={{ asset_version }}"></script>
 {% endblock %}

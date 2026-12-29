@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Construire un planning{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/builder.css?v={{ asset_version }}">
-<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">{% endblock %}
+<link rel="stylesheet" href="/static/css/propositions.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/static/css/apercu.css?v={{ asset_version }}">{% endblock %}
 {% block content %}
 <div class="b-head">
     <h1>Planifier la semaine</h1>
@@ -101,6 +102,8 @@
 {# Données serveur pour les scripts de la page (lues par Common.pageData()). #}
 <script type="application/json" id="page-data">{{ {"builder": builder, "saved": saved | default(false), "non_enregistre": non_enregistre | default(false), "valide": valide | default(false), "nb_jours": nb_jours | default(0), "prevues": prevues | default([]), "convives": convives | default(none)} | tojson }}</script>
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
+<script src="/static/js/recette-portions.js?v={{ asset_version }}"></script>
+<script src="/static/js/recette-apercu.js?v={{ asset_version }}"></script>
 <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder.js?v={{ asset_version }}"></script>
 <script src="/static/js/builder-picker.js?v={{ asset_version }}"></script>
