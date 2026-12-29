@@ -2,6 +2,32 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.0.0
+
+L'app part du calendrier, plus d'un « planning » à valider. Quatre entrées :
+Aujourd'hui, Repas, Courses, Recettes.
+
+- **Repas aux vraies dates.** Un repas est une date et un moment. Plus de
+  brouillon ni de validation : ce qui est affiché est prévu.
+- **Préparer la suite** en trois écrans : noter les plats passés, dire qui est là
+  et quand on fait les courses, relire la proposition.
+- **Proposition de la semaine** : soirs rapides, gros plat du dimanche dont le
+  reste va au lundi ou au mardi midi, un même plat pour les midis de jeudi et
+  vendredi, légumes, poisson, légumes secs et protéines.
+- **« Autre »** change un seul plat et garde la semaine équilibrée. Annulable.
+- **Courses par passage** : autant de jours qu'on veut, deux par défaut. Le sec
+  part au premier passage, le frais attend. Ce qui est acheté n'est pas racheté.
+- **Réserve** : « Il en reste » ou « En rade », sans compter les stocks.
+- **Avis en un geste**, par personne : J'adore, Ça va, Pas pour moi, Pas fait.
+- **Protéines** : par repas et pour la semaine. Un chiffre douteux devient
+  « à vérifier ».
+- **Version d'essai** : `MODE_ESSAI=1` affiche un bandeau et coupe toute écriture
+  vers Notion et le service de retours.
+- Données : `python -m scripts.migrer_v2` remplit le calendrier depuis les anciens
+  plannings. Il les lit sans les modifier, et peut être relancé.
+- Les anciennes adresses mènent aux nouveaux écrans. L'API pont, `/recette/{id}`
+  et `/recette/{id}/cuisine` ne changent pas.
+
 ## 1.24.0
 
 - L'automatisation Courses U est retirée : page « Courses U », lien du menu,
