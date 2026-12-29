@@ -91,6 +91,8 @@ def admissible(f: dict, case: dict, souple: int = 0) -> bool:
         return False
     if case["convives"] == 1 and case["moment"] == "midi" and case["role"] != "gros" and not _seul(f, case, souple):
         return False
+    if not souple and not frais(f, case):
+        return False                    # il faudrait retourner au magasin pour ce seul plat
     if f["vide"] or (f["moment"] and f["moment"] != case["moment"] and not souple):
         return False
     if case["role"] in ("gros", "duo"):

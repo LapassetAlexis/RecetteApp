@@ -5,9 +5,10 @@
 {{ o.nappe('Quels jours, et combien ?', periode, etape, etapes) }}
 <main>
     <form class="c dates" id="periode" data-form="/api/preparer/periode"><h2>D'une course à l'autre</h2>
-        <label>Courses le <input type="date" name="du" value="{{ du }}" min="{{ auj }}" required></label>
-        <label>Prochaines courses le <input type="date" name="jusqu" value="{{ apres }}" required></label>
-        <button class="b2" type="submit">Voir ces jours</button></form>
+        <label>Courses le <input type="date" name="du" value="{{ premier }}" min="{{ auj }}" required></label>
+        <label>Prochaines courses le <input type="date" name="jusqu" value="{{ fin }}" required></label>
+        <button class="b2" type="submit">Voir ces jours</button>
+        <label class="coche"><input type="checkbox" name="meme"{% if premier == du %} checked{% endif %}> Prévoir aussi les repas du jour des courses</label></form>
     <div class="cols">
     <section class="c"><h2>Combien à table ?</h2><p class="p">Touche 🛒 pour ajouter ou déplacer un jour de courses.</p>
         {% for j in jours %}<div class="jour"><b>{{ j.court }}</b>
@@ -16,7 +17,7 @@
         <button type="button" class="lien" data-post="/api/preparer/habitude" data-corps='{{ {"du": du, "nb": nb} | tojson }}'>Retenir pour les prochaines fois</button>
     </section>
     <div class="pile">
-        <section class="c" id="explique"><h2>{{ courses | length ~ ' fois les courses' if courses | length > 1 else 'Les courses' }}</h2><ul class="s">{% for l in explique.lignes %}<li><b>{{ l.jour }}</b> : {{ l.quoi }}</li>{% endfor %}</ul>
+        <section class="c" id="explique"><h2>{{ explique.lignes | length ~ ' fois les courses' if explique.lignes | length > 1 else 'Les courses' }}</h2><ul class="s">{% for l in explique.lignes %}<li><b>{{ l.jour }}</b> : {{ l.quoi }}</li>{% endfor %}</ul>
             {% if explique.avant %}<p class="p note"><span class="et o">À savoir</span> {{ explique.avant | join(' et ') }} : avant les premières courses, il faudra un petit appoint.</p>{% endif %}
             {% if explique.loin %}<p class="p note"><span class="et o">À savoir</span> {{ explique.loin | join(', ') }} : loin des courses. Les plats choisis se gardent, sans poisson frais.</p>{% endif %}
         </section>

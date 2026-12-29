@@ -3,7 +3,7 @@
 Chaque article va au passage qui lui convient :
 - ce qui se garde part au premier passage ;
 - le frais attend le dernier passage où il tient jusqu'au repas ;
-- un midi n'attend pas les courses du jour même, s'il y a un passage avant ;
+- on achète pour le lendemain : le jour même ne sert que si rien d'avant ne convient ;
 - ce qui ne tient nulle part va dans un petit appoint, le jour du repas.
 
 Un passage terminé (« Courses faites », ou la date est passée) ne bouge plus.
@@ -42,20 +42,19 @@ def ecart(avant: str, apres: str) -> int:
     return (date.fromisoformat(apres) - date.fromisoformat(avant)).days
 
 
-def choisir(dates: list[str], jour: str, moment: str, tient: int) -> str | None:
+def choisir(dates: list[str], jour: str, tient: int) -> str | None:
     """Date du passage où acheter un article qui se garde `tient` jours."""
     avant = [d for d in dates if d <= jour]
     if tient >= LONGUE:
         return next((d for d in avant if ecart(d, jour) <= SEC_JOURS), avant[-1] if avant else None)
     bons = [d for d in avant if ecart(d, jour) <= tient]
-    if moment == "midi" and any(d < jour for d in bons):
-        bons = [d for d in bons if d < jour]
+    bons = [d for d in bons if d < jour] or bons
     return bons[-1] if bons else None
 
 
-def delai(dates: list[str], jour: str, moment: str) -> int | None:
+def delai(dates: list[str], jour: str) -> int | None:
     """Jours entre le dernier passage utile et ce repas (None : aucun avant)."""
-    d = choisir(dates, jour, moment, LONGUE - 1)
+    d = choisir(dates, jour, LONGUE - 1)
     return ecart(d, jour) if d else None
 
 
@@ -116,11 +115,11 @@ def _repartir(besoins: list[dict], dates: list[str], achats: list[dict]) -> dict
     for b in besoins:
         for i in _deja_achete(b, achats):
             tient = garde(i["nom"])
-            d = choisir(dates, b["date"], b["moment"], tient)
+            d = choisir(dates, b["date"], tient)
             if d:
                 k = cle(d)
             else:
-                a = choisir(appoints, b["date"], "soir", tient)
+                a = choisir(appoints, b["date"], tient)
                 if not a:
                     a = b["date"]
                     appoints = sorted({*appoints, a})

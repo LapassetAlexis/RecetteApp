@@ -33,15 +33,16 @@ def test_quantite_inconnue_jamais_un_chiffre():
 DATES = ["2027-01-05", "2027-01-09"]
 
 
-@pytest.mark.parametrize("jour, moment, tient, attendu", [
-    ("2027-01-10", "soir", 99, "2027-01-05"),       # le sec part au premier passage
-    ("2027-01-10", "soir", 2, "2027-01-09"),        # le frais attend le dernier
-    ("2027-01-08", "soir", 2, None),                # trop loin : appoint
-    ("2027-01-09", "midi", 5, "2027-01-05"),        # un midi n'attend pas les courses du jour
-    ("2027-01-05", "midi", 2, "2027-01-05"),        # sauf s'il n'y a rien avant
-    ("2027-01-04", "soir", 99, None)])
-def test_choisir_le_passage(jour, moment, tient, attendu):
-    assert passages.choisir(DATES, jour, moment, tient) == attendu
+@pytest.mark.parametrize("jour, tient, attendu", [
+    ("2027-01-10", 99, "2027-01-05"),       # le sec part au premier passage
+    ("2027-01-10", 2, "2027-01-09"),        # le frais attend le dernier
+    ("2027-01-08", 2, None),                # trop loin : appoint
+    ("2027-01-09", 5, "2027-01-05"),        # on achète pour le lendemain, pas le jour même
+    ("2027-01-05", 2, "2027-01-05"),        # sauf s'il n'y a rien avant,
+    ("2027-01-09", 2, "2027-01-09"),        # ou si le frais ne tiendrait pas
+    ("2027-01-04", 99, None)])
+def test_choisir_le_passage(jour, tient, attendu):
+    assert passages.choisir(DATES, jour, tient) == attendu
 
 
 # ── Avis ────────────────────────────────────────────────────────────────
@@ -76,3 +77,11 @@ def test_bilan_un_chiffre_incertain_n_est_jamais_compte():
     f = {"proteines": None, "legumes": None, "poisson": False, "gras": False, "legsec": True, "groupes": {}}
     b = moteur.bilan([f, None], 7)
     assert (b["proteines"], b["a_verifier"], b["legumes"], b["legumes_inconnus"]) == (0, 2, 0, 2)
+
+
+@pytest.mark.parametrize("nom, frais", [
+    ("pavé de saumon en cubes", True), ("cube de bouillon de poulet", False), ("tomates pelées ou concassées", False),
+    ("tomates concassées", False), ("tomates", True), ("blancs de poulet", True)])
+def test_garde_du_frais(nom, frais):
+    from app.services.aliments import garde
+    assert (garde(nom) <= 4) is frais

@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 
 from app.services import horloge, passages
-from tests.test_v2_semaine import DU, poste
+from tests.test_v2_semaine import poste
 
 P1, P2 = "2027-01-05", "2027-01-09"
 
@@ -106,8 +106,8 @@ def test_reporter_garde_les_coches(liste):
 
 
 def test_au_moins_un_jour_de_courses(client_v2):
-    poste(client_v2, "/api/preparer/courses", {**DU, "jour": P2, "oui": False})
-    poste(client_v2, "/api/preparer/courses", {**DU, "jour": P1, "oui": False}, 409)
+    poste(client_v2, "/api/preparer/periode", {"du": P1, "jusqu": P2, "meme": True})
+    poste(client_v2, "/api/preparer/courses", {"du": P1, "nb": 5, "jour": P1, "oui": False}, 409)
 
 
 def test_passage_oublie_se_ferme_le_lendemain(liste, monkeypatch):

@@ -118,7 +118,9 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
    moi*, *Pas fait*. Un geste par plat, et on peut passer.
 2. **Quels jours, et combien ?** On prépare les repas d'une course à la suivante :
    le jour des courses, celui des prochaines, puis − / + pour le nombre de
-   personnes à chaque repas. 🛒 ajoute un jour de courses si besoin. L'équilibre
+   personnes à chaque repas. On fait les courses pour le lendemain : celles du
+   mercredi servent du jeudi au jour des suivantes, compris. Une case ajoute les
+   repas du jour même. 🛒 ajoute un jour de courses si besoin. L'équilibre
    compte aussi les jours déjà prévus juste avant. **Retenir pour les prochaines
    fois** garde ces choix comme habitude.
 3. **On mange quoi ?** La semaine est remplie. **Autre** change un seul plat, son
@@ -633,6 +635,7 @@ RecetteApp/
 │   ├── services/            # Règles métier, sans HTTP
 │   │   ├── calendrier.py        # Repas par date : lire, modifier sous verrou, annuler
 │   │   ├── semaine.py           # Préparer la suite, restes, « Autre »
+│   │   ├── periodes.py          # D'une course à l'autre : jours de repas et de courses
 │   │   ├── moteur_semaine.py    # Choix des plats (fonctions pures)
 │   │   ├── fiches_plats.py      # Ce que le moteur sait d'une recette
 │   │   ├── saisons.py           # Mois où un plat est de saison

@@ -4,7 +4,7 @@ réponse porte un `message` à montrer et, si le geste s'annule, un jeton `annul
 from fastapi import APIRouter, Request
 
 from app.http import ERREUR_NOTION, erreur, lire_json
-from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, semaine
+from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, periodes, semaine
 
 router = APIRouter()
 INTROUVABLE = "Repas introuvable"
@@ -137,7 +137,7 @@ async def annuler(request: Request):
 async def _periode(corps: dict) -> tuple[str, int, dict, set[str]]:
     d, n = semaine.bornes(corps.get("du"), corps.get("nb"))
     f = await foyer.charger()
-    return d, n, f, semaine.jours_courses(f, await passages.lire(d), d, n)
+    return d, n, f, periodes.jours_courses(f, await passages.lire(calendrier.ajouter_jours(d, -1)), d, n)
 
 
 @router.post("/api/preparer")
@@ -149,7 +149,7 @@ async def preparer(request: Request):
         return erreur(ERREUR_NOTION, 502)
     d, n, _f, jours = await _periode(corps)
     async with calendrier.verrou():
-        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+        await passages.regler_jours(min({d, *jours}), calendrier.ajouter_jours(d, n - 1), jours)
     res, jeton = await semaine.remplir(d, n, corps.get("tout") is True)
     vides = res["vides"]
     message = "" if not vides else (f"{vides} repas sans idée : le livre est trop court. "
@@ -161,19 +161,22 @@ async def preparer(request: Request):
 
 @router.post("/api/preparer/periode")
 async def periode(request: Request):
-    """D'une course à l'autre : {"du": jour des courses, "jusqu": celui des suivantes}."""
+    """{"du": jour des courses, "jusqu": celui des suivantes, "meme": prévoir aussi
+    les repas du jour des courses}. Sans `meme`, on commence le lendemain."""
     corps = await lire_json(request)
     debut, fin = calendrier.lire_jour(corps.get("du")), calendrier.lire_jour(corps.get("jusqu"))
-    if not debut or not fin or debut < horloge.aujourdhui() or not 0 < (fin - debut).days <= semaine.JOURS_MAX:
+    nb = (fin - debut).days + (corps.get("meme") is True) if debut and fin and fin > debut else 0
+    if not 1 <= nb <= semaine.JOURS_MAX or debut < horloge.aujourdhui():
         return erreur(f"Les prochaines courses viennent après, dans {semaine.JOURS_MAX} jours au plus.")
-    d, n = semaine.bornes(debut.isoformat(), (fin - debut).days)
+    d, au, meme = debut.isoformat(), fin.isoformat(), corps.get("meme") is True
     async with calendrier.verrou():
-        ouverts = {p["date"] for p in await passages.lire(d) if not p["appoint"]}
+        ouverts = {p["date"] for p in await passages.lire(d) if not p["appoint"] and d <= p["date"] <= au}
         # Déjà un jour de courses : ceux ajoutés ensuite restent. Sinon, les courses viennent ici.
-        jours = ouverts & set(semaine.jours_de(d, n)) if d in ouverts else {d}
-        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+        # Le jour même est prévu : des courses encore à faire la veille glissent à ce jour.
+        depuis = calendrier.ajouter_jours(d, -1) if meme else d
+        await passages.regler_jours(depuis, au, ouverts if d in ouverts else {d} | (ouverts & {au}))
         await passages.recalculer()
-    return {**_rendre(None), "aller": f"/preparer/semaine?du={d}&nb={n}"}
+    return {**_rendre(None), "aller": f"/preparer/semaine?du={calendrier.ajouter_jours(au, 1 - nb)}&nb={nb}"}
 
 
 @router.post("/api/preparer/courses")
@@ -188,7 +191,7 @@ async def jour_de_courses(request: Request):
     if not jours:
         return erreur("Garde au moins un jour de courses.", 409)
     async with calendrier.verrou():
-        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+        await passages.regler_jours(min({d, *jours}), calendrier.ajouter_jours(d, n - 1), jours)
         await passages.recalculer()
     return _rendre(None)
 
@@ -207,7 +210,9 @@ async def habitude(request: Request):
             jour, moment = calendrier.jour_moment(cle)
             x["semaine"][f"{calendrier.lire_jour(jour).weekday()}:{moment}"] = list(r["personnes"])
         ici = {calendrier.lire_jour(j).weekday() for j in semaine.jours_de(d, n)}
-        x["courses"] = sorted(set(x["courses"] or []) - ici | {calendrier.lire_jour(j).weekday() for j in jours})
+        fin = calendrier.ajouter_jours(d, n - 1)            # le jour des courses suivantes
+        x["courses"] = sorted(set(x["courses"] or []) - ici
+                              | {calendrier.lire_jour(j).weekday() for j in {*jours, fin}})
 
     await foyer.modifier(fn)
     return _rendre(None, message="C'est retenu pour les prochaines semaines.")

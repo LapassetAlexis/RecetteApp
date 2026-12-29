@@ -5,7 +5,7 @@ import logging
 from urllib.parse import quote, urlencode
 
 from app.deps import db
-from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, reserve, semaine
+from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, periodes, reserve, semaine
 from app.services.calendrier import jour_court, jour_long
 from app.services.restes import NOM as RESTES
 
@@ -140,7 +140,7 @@ async def aujourdhui() -> dict:
         **m, "titre": jour_long(auj, True).capitalize(), "suivant": reste[0] if reste else None,
         "ensuite": reste[1:], "demain": [un_repas(m, f"{demain}:{x}") for x in calendrier.MOMENTS],
         "suite": {"du": debut, "texte": calendrier.periode(debut, calendrier.ajouter_jours(
-            debut, max(1, jusqu_aux_courses(m["foyer"], m["passages"], debut) - 1))),
+            debut, max(1, periodes.duree(m["foyer"], m["passages"], debut) - 1))),
                   "vide": not dernier} if restants <= SUITE_RESTE else None,
         "prochain": {**await passages.vue(prochain), "jour": jour_long(prochain["date"])} if prochain else None,
         "rade": rade,
@@ -196,41 +196,32 @@ def personne_active(f: dict, session: dict, demande: str = "") -> str:
 # ── Préparer la suite ───────────────────────────────────────────────────
 
 
-def jusqu_aux_courses(f: dict, prevus: list[dict], du: str) -> int:
-    """Nombre de jours de `du` à la veille des courses suivantes, prévues ou habituelles."""
-    dates = {p["date"] for p in prevus if not p["appoint"]}
-    for n in range(1, semaine.JOURS_MAX + 1):
-        jour = calendrier.ajouter_jours(du, n)
-        if jour in dates or calendrier.lire_jour(jour).weekday() in (f["courses"] or ()):
-            return n
-    return semaine.JOURS_DEFAUT
-
-
 async def preparer(du: str | None, nb) -> dict:
     """La période à préparer, présences habituelles comprises (en mémoire seulement)."""
     m = await lire()
     d, _ = semaine.bornes(du or semaine.debut_libre(m["repas"]), nb)
-    d, n = semaine.bornes(d, nb or jusqu_aux_courses(m["foyer"], m["passages"], d))
+    d, n = semaine.bornes(d, nb or periodes.duree(m["foyer"], m["passages"], d))
     m["repas"] = dict(m["repas"])
     semaine.initialiser(m["repas"], m["foyer"], d, n)
     m["repas"] = calendrier.propres(m["repas"])
     fin = calendrier.ajouter_jours(d, n - 1)
-    return {**m, "du": d, "nb": n, "fin": fin, "apres": calendrier.ajouter_jours(d, n),
+    courses = periodes.jours_courses(m["foyer"], m["passages"], d, n)
+    return {**m, "du": d, "nb": n, "fin": fin, "premier": min({d, *courses}),
             "periode": calendrier.periode(d, fin) if n > 1 else jour_long(d, True),
             "liste": semaine.jours_de(d, n), "etapes": ETAPES,
-            "courses": semaine.jours_courses(m["foyer"], m["passages"], d, n)}
+            "courses": courses}
 
 
 def explique_courses(p: dict) -> dict:
     """Ce que donnent les jours de courses choisis, et le reste du dimanche."""
-    choisis = sorted(p["courses"])
+    choisis = sorted(p["courses"] - {p["fin"]} or p["courses"])      # le dernier jour : les suivantes
     lignes = [{"jour": jour_long(j), "quoi": "le frais de la suite" if i else
                "tout ce qui se garde, et le frais des premiers jours" if choisis[1:] else "tout pour ces jours-là"}
               for i, j in enumerate(choisis)]
     avant = [jour_long(j) for j in p["liste"] if j < choisis[0]] if choisis else []
     trous = []
     for j in p["liste"]:
-        d = passages.delai(choisis, j, "soir")
+        d = passages.delai(choisis, j)
         if d is not None and d > 4:
             trous.append(jour_long(j))
     dimanche = next((j for j in p["liste"] if calendrier.lire_jour(j).weekday() == semaine.DIMANCHE), None)

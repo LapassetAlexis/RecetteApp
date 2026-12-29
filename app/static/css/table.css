@@ -100,7 +100,7 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
 .compteur output { font-size: 18px; font-weight: 700; } .pers span { display: block; font-size: 14px; } .pers .compteur { max-width: none; }
 .pan { font-size: 22px; filter: grayscale(1); opacity: .75; } .pan[aria-pressed=true] { background: var(--accent); border-color: var(--text); filter: none; opacity: 1; }
 .jour > b { grid-area: 1 / 1; } .jour .pan { grid-area: 1 / 2; justify-self: end; width: 56px; }
-.dates { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .dates h2 { flex-basis: 100%; } .dates label { flex: 1 1 130px; font-size: 15px; font-weight: 600; }
+.dates { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .dates h2 { flex-basis: 100%; } .dates label { flex: 1 1 130px; font-size: 15px; font-weight: 600; } .v2 .dates .coche { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .v2 .coche input { width: 24px; height: 24px; min-height: 0; flex: none; margin: 0; accent-color: var(--vert); }
 
 /* ── Champs et feuille ──────────────────────────── */
 .v2 .ligne-champ { display: flex; align-items: center; gap: 8px; margin-top: 6px; } .ligne-champ > input, .ligne-champ > select { flex: 1; min-width: 0; } .ligne-champ .av { margin: 0; }

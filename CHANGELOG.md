@@ -2,6 +2,16 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.3.0
+
+- **Courses pour le lendemain.** On prépare les repas du lendemain des courses
+  jusqu'au jour des suivantes, compris. Une case permet de prévoir aussi le jour même.
+- La liste suit la même règle : le repas du soir d'un jour de courses est acheté
+  au passage d'avant, sauf le frais qui ne tiendrait pas.
+- Un plat dont le frais ne tient pas depuis les courses n'est plus proposé, sauf si
+  le livre est trop court. Le saumon « en cubes » et les tomates en boîte sont bien classés.
+- Des courses prévues la veille et pas faites glissent au jour choisi, avec leurs ajouts.
+
 ## 2.2.0
 
 - **D'une course à l'autre** : on prépare les repas du jour des courses à la veille

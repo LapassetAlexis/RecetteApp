@@ -70,18 +70,6 @@ def fenetre(repas: dict[str, dict], du: str, nb: int) -> list[str]:
     return jours
 
 
-def jours_courses(f: dict, prevus: list[dict], du: str, nb: int) -> set[str]:
-    """Jours de courses de la période : ceux déjà choisis, sinon l'habitude du
-    foyer, sinon le premier jour, et un second passage si la période est longue."""
-    jours = jours_de(du, nb)
-    choisis = {p["date"] for p in prevus if not p["appoint"] and p["date"] in jours}
-    if choisis:
-        return choisis
-    if f["courses"]:
-        return {j for j in jours if date.fromisoformat(j).weekday() in f["courses"]} or {jours[0]}
-    return {jours[0], jours[4]} if nb > 5 else {jours[0]}
-
-
 # ── Restes et doubles ───────────────────────────────────────────────────
 
 
@@ -182,7 +170,7 @@ def case(repas: dict[str, dict], cle: str, ctx: dict) -> dict:
         role = moment
     return {"cle": cle, "date": jour, "moment": moment, "role": role, "convives": calendrier.convives(r),
             "presents": [] if r["invites"] and not r["personnes"] else list(r["personnes"]),
-            "delai": passages.delai(ctx["dates"], jour, moment), "repas": 1 + len(suites),
+            "delai": passages.delai(ctx["dates"], jour), "repas": 1 + len(suites),
             "avant": _avant(repas, cle)}
 
 

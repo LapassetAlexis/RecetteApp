@@ -38,7 +38,8 @@ _CONCENTRE = re.compile(r"concentre|sechee?s?\b")
 
 # (motif, jours). Premier trouvé, avant le repli par rayon.
 _GARDE = [(re.compile(rx), j) for rx, j in (
-    (r"surgele|congele|en boite|conserve|en bocal|seche?e?s?\b|concentre|en poudre", SEC),
+    (r"surgele|congele|en boite|conserve|pelees ou concassees|tomates? (pelee|concassee)"
+     r"|en bocal|seche?e?s?\b|concentre|en poudre", SEC),
     (r"\bfume", 7),
     (r"sardine|maquereau|anchois|\bthon\b(?!.*(frais|rouge))", SEC),
     (r"hache|tartare|chair a saucisse", 1),
@@ -65,7 +66,7 @@ def garde(nom: str) -> int:
     n = _norm(nom)
     trouve = next((j for rx, j in _GARDE if rx.search(n)), None)
     # « bouillon de poulet » n'est pas du poulet.
-    if trouve is not None and trouve < LONGUE and re.search(r"bouillon|fond de|cube|sauce|huile", n):
+    if trouve is not None and trouve < LONGUE and re.search(r"bouillon|fond de|\bcubes? d|sauce|huile", n):
         return SEC
     return trouve if trouve is not None else _GARDE_RAYON.get(categorize(nom), SEC)
 

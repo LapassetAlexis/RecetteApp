@@ -75,10 +75,10 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
     pret(page)
     page.reload()
     expect(nb).to_have_text(str(depart + 2))
-    page.locator("#pan-2027-01-08").click()
-    expect(page.locator("#explique h2")).to_have_text("3 fois les courses")
     page.locator("#pan-2027-01-09").click()
-    expect(page.locator("#explique")).to_contain_text("vendredi 8")
+    expect(page.locator("#explique h2")).to_have_text("3 fois les courses")
+    page.locator("#pan-2027-01-08").click()
+    expect(page.locator("#explique")).to_contain_text("samedi 9")
     expect(page.locator("#explique h2")).to_have_text("2 fois les courses")
     pret(page)
     sans_debordement(page)
@@ -125,7 +125,7 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
     expect(page.locator(".toast", has_text="C'est rangé")).to_be_visible()
     pret(page)
     page.goto(server_v2 + "/courses")
-    expect(page.locator(".titre")).to_contain_text("Vendredi 8")
+    expect(page.locator(".titre")).to_contain_text("Samedi 9")
     expect(page.locator(".ar", has_text="Lait")).to_have_count(0)
 
     # 6. Le calendrier et l'accueil suivent.
@@ -316,14 +316,19 @@ def test_portion_de_chacun(page: Page, server_v2: str, ecran: str):
 
 def test_d_une_course_a_l_autre(page: Page, server_v2: str, ecran: str):
     page.goto(server_v2 + "/preparer/semaine?du=2027-01-05")
+    page.get_by_label("Courses le", exact=True).fill("2027-01-05")
     page.get_by_label("Prochaines courses le").fill("2027-01-08")
     page.get_by_role("button", name="Voir ces jours").click()
-    expect(page.locator(".jour")).to_have_count(3)
+    expect(page.locator(".jour")).to_have_count(3)              # du lendemain au 8 compris
+    expect(page.locator("#pan-2027-01-08")).to_be_visible()
+    page.get_by_label("Prévoir aussi les repas du jour des courses").check()
+    page.get_by_role("button", name="Voir ces jours").click()
+    expect(page.locator(".jour")).to_have_count(4)
     expect(page.locator("#explique")).to_contain_text("tout pour ces jours-là")
     sans_debordement(page)
     page.locator("#proposer").click()
     expect(page.locator("h1")).to_have_text("On mange quoi ?")
-    assert {k[:10] for k in plats(page)} == {"2027-01-05", "2027-01-06", "2027-01-07"}
+    assert {k[:10] for k in plats(page)} == {"2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"}
     page.locator(f"#{'g' if ecran == 'ordinateur' else ''}nom-2027-01-06-soir").click()
     page.get_by_role("button", name="Qui mange ?").click()
     feuille = page.locator("#feuille")

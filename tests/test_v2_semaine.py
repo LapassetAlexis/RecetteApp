@@ -1,6 +1,7 @@
 """2.0 : préparer la suite, changer un repas, noter (par l'API, livre inventé)."""
 
 import asyncio
+import re
 import sys
 
 import pytest
@@ -154,7 +155,7 @@ def test_personne_a_table_libere_le_repas(semaine):
 
 def test_semaine_habituelle(client_v2):
     poste(client_v2, "/api/repas/2027-01-06:midi/presence", {"personne": "p1", "la": False})
-    poste(client_v2, "/api/preparer/courses", {**DU, "jour": "2027-01-08", "oui": True})
+    poste(client_v2, "/api/preparer/courses", {**DU, "jour": "2027-01-06", "oui": True})
     poste(client_v2, "/api/preparer/habitude", DU)
     page = client_v2.get("/preparer/semaine?du=2027-01-12&nb=7").text
     assert '<output id="nb-2027-01-13-midi">1</output>' in page and '<output id="nb-2027-01-13-soir">2</output>' in page
@@ -228,37 +229,66 @@ def test_compteur_le_foyer_puis_les_invites(client_v2):
     assert vus == [(tous, 1), (tous, 2), (tous, 1), (tous, 0), (p1, 0), ([], 0), ([], 0), (p1, 0), (tous, 0), (tous, 1)]
 
 
-def test_periode_jusqu_aux_courses_suivantes(client_v2):
+def courses() -> list[str]:
+    return [p["date"] for p in lance(sys.modules["app.main"].db.lire_passages()) if not p["appoint"]]
+
+
+def _jours(page: str) -> list[str]:
+    return re.findall(r'id="pan-([-0-9]+)"', page)
+
+
+def test_courses_pour_le_lendemain(client_v2):
+    """Courses le mardi 5 et le vendredi 8 : repas du mercredi 6 au vendredi 8 compris."""
     url = "/api/preparer/periode"
-    aller = poste(client_v2, url, {"du": "2027-01-05", "jusqu": "2027-01-08"})["aller"]
-    page = client_v2.get(aller).text
+    page = client_v2.get(poste(client_v2, url, {"du": "2027-01-05", "jusqu": "2027-01-08"})["aller"]).text
     assert page.index('id="periode"') < page.index("Combien à table")
-    assert 'id="pan-2027-01-07"' in page and 'id="pan-2027-01-08"' not in page      # la veille est le dernier jour
+    assert _jours(page) == ["2027-01-06", "2027-01-07", "2027-01-08"]
     assert "tout pour ces jours-là" in page and "fois les courses" not in page       # une seule liste
-    assert 'name="jusqu" value="2027-01-08"' in page
+    assert 'name="du" value="2027-01-05"' in page and 'name="jusqu" value="2027-01-08"' in page
+    assert 'name="meme">' in page
     for faux in ("2027-01-01", "2027-01-05", "n-importe", "2028-01-01"):
         poste(client_v2, url, {"du": "2027-01-05", "jusqu": faux}, 400)
-    # Avec des jours de courses habituels, la suite va toute seule jusqu'au prochain.
-    for jour in (1, 4):
+    # Tout est acheté le 5, même le soir du 8 ; la suite part du 8, pour le 9.
+    poste(client_v2, "/api/preparer", {"du": "2027-01-06", "nb": 3})
+    assert courses() == ["2027-01-05"]
+    page = client_v2.get("/preparer/semaine").text
+    assert 'name="du" value="2027-01-08"' in page and _jours(page)[0] == "2027-01-09"
+
+
+def test_courses_du_jour_glissent_a_demain(client_v2):
+    """Prévues aujourd'hui, faites demain pour les repas de demain."""
+    poste(client_v2, "/api/passages", {"jour": "2027-01-04"})
+    poste(client_v2, "/api/passages/2027-01-04/extra", {"texte": "piles"})
+    demain = {"du": "2027-01-05", "jusqu": "2027-01-07", "meme": True}
+    aller = poste(client_v2, "/api/preparer/periode", demain)["aller"]
+    page = client_v2.get(aller).text
+    assert _jours(page) == ["2027-01-05", "2027-01-06", "2027-01-07"] and 'name="meme" checked' in page
+    assert courses() == ["2027-01-05"]                                  # pas de doublon la veille
+    poste(client_v2, "/api/preparer", {"du": "2027-01-05", "nb": 3})
+    assert courses() == ["2027-01-05"] and "iles" in client_v2.get("/courses").text
+    assert not [p for p in lance(sys.modules["app.main"].db.lire_passages()) if p["appoint"]]
+
+
+def test_courses_habituelles_bornent_la_suite(client_v2):
+    for jour in (1, 4):                                                 # mardi et vendredi
         poste(client_v2, "/api/foyer", {"jour": jour, "oui": True})
-    assert 'name="jusqu" value="2027-01-08"' in client_v2.get("/preparer/semaine?du=2027-01-05").text
-    assert 'name="jusqu" value="2027-01-12"' in client_v2.get("/preparer/semaine?du=2027-01-08").text
+    for du, attendu in (("2027-01-06", ("2027-01-05", "2027-01-08")), ("2027-01-09", ("2027-01-08", "2027-01-12"))):
+        page = client_v2.get(f"/preparer/semaine?du={du}").text
+        assert (f'name="du" value="{attendu[0]}"' in page) and (f'name="jusqu" value="{attendu[1]}"' in page)
 
 
 def test_choisir_la_date_deplace_les_courses(client_v2):
-    def dates():
-        return [p["date"] for p in lance(sys.modules["app.main"].db.lire_passages("2027-01-05")) if not p["appoint"]]
     poste(client_v2, "/api/preparer", DU)
-    assert dates() == ["2027-01-05", "2027-01-09"]
-    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-08", "jusqu": "2027-01-12"})
-    assert dates() == ["2027-01-05", "2027-01-08"]                       # le 9 vient au 8
+    assert courses() == ["2027-01-04", "2027-01-08"]
+    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-07", "jusqu": "2027-01-11"})
+    assert courses() == ["2027-01-04", "2027-01-07"]                     # le 8 vient au 7
     poste(client_v2, "/api/preparer/courses", {"du": "2027-01-08", "nb": 4, "jour": "2027-01-10", "oui": True})
-    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-08", "jusqu": "2027-01-11"})
-    assert dates() == ["2027-01-05", "2027-01-08", "2027-01-10"]         # un jour ajouté reste
+    poste(client_v2, "/api/preparer/periode", {"du": "2027-01-07", "jusqu": "2027-01-11"})
+    assert courses() == ["2027-01-04", "2027-01-07", "2027-01-10"]       # un jour ajouté reste
 
 
 def test_habitude_d_une_portion_garde_les_autres_jours(client_v2):
-    for du, nb in (("2027-01-05", 3), ("2027-01-08", 4)):
+    for du, nb in (("2027-01-06", 3), ("2027-01-09", 4)):               # mardi, vendredi, mardi
         poste(client_v2, "/api/preparer/habitude", {"du": du, "nb": nb})
     from app.services import foyer
     assert lance(foyer.charger())["courses"] == [1, 4]
@@ -273,5 +303,4 @@ def test_deux_portions_font_une_semaine_equilibree(client_v2):
     assert len(ids) == len(set(ids))
     assert sum(fiches[i]["poisson"] for i in ids) >= 2 and sum(fiches[i]["legsec"] for i in ids) >= 2
     assert "Sur 7 jours" in client_v2.get("/preparer/repas?du=2027-01-08&nb=4").text
-    dates = [p["date"] for p in lance(sys.modules["app.main"].db.lire_passages("2027-01-05")) if not p["appoint"]]
-    assert dates == ["2027-01-05", "2027-01-08"]
+    assert courses() == ["2027-01-04", "2027-01-07"]

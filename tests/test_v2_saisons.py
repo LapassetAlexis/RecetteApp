@@ -111,3 +111,9 @@ def test_proposition_d_hiver_sans_legumes_d_ete(client_v2):
     import asyncio
     ids = {p["id"] for r in asyncio.run(calendrier.lire(DU["du"])).values() for p in r["plats"]}
     assert ids and not ids & {"v13", "v17", "v18"}       # haricots verts frais, poivrons, courgettes
+
+
+def test_le_frais_doit_tenir_depuis_les_courses():
+    """Courses pour le lendemain : pas de poisson trois jours après, qui obligerait à y retourner."""
+    f = _fiche("f1", "Colin au riz", [_i("dos de colin", "300", "g"), _i("riz", "150", "g")], 20, ["Poisson"])
+    assert moteur.admissible(f, {**_case(), "delai": 1}) and not moteur.admissible(f, {**_case(), "delai": 3})
