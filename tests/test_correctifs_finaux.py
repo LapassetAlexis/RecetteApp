@@ -249,8 +249,8 @@ def test_mode_cuisine_virgule_decimale(client, monkeypatch):
 
 
 def test_fiche_recette_affiche_via_qtyfr():
-    # JS de la fiche sorti dans js/recette-fiche.js (M08).
-    js = (Path(main.__file__).resolve().parent / "static" / "js" / "recette-fiche.js").read_text(encoding="utf-8")
+    # Calcul des portions sorti dans js/recette-portions.js (1.23.0).
+    js = (Path(main.__file__).resolve().parent / "static" / "js" / "recette-portions.js").read_text(encoding="utf-8")
     assert "qtyFr(scaled" in js
 
 

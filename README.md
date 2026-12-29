@@ -135,10 +135,14 @@ suivante ou celle qui reste à valider, et les recettes en cours sur le téléph
    suivant** prévoit les restes d'un repas : pas de second plat dans les courses,
    les quantités du repas d'origine augmentent. Le nom des restes suit ce repas.
 6. **Cases vides** : l'app y propose un repas complet (💡, protéines par part).
-   **✓ Garder** le pose dans la grille, **↻ Autre** passe au suivant, toucher le
-   texte ouvre le sélecteur, **✓ Tout garder** remplit la semaine ; **Annuler**
-   revient en arrière. Rien n'est enregistré avant l'étape suivante.
-7. Finir avec :
+   **✓ Garder** le pose dans la grille, **↻ Autre** passe au suivant,
+   **Choisir…** ouvre le sélecteur, **✓ Tout garder** remplit la semaine ;
+   **Annuler** revient en arrière. Rien n'est enregistré avant l'étape suivante.
+7. **Voir une recette** : toucher le nom d'un plat, proposé ou choisi, ouvre son
+   détail par-dessus la grille (photo, temps, protéines, ingrédients, étapes).
+   ✕, Échap ou le bouton Retour ramènent à la grille, inchangée. Pour changer de
+   plat : **↻ Autre**, **Choisir…** ou **⋯ → ↻ Changer le plat…**.
+8. Finir avec :
    - **Relire et valider** : ouvre la page du planning, où l'on valide ;
    - **Finir plus tard** : garde un brouillon, rappelé sur l'accueil, dans la
      page Semaine et ici.
@@ -161,7 +165,7 @@ accompagnements, on en écarte un, on coupe la soupe ou les restes.
 ### 2. Ajuster le planning (`/planning/{id}`)
 
 - **💡 Cases vides** : mêmes propositions que dans le constructeur, pour les jours
-  à venir. **✓ Garder** enregistre le repas et met à jour les courses ;
+  à venir, et le nom d'un plat ouvre sa recette. **✓ Garder** enregistre le repas et met à jour les courses ;
   **↶ Annuler** le retire.
 - **⋯ → 🥣 Ajouter une soupe** avant le plat du soir.
 - **↻ Changer** un repas pour une autre recette.

@@ -98,7 +98,7 @@ def test_portions_demandees():
 
 
 def test_compteur_et_ingredients_sans_cadre():
-    src = GABARIT.read_text(encoding="utf-8")
+    src = (GABARIT.parent / "partials" / "_fiche_recette.html").read_text(encoding="utf-8")
     assert 'class="stepper serv"' in src
     css = (GABARIT.parents[1] / "static" / "style.css").read_text(encoding="utf-8")
     regle_ing = re.search(r"\n\.ing \{([^}]*)\}", css).group(1)
@@ -108,7 +108,8 @@ def test_compteur_et_ingredients_sans_cadre():
 
 
 def test_aucun_style_en_ligne():
-    assert "style=" not in GABARIT.read_text(encoding="utf-8")
+    for f in (GABARIT, *(GABARIT.parent / "partials").glob("_fiche_*.html")):
+        assert "style=" not in f.read_text(encoding="utf-8"), f.name
 
 
 def test_nutrition_liste_les_non_chiffres_et_les_poids_supposes(client, monkeypatch):

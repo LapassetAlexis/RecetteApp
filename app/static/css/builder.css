@@ -52,8 +52,6 @@
 .b-adds .b-add { flex: 1 1 auto; }
 .b-add:hover { border-color: var(--t1, #333); }
 .b-main.ro, .b-side.ro { opacity: .7; }
-.b-main-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.b-main-link:hover { color: var(--pri, #2980b9); }
 .b-follow-note { display: block; font-size: var(--fs-xs); color: var(--t2, #888); font-style: italic; margin-top: 2px; }
 /* Picker modale */
 .pk-overlay { position: fixed; inset: 0; z-index: 100; display: none;

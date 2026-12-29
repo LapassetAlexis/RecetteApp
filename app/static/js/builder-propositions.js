@@ -1,6 +1,6 @@
 // Constructeur : un repas proposé dans chaque case vide. « Garder » le pose
 // dans la grille (rien n'est enregistré avant « Enregistrer »), « Autre » passe
-// au suivant, toucher le texte ouvre le sélecteur habituel.
+// au suivant, « Choisir… » ouvre le sélecteur, un nom de plat ouvre sa recette.
 // API : window.BuilderPropositions = {apresRendu(), soupe()}.
 // À charger après builder.js et propositions.js.
 (function () {
@@ -61,6 +61,7 @@
             const cle = el.dataset.key, p = props[cle];
             remplir(el.querySelector('[data-act="pick-main"]'), el.querySelector('.prop-acts'), p, {
                 garder: () => garder([cle]), autre: () => m.autre(cle), lie: !!(p && dispo.has(p.avec)), ou: ou(cle),
+                portions: state[cle].persons,
             });
         });
         // Jour replié (mobile) : l'idée du jour, plus discrète qu'un repas choisi.

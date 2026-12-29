@@ -1,0 +1,63 @@
+{# Ingrédients (portions réglées par recette-portions.js) et étapes : fiche
+   recette et son aperçu (`apercu` : sans lien qui quitterait la page). #}
+{% if ingredients %}
+<section class="card" aria-labelledby="ing-t">
+    <div class="ing-head">
+        <h2 id="ing-t">Ingrédients</h2>
+        <div class="stepper serv" role="group" aria-label="Nombre de personnes">
+            <button type="button" id="srv-minus" aria-label="Une personne de moins">−</button>
+            <span class="stepper-n"><span id="srv-n">{{ portions }}</span> 👤</span>
+            <button type="button" id="srv-plus" aria-label="Une personne de plus">+</button>
+        </div>
+    </div>
+    {% if unite %}<p class="muted-sm rd-note">Recette pour 1 {{ unite }} entière = {{ base_servings }} part{{ 's' if base_servings > 1 }} (nutrition par part).</p>{% endif %}
+    {% set sr_par_id = {} %}{% for s in sous_recettes or [] %}{% set _ = sr_par_id.update({s.id: s}) %}{% endfor %}
+    <ul class="ing-list">
+        {% for i in ingredients %}
+        {% set s = sr_par_id.get(i.sous_recette.id) if i.sous_recette else none %}
+        {% if s and s.ok %}
+        <li class="ing-sr">
+            <details class="sr-det">
+                <summary><span class="ing-n">{{ s.nom }}</span><span class="sr-q" data-portions="{{ s.portions }}" data-base="{{ s.base }}">{{ s.libelle }}</span></summary>
+                {% if not apercu %}<a class="sr-lien" href="/recette/{{ s.id }}">Ouvrir la recette « {{ s.nom }} » →</a>{% endif %}
+                <ul class="ing-list sr-ings">
+                    {% for j in s.ingredients %}
+                    <li class="ing" data-qty="{{ j.quantite }}" data-unit="{{ j.unite }}"><span class="ing-q"></span><span class="ing-n">{{ j.nom }}</span></li>
+                    {% endfor %}
+                </ul>
+            </details>
+        </li>
+        {% else %}
+        <li class="ing" data-qty="{{ i.quantite }}" data-unit="{{ i.unite }}">
+            <span class="ing-q"></span><span class="ing-n">{{ i.nom }}</span>
+        </li>
+        {% endif %}
+        {% endfor %}
+    </ul>
+</section>
+{% else %}
+<div class="card empty">
+    <p>Aucun ingrédient enregistré pour cette recette.</p>
+    {% if not apercu %}<a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>{% endif %}
+</div>
+{% endif %}
+
+{% set avant = (sous_recettes or []) | selectattr('ok') | selectattr('etapes') | list %}
+{% if avant %}
+<details class="card sr-avant" id="sr-avant">
+    <summary><h2>À préparer avant</h2><span class="fsec-resume">{{ avant | map(attribute='nom') | join(' · ') }}</span></summary>
+    {% for s in avant %}
+    <h3 class="sr-avant-t">{% if apercu %}{{ s.nom }}{% else %}<a href="/recette/{{ s.id }}">{{ s.nom }}</a>{% endif %}</h3>
+    <ol class="instr-list">{% for e in s.etapes %}<li>{{ e }}</li>{% endfor %}</ol>
+    {% endfor %}
+</details>
+{% endif %}
+
+{% if instructions %}
+<section class="card" aria-labelledby="instr-t">
+    <h2 id="instr-t">Étapes</h2>
+    <ol class="instr-list">
+        {% for step in instructions %}<li>{{ step }}</li>{% endfor %}
+    </ol>
+</section>
+{% endif %}

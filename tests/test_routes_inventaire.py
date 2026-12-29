@@ -55,6 +55,7 @@ ROUTES_ATTENDUES = {
     ("GET", "/openapi.json"),
     ("GET", "/planning/{planning_id}"),
     ("GET", "/recette/{page_id}"),
+    ("GET", "/recette/{page_id}/apercu"),
     ("GET", "/recette/{page_id}/enrichir"),
     ("GET", "/recette/{page_id}/cuisine"),
     ("GET", "/recettes"),

@@ -123,9 +123,12 @@ def en_clair(cle: str, repas: dict, cases: dict[str, dict], cache: dict) -> dict
         main = _item(repas["plats"][0], cache)
     cotes = [_item(a, cache) for a in repas["accompagnements"]]
     manges = [*repas["accompagnements"], *repas.get("cotes_source", []), *([repas["entree"]] if entree else [])]
-    noms = [*("Soupe" if e["nom"] == SOUPE else e["nom"] for e in entree), main["nom"], *(a["nom"] for a in cotes)]
+    # Un nom par plat, avec sa fiche : chacun ouvre la sienne.
+    noms = [{"nom": "Soupe" if x["nom"] == SOUPE else x["nom"], "notion_id": x["notion_id"]}
+            for x in (*entree, main, *cotes)]
     return {"id": repas["id"], "plat": cle_plat(repas["id"]), "jours": cases[cle]["jours"], "avec": repas["avec"],
-            "tour": repas["tour"], "main": main, "accompagnements": entree + cotes, "texte": " · ".join(noms),
+            "tour": repas["tour"], "main": main, "accompagnements": entree + cotes, "noms": noms,
+            "texte": " · ".join(n["nom"] for n in noms),
             "proteines": _proteines(repas["plats"], manges, cache)}
 
 
