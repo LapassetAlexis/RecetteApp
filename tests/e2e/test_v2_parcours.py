@@ -99,7 +99,19 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
     expect(page.locator(".toast", has_text="remis comme avant")).to_be_visible()
     pret(page)
     assert plats(page) == avant
-    page.get_by_role("link", name="Ça nous va, voir les courses").click()
+    # Un brouillon n'est pas dans les courses ; « Ça nous va » l'y met.
+    expect(page.locator(".titre")).to_contain_text("Brouillon")
+    page.get_by_role("button", name="Garder en brouillon").click()
+    expect(page.locator(".toast", has_text="Gardé en brouillon")).to_be_visible()
+    expect(page.locator("#brouillon")).to_contain_text("Pas encore dans les courses")
+    sans_debordement(page)
+    page.goto(server_v2 + "/courses")
+    expect(page.locator("#brouillon")).to_be_visible()
+    expect(page.locator(".ar")).to_have_count(0)
+    page.locator("#brouillon").get_by_role("link", name="Reprendre").click()
+    expect(page.locator("h1")).to_have_text("On mange quoi ?")
+    assert plats(page) == avant
+    page.get_by_role("button", name="Ça nous va, voir les courses").click()
 
     # 4. La liste du premier passage : réserve, coche, article à la main.
     expect(page.locator("h1")).to_have_text("Les courses")
@@ -132,6 +144,18 @@ def test_parcours_complet(page: Page, server_v2: str, ecran: str):
     page.goto(server_v2 + "/repas?du=2027-01-05")
     assert plats(page)["2027-01-06:soir"] == avant["2027-01-06:soir"]
     sans_debordement(page)
+
+
+def test_historique(page: Page, server_v2: str, ecran: str):
+    page.goto(server_v2 + "/repas")
+    page.get_by_role("link", name="Historique").click()
+    expect(page.locator("h1")).to_have_text("Historique")
+    semaines = page.locator("[data-semaine]")
+    expect(semaines.first.locator("li").first).to_be_visible()
+    sans_debordement(page)
+    semaines.first.get_by_role("link", name="Voir la semaine").click()
+    expect(page.locator("h1")).to_have_text("Nos repas")
+    assert any(plats(page).values())
 
 
 def test_les_quatre_entrees(page: Page, server_v2: str, ecran: str):

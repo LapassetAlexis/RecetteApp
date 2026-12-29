@@ -32,7 +32,7 @@ def nouvelle_adresse(chemin: str, requete: str = "") -> str | None:
         return None
     if chemin == "/semaine" or chemin.startswith("/planning/"):
         return "/courses" if QueryParams(requete).get("vue") == "courses" else "/repas"
-    return "/preparer" if chemin == "/planifier" else "/repas"
+    return {"/planifier": "/preparer", "/historique": "/repas/historique"}.get(chemin, "/repas")
 
 
 class Ecrans:

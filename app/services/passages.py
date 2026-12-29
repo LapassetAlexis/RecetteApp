@@ -74,7 +74,9 @@ async def _besoins(repas: dict[str, dict], cache: dict, portions: dict[str, floa
     out, sans = [], []
     for k, r in repas.items():
         jour, moment = calendrier.jour_moment(k)
-        if not r["plats"] or r["reste_de"] or not calendrier.convives(r) or horloge.passe(jour, moment):
+        if not r["plats"] or r["reste_de"] or r["brouillon"]:
+            continue
+        if not calendrier.convives(r) or horloge.passe(jour, moment):
             continue
         for p, parts in calendrier.parts(repas, k, portions):
             besoin = {"cle": k, "date": jour, "moment": moment, "id": p["id"], "parts": parts}

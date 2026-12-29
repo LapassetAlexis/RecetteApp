@@ -6,6 +6,7 @@
 <main class="cols">
     <div class="pile">
     {% if indisponible %}{{ o.panne() }}{% endif %}
+    {% if en_cours %}{{ o.brouillon(en_cours) }}{% endif %}
     {% if suite %}
     <section class="c appel" id="suite"><h2>Préparer la suite</h2>
         <p class="p">{{ suite.texte }}{% if a_noter %}, avec {{ a_noter }} plat{{ 's' if a_noter > 1 }} à noter{% endif %}.</p>

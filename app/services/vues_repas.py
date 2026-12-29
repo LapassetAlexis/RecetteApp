@@ -5,7 +5,7 @@ import logging
 from urllib.parse import quote, urlencode
 
 from app.deps import db
-from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, periodes, reserve, semaine
+from app.services import avis, brouillon, calendrier, fiches_plats, foyer, horloge, passages, periodes, reserve, semaine
 from app.services.calendrier import jour_court, jour_long
 from app.services.restes import NOM as RESTES
 
@@ -71,7 +71,8 @@ def un_repas(m: dict, cle: str) -> dict:
         "nom": nom, "avec": [c["nom"] for c in cotes], "plats": plats, "raison": r["raison"],
         "dessin": _dessin(plats, m["fiches"]), "minutes": f["duree"] if f else 0,
         "proteines": f["proteines"] if f else None, "fiche": bool(f), "legumes": f["legumes"] if f else None,
-        "passe": horloge.passe(jour, moment), "choisi": r["choisi"], "duo": r["duo"], "origine": "",
+        "passe": horloge.passe(jour, moment), "choisi": r["choisi"],
+        "brouillon": bool(source and source["brouillon"]), "duo": r["duo"], "origine": "",
         "liens": adresses(repas, source_cle, foyer.portions(m["foyer"])) if source and plats else [],
     }
     if v["proteines"] is not None and any(p["portion"] != 1 for p in v["gens"]):
@@ -134,7 +135,8 @@ async def aujourdhui() -> dict:
     demain = calendrier.ajouter_jours(auj, 1)
     a_table = [un_repas(m, f"{auj}:{x}") for x in calendrier.MOMENTS]
     reste = [r for r in a_table if not r["passe"]]
-    dernier = calendrier.dernier_jour(m["repas"], auj)
+    en_cours = brouillon.periode(m["repas"])
+    dernier = calendrier.dernier_jour({k: r for k, r in m["repas"].items() if not r["brouillon"]}, auj)
     restants = passages.ecart(auj, dernier) + 1 if dernier else 0
     prochain = passages.prochain(m["passages"], auj)
     rade = sum(a["etat"] == reserve.RADE for a in await reserve.charger())
@@ -144,12 +146,13 @@ async def aujourdhui() -> dict:
         "ensuite": reste[1:], "demain": [un_repas(m, f"{demain}:{x}") for x in calendrier.MOMENTS],
         "suite": {"du": debut, "texte": calendrier.periode(debut, calendrier.ajouter_jours(
             debut, max(1, periodes.duree(m["foyer"], m["passages"], debut) - 1))),
-                  "vide": not dernier} if restants <= SUITE_RESTE else None,
+                  "vide": not dernier} if restants <= SUITE_RESTE and not en_cours else None,
+        "en_cours": en_cours,
         "prochain": {**await passages.vue(prochain), "jour": jour_long(prochain["date"])} if prochain else None,
         "rade": rade,
         "a_noter": len([x for x in a_noter(m, "", AVIS_JOURS) if x["reste_a_noter"]]),
         "sous_titre": ("Jour de courses" if prochain and prochain["date"] == auj and not prochain["appoint"]
-                       else "La suite est à préparer" if not dernier
+                       else ("Un brouillon t'attend" if en_cours else "La suite est à préparer") if not dernier
                        else "Dernier jour prévu" if dernier == auj else f"Prévu jusqu'à {jour_long(dernier)}"),
     }
 
@@ -167,7 +170,7 @@ def a_noter(m: dict, qui: str, nb_jours: int) -> list[dict]:
     for cle in sorted(m["repas"], reverse=True):
         r = m["repas"][cle]
         jour, moment = calendrier.jour_moment(cle)
-        if jour < depuis or r["reste_de"] or not horloge.passe(jour, moment):
+        if jour < depuis or r["reste_de"] or r["brouillon"] or not horloge.passe(jour, moment):
             continue
         for p in r["plats"]:
             k = semaine.cle_de(p)
@@ -202,16 +205,20 @@ def personne_active(f: dict, session: dict, demande: str = "") -> str:
 async def preparer(du: str | None, nb) -> dict:
     """La période à préparer, présences habituelles comprises (en mémoire seulement)."""
     m = await lire()
+    if not du and (b := brouillon.periode(m["repas"])):     # on reprend où on en était
+        du, nb = b["du"], nb or b["nb"]
     d, _ = semaine.bornes(du or semaine.debut_libre(m["repas"]), nb)
     d, n = semaine.bornes(d, nb or periodes.duree(m["foyer"], m["passages"], d))
     m["repas"] = dict(m["repas"])
     semaine.initialiser(m["repas"], m["foyer"], d, n)
     m["repas"] = calendrier.propres(m["repas"])
+    en_cours = any(m["repas"][k]["brouillon"] and calendrier.prevu(m["repas"][k])
+                   for k in semaine.a_venir(m["repas"], semaine.jours_de(d, n)))
     fin = calendrier.ajouter_jours(d, n - 1)
     courses = periodes.jours_courses(m["foyer"], m["passages"], d, n)
     return {**m, "du": d, "nb": n, "fin": fin, "premier": min({d, *courses}),
             "periode": calendrier.periode(d, fin) if n > 1 else jour_long(d, True),
-            "liste": semaine.jours_de(d, n), "etapes": ETAPES,
+            "liste": semaine.jours_de(d, n), "etapes": ETAPES, "en_brouillon": en_cours,
             "courses": courses}
 
 

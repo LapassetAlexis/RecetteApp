@@ -2,6 +2,13 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.5.0
+
+- **Brouillon** : une semaine proposée reste en brouillon, hors des courses, jusqu'à
+  « Ça nous va ». On peut la garder, la reprendre depuis l'accueil, ou la jeter.
+  Une semaine déjà validée peut repasser en brouillon.
+- **Historique** : les semaines passées, avec les avis donnés (Repas, puis Historique).
+
 ## 2.4.0
 
 - **Glisser un plat** sur un autre repas : il s'y déplace, ou les deux s'échangent.

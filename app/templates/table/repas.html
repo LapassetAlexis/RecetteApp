@@ -5,12 +5,13 @@
 {{ o.nappe('Nos repas', periode) }}
 <main>
     {% if indisponible %}{{ o.panne() }}{% endif %}
-    <nav class="temps" aria-label="Se déplacer dans le calendrier"><a class="b2" href="/repas?du={{ avant }}">← Avant</a>{% if not ici %}<a class="b2" href="/repas">Aujourd'hui</a>{% endif %}<a class="b2" href="/repas?du={{ apres }}">Après →</a></nav>
+    <nav class="temps" aria-label="Se déplacer dans le calendrier"><a class="b2" href="/repas?du={{ avant }}">← Avant</a>{% if not ici %}<a class="b2" href="/repas">Aujourd'hui</a>{% endif %}<a class="b2" href="/repas?du={{ apres }}">Après →</a><a class="b2" id="historique" href="/repas/historique">Historique</a></nav>
+    {% if en_cours %}{{ o.brouillon(en_cours) }}{% endif %}
     {{ o.bilan(bilan) }}
     {{ o.grille(jours) }}
     <div class="tel pile">{% for j in jours %}
     <section class="c{{ ' jour-fini' if j.passe }}" aria-label="{{ j.titre }}"><h2>{{ "Aujourd'hui, " if j.auj }}{{ j.titre }}{% if j.courses %} <span class="et">🛒 courses</span>{% endif %}</h2>
         {{ o.ligne(j.midi, quand=false) }}{{ o.ligne(j.soir, quand=false) }}</section>{% endfor %}</div>
-    <a class="b" href="/preparer">Préparer la suite</a>
+    {% if not en_cours %}<a class="b" href="/preparer">Préparer la suite</a>{% endif %}
 </main>
 {% endblock %}

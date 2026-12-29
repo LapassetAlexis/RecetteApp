@@ -128,7 +128,8 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
    peut aussi glisser un plat sur un autre repas (au doigt : appui long), le
    retirer avec ✕, l'étirer sur un autre repas (cuisiné une fois, acheté pour les
    deux), ou en cocher plusieurs et les changer d'un coup.
-   Tout est déjà enregistré : il n'y a rien à valider.
+   Tout est enregistré au fur et à mesure, en **brouillon** : les courses n'en
+   tiennent compte qu'après « Ça nous va ». « Garder en brouillon » pour finir plus tard.
 
 **Ce que l'app propose** (règles en tête de `app/services/moteur_semaine.py`) :
 - soirs rapides (30 min au plus en semaine), midis simples ; pour une seule
@@ -639,6 +640,8 @@ RecetteApp/
 │   │   ├── calendrier.py        # Repas par date : lire, modifier sous verrou, annuler
 │   │   ├── semaine.py           # Préparer la suite, restes, « Autre »
 │   │   ├── periodes.py          # D'une course à l'autre : jours de repas et de courses
+│   │   ├── brouillon.py         # semaine en préparation : garder, valider, jeter
+│   │   ├── historique.py        # semaines passées
 │   │   ├── changer.py           # « Autre », pour un plat ou plusieurs
 │   │   ├── moteur_semaine.py    # Choix des plats (fonctions pures)
 │   │   ├── fiches_plats.py      # Ce que le moteur sait d'une recette

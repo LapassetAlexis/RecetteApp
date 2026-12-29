@@ -11,6 +11,7 @@
 {% block ecran %}
 {{ o.nappe('Les courses', titre if p else 'Rien de prévu') }}
 <main>
+    {% if en_cours %}<p class="c" id="brouillon"><span class="et">Brouillon</span> {{ en_cours.texte }} : pas encore dans ces listes. <a class="lien" href="/preparer/repas?du={{ en_cours.du }}&nb={{ en_cours.nb }}">Reprendre</a></p>{% endif %}
     {% if onglets | length > 1 %}<nav class="seg" aria-label="Passages au magasin">{% for x in onglets %}<a href="/courses?passage={{ x.cle }}"{% if x.ouvert %} aria-current="true"{% endif %}>{{ x.titre }}<small>{{ x.sous }}</small></a>{% endfor %}</nav>{% endif %}
     {% if p %}
     <div class="cols co">

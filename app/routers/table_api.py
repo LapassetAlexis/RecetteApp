@@ -4,7 +4,7 @@ réponse porte un `message` à montrer et, si le geste s'annule, un jeton `annul
 from fastapi import APIRouter, Request
 
 from app.http import ERREUR_NOTION, erreur, lire_json
-from app.services import avis, calendrier, changer, fiches_plats, foyer, horloge, passages, periodes, semaine
+from app.services import avis, brouillon, calendrier, changer, fiches_plats, foyer, horloge, passages, periodes, semaine
 
 router = APIRouter()
 INTROUVABLE = "Repas introuvable"
@@ -103,7 +103,8 @@ async def prevoir(request: Request):
         return erreur(ERREUR_NOTION, 502)
     res, jeton = await semaine.choisir(cle, "", str(corps.get("id") or "-"))
     jour, moment = calendrier.jour_moment(cle)
-    return _rendre(res, jeton, f"Prévu {calendrier.jour_long(jour)}, {moment}. Les courses suivent.")
+    suite = " Les courses suivent." if "courses suivent" in res.get("message", "") else " C'est dans ton brouillon."
+    return _rendre(res, jeton, f"Prévu {calendrier.jour_long(jour)}, {moment}.{suite}")
 
 
 @router.post("/api/repas/{cle}/retirer")
@@ -187,20 +188,31 @@ async def _periode(corps: dict) -> tuple[str, int, dict, set[str]]:
 @router.post("/api/preparer")
 async def preparer(request: Request):
     """Propose les repas de la période {"du", "nb"} ; {"tout": true} change aussi
-    ce que l'app avait proposé, jamais un plat choisi par quelqu'un."""
+    ce que l'app avait proposé, jamais un plat choisi par quelqu'un. {"brouillon": true} : hors des courses
+    tant que ce n'est pas validé."""
     corps = await lire_json(request)
     if not await _livre_lisible():
         return erreur(ERREUR_NOTION, 502)
     d, n, _f, jours = await _periode(corps)
     async with calendrier.verrou():
         await passages.regler_jours(min({d, *jours}), calendrier.ajouter_jours(d, n - 1), jours)
-    res, jeton = await semaine.remplir(d, n, corps.get("tout") is True)
+    res, jeton = await semaine.remplir(d, n, corps.get("tout") is True, corps.get("brouillon") is True)
     vides = res["vides"]
     message = "" if not vides else (f"{vides} repas sans idée : le livre est trop court. "
                                     "Choisis un plat ou laisse-les vides.")
     if corps.get("tout") is True and not vides:
         message = "Nouvelle proposition. Tes choix à toi n'ont pas bougé."
     return _rendre(res, jeton if corps.get("tout") is True else "", message)
+
+
+@router.post("/api/preparer/brouillon")
+async def changer_brouillon(request: Request):
+    """{"du", "nb", "geste": "garder"|"valider"|"jeter"}."""
+    corps = await lire_json(request)
+    geste = str(corps.get("geste") or "")
+    if geste not in brouillon.GESTES:
+        return erreur("Geste inconnu")
+    return _rendre(*await brouillon.changer(geste, *semaine.bornes(corps.get("du"), corps.get("nb"))))
 
 
 @router.post("/api/preparer/periode")

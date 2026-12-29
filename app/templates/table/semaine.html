@@ -23,6 +23,6 @@
         </section>
         {% if explique.gros %}<section class="c"><h2>Le plat du dimanche</h2><p>{{ explique.gros.nb }} à table dimanche midi. {% if explique.gros.cible %}Le reste va à <b>{{ explique.gros.cible }} midi</b>{% if explique.gros.apres %}, après les prochaines courses : la place est gardée, et les parts sont achetées avant{% endif %}.{% else %}Pas de reste prévu : lundi et mardi midi sont pris.{% endif %}</p></section>{% endif %}
     </div></div>
-    <div class="barre"><button type="button" class="b" id="proposer" data-post="/api/preparer" data-corps='{{ {"du": du, "nb": nb} | tojson }}' data-aller="/preparer/repas?du={{ du }}&nb={{ nb }}">Voir les repas</button></div>
+    <div class="barre"><button type="button" class="b" id="proposer" data-post="/api/preparer" data-corps='{{ {"du": du, "nb": nb, "brouillon": true} | tojson }}' data-aller="/preparer/repas?du={{ du }}&nb={{ nb }}">Voir les repas</button></div>
 </main>
 {% endblock %}

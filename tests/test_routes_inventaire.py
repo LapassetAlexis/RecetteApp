@@ -42,6 +42,8 @@ ROUTES_ATTENDUES = {
     ("GET", "/health"),
     ("GET", "/habitudes"),
     ("GET", "/historique"),
+    ("GET", "/repas/historique"),
+    ("POST", "/api/preparer/brouillon"),
     ("GET", "/login"),
     ("POST", "/logout"),
     ("GET", "/openapi.json"),

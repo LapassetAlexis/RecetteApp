@@ -82,7 +82,7 @@ def test_bandeau_partout_en_essai_seulement(en_essai, monkeypatch):
 
 @pytest.mark.parametrize("avant, apres", [
     ("/semaine", "/repas"), ("/semaine?vue=courses", "/courses"), ("/planning/12", "/repas"),
-    ("/planning/12?vue=courses", "/courses"), ("/planifier", "/preparer"), ("/historique", "/repas"),
+    ("/planning/12?vue=courses", "/courses"), ("/planifier", "/preparer"), ("/historique", "/repas/historique"),
     ("/habitudes", "/repas"), ("/coursesu", "/courses")])
 def test_anciennes_pages(client_v2, avant, apres):
     r = client_v2.get(avant, follow_redirects=False)

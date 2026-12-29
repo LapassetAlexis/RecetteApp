@@ -1,7 +1,7 @@
 """Ce qu'affiche l'écran des courses : les passages, la liste ouverte et la réserve."""
 
 from app.deps import db
-from app.services import calendrier, horloge, passages, reserve
+from app.services import brouillon, calendrier, horloge, passages, reserve
 from app.services.placard import get_placard
 
 MONTRES_JOURS = 3           # un passage terminé reste consultable quelques jours
@@ -26,7 +26,8 @@ async def courses(cle: str = "") -> dict:
     principal = next(iter(passages.ouverts(tous, auj)), "")
     return {
         "onglets": onglets, "p": vue, "titre": _titre(vue) if vue else "", "auj": auj,
-        "min_jour": auj, "placard": await get_placard(),
+        "min_jour": auj, "en_cours": brouillon.periode(await calendrier.lire(auj)),
+        "placard": await get_placard(),
         # La réserve part au prochain passage : on ne la demande que là.
         "reserve": [{**a, "conseil": reserve.conseil(a, horloge.aujourdhui()), "qte": reserve.quantite(a)}
                     for a in await reserve.charger()] if vue and vue["cle"] == principal else None,

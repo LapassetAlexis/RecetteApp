@@ -135,7 +135,7 @@ async def contexte(f: dict, du: str, nb: int, repas: dict[str, dict]) -> dict:
     derniers: dict[str, str] = {}
     for cle, r in {**histoire, **repas}.items():
         jour, _ = calendrier.jour_moment(cle)
-        if jour in jours or r["reste_de"]:
+        if jour in jours or r["reste_de"] or (r["brouillon"] and horloge.passe(*calendrier.jour_moment(cle))):
             continue
         for p in r["plats"]:
             k = cle_de(p)
@@ -229,15 +229,19 @@ def poser(repas: dict[str, dict], c: dict, f: dict, garnitures: list[dict], ctx:
         vus.append(f["id"])
 
 
-async def remplir(du: str, nb: int, tout: bool = False) -> tuple[dict, str]:
+async def remplir(du: str, nb: int, tout: bool = False, brouillon: bool = False) -> tuple[dict, str]:
     """Propose un plat pour chaque repas sans plat de la période. `tout` : change
-    aussi les plats que l'app avait choisis (jamais ceux choisis par quelqu'un)."""
+    aussi les plats que l'app avait choisis (jamais ceux choisis par quelqu'un).
+    `brouillon` : les repas encore vides restent hors des courses jusqu'à « Ça nous va »."""
     f = await foyer.charger()
     fiches = await fiches_plats.charger()
     jours = jours_de(du, nb)
 
     async def fn(repas: dict[str, dict]) -> dict:
         initialiser(repas, f, du, nb)
+        for k in a_venir(repas, jours) if brouillon else ():
+            if not calendrier.prevu(repas[k]):
+                repas[k]["brouillon"] = True
         evites: set[str] = set()
         if tout:
             for k in a_venir(repas, jours):

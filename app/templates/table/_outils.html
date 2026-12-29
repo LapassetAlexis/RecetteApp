@@ -40,7 +40,7 @@
         <span class="quand{{ ' s' if r.moment == 'soir' }}">{{ r.court if quand else r.moment | capitalize }} · {{ personnes(r.nb) }}</span>
         {{ nom(r) }}
         {% if r.avec %}<small class="avec">avec {{ r.avec | join(', ') }}</small>{% endif %}
-        <small>{% if r.raison %}{{ r.raison }}<br>{% endif %}{{ prot(r) }}{% if r.minutes and r.etat == 'plat' %} · {{ r.minutes }} min{% endif %}</small>
+        <small>{% if not du %}{{ marque(r) }}{% endif %}{% if r.raison %}{{ r.raison }}<br>{% endif %}{{ prot(r) }}{% if r.minutes and r.etat == 'plat' %} · {{ r.minutes }} min{% endif %}</small>
     </div>{% if agir %}<div class="gestes">{{ croix(r) }}{{ poignee(r, '↕') }}</div>{% endif %}
     {% else %}
     <div class="ga ga-vide" aria-hidden="true">{{ '🍽️' if r.etat == 'vide' else '–' }}</div>
@@ -62,7 +62,7 @@
 <div class="m {{ r.moment }}{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}"{{ glisse(r) }}>
     {% if r.etat in ('plat', 'reste') %}
     {{ cocher(r) }}{{ croix(r, 'g') }}{{ poignee(r, '↔') }}{{ assiette(r.dessin, 84) | safe }}{{ nom(r, 'g') }}
-    <small>{% if r.avec %}avec {{ r.avec | join(', ') }}<br>{% endif %}{{ personnes(r.nb) }} · {{ prot(r) }}{% if r.raison %}<br>{{ r.raison }}{% endif %}</small>
+    <small>{% if not du %}{{ marque(r) }}{% endif %}{% if r.avec %}avec {{ r.avec | join(', ') }}<br>{% endif %}{{ personnes(r.nb) }} · {{ prot(r) }}{% if r.raison %}<br>{{ r.raison }}{% endif %}</small>
     {% if r.etat == 'plat' and not r.passe %}{{ autre(r, du, nb, pre='g') }}{% endif %}
     {% else %}
     <small>{{ 'Rien de prévu' if r.etat == 'vide' else 'Personne à table' }}</small>
@@ -78,5 +78,12 @@
     {% for j in rang %}{{ case(j.soir, du, nb) }}{% endfor %}
 </div>{% endfor %}</div>
 {% endmacro %}
+
+{# Le brouillon à reprendre (`services/brouillon.periode`). #}
+{% macro brouillon(b) %}<section class="c appel" id="brouillon"><h2>Ton brouillon</h2>
+    <p class="p">{{ b.texte }}, {{ b.plats }} plat{{ 's' if b.plats > 1 }}. Pas encore dans les courses.</p>
+    <div class="act"><a class="b" href="/preparer/repas?du={{ b.du }}&nb={{ b.nb }}">Reprendre</a><button type="button" class="b2" data-post="/api/preparer/brouillon" data-corps='{{ {"du": b.du, "nb": b.nb, "geste": "jeter"} | tojson }}'>Jeter</button></div></section>{% endmacro %}
+
+{% macro marque(r) %}{% if r.brouillon and r.etat in ('plat', 'reste') %}<span class="et">Brouillon</span> {% endif %}{% endmacro %}
 
 {% macro panne() %}<section class="c panne" role="alert"><p><strong>Notion ne répond pas.</strong> Les repas et les courses restent là ; les propositions et les fiches reviendront avec lui.</p></section>{% endmacro %}

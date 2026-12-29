@@ -6,13 +6,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.deps import db, templates
 from app.http import erreur_html
-from app.services import avis, calendrier, foyer, horloge, semaine, vues_repas
+from app.services import avis, brouillon, calendrier, foyer, historique, horloge, semaine, vues_repas
 from app.services.fiches_plats import assiette
 
 router = APIRouter()
 templates.env.globals["assiette"] = assiette
 
-PASSE_MAX = 400         # jours visibles en remontant le calendrier
+PASSE_MAX = 1500        # jours visibles en remontant le calendrier
 
 
 def page(request: Request, gabarit: str, ctx: dict) -> HTMLResponse:
@@ -39,7 +39,15 @@ async def repas(request: Request, du: str = ""):
     return page(request, "repas", {
         **m, "du": d, "jours": vues_repas.jours(m, d, nb), "bilan": vues_repas.bilan(m, liste),
         "periode": calendrier.periode(d, liste[-1]), "avant": calendrier.ajouter_jours(d, -7),
-        "apres": calendrier.ajouter_jours(d, 7), "ici": d == m["auj"]})
+        "apres": calendrier.ajouter_jours(d, 7), "ici": d == m["auj"], "en_cours": brouillon.periode(m["repas"])})
+
+
+@router.get("/repas/historique", response_class=HTMLResponse)
+async def anciennes_semaines(request: Request, n: int = historique.PAGE):
+    """Les semaines passées ; `?n=` : combien."""
+    n = max(historique.PAGE, min(n, 500))
+    liste, encore = await historique.semaines(n)
+    return page(request, "historique", {"semaines": liste, "suivant": n + historique.PAGE if encore else 0})
 
 
 # ── Un repas, en feuille par-dessus la page ─────────────────────────────
@@ -95,6 +103,8 @@ async def choisir(request: Request, cle: str):
 @router.get("/preparer")
 async def preparer(request: Request):
     m = await vues_repas.lire()
+    if b := brouillon.periode(m["repas"]):
+        return RedirectResponse(f"/preparer/repas?du={b['du']}&nb={b['nb']}", status_code=303)
     qui = vues_repas.personne_active(m["foyer"], request.session)
     encore = any(x["reste_a_noter"] for x in vues_repas.a_noter(m, qui, vues_repas.AVIS_JOURS))
     return RedirectResponse("/preparer/avis" if encore else "/preparer/semaine", status_code=303)

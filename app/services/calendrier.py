@@ -10,6 +10,7 @@ Un repas :
     duo        le même plat, prévu pour deux repas (deux midis, ou étiré à la main)
     apres      recette « du reste de … » : le repas dont elle se sert (apres_nom : son plat)
     raison     pourquoi ce plat ; choisi : par quelqu'un, pas par l'app
+    brouillon  en préparation : pas encore dans les courses (cf. `brouillon`)
     vus        plats déjà montrés par « Autre »
 
 Un reste n'a pas de plat à lui : il suit son repas d'origine, et ses parts sont
@@ -17,6 +18,7 @@ achetées avec lui. Si l'origine disparaît, la place se libère (`relier`)."""
 
 import copy
 import math
+import re
 import secrets
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -87,7 +89,7 @@ def nb_jours(du: str, au: str) -> int:
 
 def vide(personnes: list[str] | None = None, invites: int = 0) -> dict:
     return {"personnes": list(personnes or []), "invites": invites, "plats": [], "cotes": [], "reste_de": "",
-            "duo": False, "apres": "", "apres_nom": "", "raison": "", "choisi": False, "vus": []}
+            "duo": False, "apres": "", "apres_nom": "", "raison": "", "choisi": False, "brouillon": False, "vus": []}
 
 
 def propres(lignes: dict[str, dict]) -> dict[str, dict]:
@@ -220,7 +222,7 @@ def etirer(repas: dict[str, dict], cle: str, vers: str) -> str:
         for x in repas.values():
             if x["apres"] == cle:
                 x["apres"] = vers
-        cible.update({c: r[c] for c in ("plats", "cotes", "apres", "apres_nom", "vus")})
+        cible.update({c: r[c] for c in ("plats", "cotes", "apres", "apres_nom", "vus", "brouillon")})
         liberer(r)
         r.update(reste_de=vers, duo=True)
     r["choisi"] = cible["choisi"] = True        # une nouvelle proposition n'y touche pas
@@ -244,6 +246,12 @@ async def verrou():
         yield
 
 
+def _sans_courses(texte: str) -> str:
+    """Le message d'un geste sur un brouillon : les courses, elles, ne suivent pas."""
+    court = re.sub(r",? les courses suivent\.?", "", texte, flags=re.IGNORECASE)
+    return court if court == texte or court.endswith(".") else court + "."
+
+
 async def modifier(fn, du: str = "") -> tuple[object, str]:
     """Applique `fn(repas)` (synchrone ou non) au calendrier depuis `du`, enregistre ce
     qui a changé et remet les courses d'accord. Renvoie (résultat, jeton « Annuler »).
@@ -265,6 +273,8 @@ async def modifier(fn, du: str = "") -> tuple[object, str]:
         await passages.recalculer()
     if not change:
         return res, ""
+    if isinstance(res, dict) and res.get("message") and all(r and r["brouillon"] for r in change.values()):
+        res["message"] = _sans_courses(res["message"])
     jeton = secrets.token_urlsafe(8)
     _annulations[jeton] = {k: avant.get(k) for k in change}
     while len(_annulations) > _ANNULATIONS_MAX:
@@ -296,7 +306,7 @@ async def usage() -> dict[str, dict]:
     rates = avis.non_faits(await db.lire_avis())
     out: dict[str, dict] = {}
     for cle, r in propres(await db.lire_repas("", auj)).items():
-        for p in [] if r["reste_de"] else r["plats"] + r["cotes"]:
+        for p in [] if r["reste_de"] or r["brouillon"] else r["plats"] + r["cotes"]:
             if p["id"] and (cle, p["id"]) not in rates:
                 u = out.setdefault(p["id"], {"count": 0, "last": ""})
                 u["count"], u["last"] = u["count"] + 1, max(u["last"], cle[:10])
