@@ -13,6 +13,7 @@ recettes (lecture d'une page ou d'un texte collé) ; il ne choisit pas les repas
 - 🛒 Une liste par passage au magasin, le frais acheté au bon moment, rayons, coches, articles à la main, placard
 - 🥚 Réserve : ce qu'on veut toujours avoir, en « Il en reste » ou « En rade »
 - 😋 Avis par personne, en un geste
+- 🔎 Fiches à préciser une question à la fois, et portion de chacun, sans rien écrire dans Notion
 - 🔗 Partage d'une liste par lien public, sans connexion : on y coche les articles
 - 👨‍🍳 Mode cuisine : une recette en plein écran, étape par étape, avec minuteurs communs à toutes les recettes
 - 💾 Page « Données » (`/admin`) : export, import et réhydratation ; sauvegarde périodique en cron
@@ -123,7 +124,12 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
    Tout est déjà enregistré : il n'y a rien à valider.
 
 **Ce que l'app propose** (règles en tête de `app/services/moteur_semaine.py`) :
-- soirs rapides (30 min au plus en semaine), midis simples ;
+- soirs rapides (30 min au plus en semaine), midis simples ; pour une seule
+  personne, rien au four, 20 min et 8 ingrédients au plus ;
+- des légumes de saison (`app/services/saisons.py`). Surgelé ou en boîte, un
+  légume passe toute l'année si la fiche le dit. Les mois sont des repères
+  courants, un peu larges ;
+- un plat « du reste de… » seulement dans les deux jours après son plat d'origine ;
 - un gros plat le dimanche midi. Son reste va au lundi ou au mardi midi, là où il
   y a le plus de monde, même dans la semaine suivante ;
 - un même plat pour les midis de jeudi et vendredi ;
@@ -133,6 +139,10 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
 - des ingrédients qui tiennent jusqu'au repas, selon les jours de courses.
 
 Un poids douteux ou absent dans la fiche donne « protéines à vérifier ».
+**Préciser la fiche** (`/corriger`) pose alors une question à la fois : nombre de
+parts, poids, aliment inconnu, légumes secs ou déjà cuits. La réponse reste dans
+la base de l'app et peut être retirée. Si la fiche change dans Notion, la réponse
+devenue fausse est ignorée. L'API pont garde les valeurs de la fiche.
 
 ### 2. Repas (`/repas`)
 
@@ -147,6 +157,8 @@ et l'équilibre en quatre repères. Chaque changement met les courses à jour.
 - **Il en reste ?** Avant de partir, on dit ce qui manque dans la réserve. Sans
   réponse, rien n'est acheté. Si un repas demande le même article, il n'y a
   qu'une ligne, avec les deux raisons.
+- **À vérifier chez toi** : huile, farine, épices et autres basiques, repliés sous
+  la liste et pas comptés dedans. **Il m'en faut** les ajoute.
 - **⋯** : *Je l'ai déjà* (pour cette fois) ou *Toujours à la maison* (placard).
 - **Courses faites** fige la liste. Ce qui est acheté n'est pas racheté, même si
   le plat change de jour ; ce qui manque peut partir sur la liste suivante.
@@ -173,7 +185,8 @@ pendant 12 h sur le même appareil.
 
 ### 6. Réglages (`/reglages`)
 
-Les personnes du foyer, « C'est moi » (relie le compte connecté), les jours de
+Les personnes du foyer et la portion de chacune (quantités à acheter et protéines
+de chacun), « C'est moi » (relie le compte connecté), les jours de
 courses habituels, et ce qu'on ne veut plus se voir proposer.
 
 ### 7. Recettes (`/recettes`, `/recette/{id}`)
@@ -402,6 +415,10 @@ volume), `NOM_CONTENEUR`, `APP_PORT`, `RECETTEAPP_PUBLIC_URL` et une `SECRET_KEY
 à elle, et `MODE_ESSAI=1`. Les recettes se lisent, mais ne se modifient pas. Les
 avis et les repas saisis à l'essai restent dans sa base.
 
+De la 2.0.0 à la 2.1.0, rien à lancer : la base est mise à jour au démarrage et
+garde ce qui a été saisi. Ne pas relancer `migrer_v2` sur une copie fraîche, elle
+n'aurait pas ces saisies.
+
 ### Entrer avec mon compte (Pocket ID)
 
 Un bouton en haut de la page de connexion envoie vers un service de comptes
@@ -595,6 +612,7 @@ RecetteApp/
 │   │   ├── table.py             # Écrans de la 2.0 (lecture)
 │   │   ├── table_api.py         # Repas, préparation, avis, foyer (écriture)
 │   │   ├── table_courses.py     # Courses par passage, réserve
+│   │   ├── corriger.py          # Préciser les fiches
 │   │   ├── pages.py             # Accueil, constructeur, historique, /sw.js, /health
 │   │   ├── planning.py          # Construction, page planning, changements de repas
 │   │   ├── construire.py        # Enregistrer la semaine du constructeur
@@ -615,8 +633,12 @@ RecetteApp/
 │   │   ├── semaine.py           # Préparer la suite, restes, « Autre »
 │   │   ├── moteur_semaine.py    # Choix des plats (fonctions pures)
 │   │   ├── fiches_plats.py      # Ce que le moteur sait d'une recette
+│   │   ├── saisons.py           # Mois où un plat est de saison
+│   │   ├── corrections.py       # Précisions apportées aux fiches, sans toucher à Notion
 │   │   ├── aliments.py          # Groupes d'aliments, durée de garde, protéines sûres
 │   │   ├── passages.py          # Courses par passage au magasin
+│   │   ├── articles.py          # Un nom par article, libellés, basiques
+│   │   ├── listes.py            # Basiques demandés, listes de la 2.0.0
 │   │   ├── reserve.py           # Articles qu'on veut toujours avoir
 │   │   ├── avis.py, foyer.py    # Avis par personne ; personnes et habitudes
 │   │   ├── migration_v2.py      # Reprise d'une base 1.24.0
@@ -744,6 +766,7 @@ manquent ; une propriété absente donne une valeur vide sans bloquer l'app.
 - **`calendrier_repas`** : un repas par date et par moment
 - **`calendrier_passages`** : un passage au magasin, sa liste, ses coches et son lien
 - **`calendrier_avis`** : l'avis d'une personne sur un plat
+- **`calendrier_corrections`** : les précisions apportées à une fiche
 - **`calendrier_migration`** : ce que `migrer_v2` a fait de chaque ancien planning
 - **`planning_history`**, **`planning_recipes`** : plannings d'avant la 2.0, gardés
   et plus modifiés

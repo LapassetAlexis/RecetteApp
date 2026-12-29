@@ -2,6 +2,29 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.1.0
+
+- **Saison.** Un plat dont le légume principal n'est pas de saison n'est plus
+  proposé. Surgelé ou en boîte, il reste permis si la fiche le dit.
+- **Plats de reste.** « Du reste de… » n'est proposé que dans les deux jours après
+  le plat d'origine.
+- **Midi d'une seule personne** : rien au four, 20 minutes et 8 ingrédients au plus.
+- **Légumes secs** : l'app essaie vraiment d'atteindre deux repas, sans toucher à
+  la règle des soirs rapides.
+- **Courses regroupées** : un seul article pour les oignons, les œufs ou les
+  bouillons, des libellés nettoyés (« Unité… », « Quelques brins de… »).
+- **« À vérifier chez toi »** : huile, farine, épices et autres basiques sont
+  repliés sous la liste. « Il m'en faut » les y met.
+- **Rayons** : les surgelés sont tous au rayon surgelés, et moins d'articles
+  tombent dans « Autre ».
+- **« Autre »** répond plus vite : le carnet et les fiches sont préparés au démarrage.
+- **Préciser les fiches** (`/corriger`) : une question à la fois quand les
+  protéines sont « à vérifier ». La réponse reste dans l'app, Notion ne change pas.
+- **Portion de chacun** (Réglages) : de la moitié au double. Elle compte pour les
+  quantités à acheter et les protéines de chaque personne.
+- Données : une base 2.0.0 est mise à jour au démarrage, sans commande. Repas,
+  avis, coches, réserve et liens partagés sont gardés.
+
 ## 2.0.0
 
 L'app part du calendrier, plus d'un « planning » à valider. Quatre entrées :
