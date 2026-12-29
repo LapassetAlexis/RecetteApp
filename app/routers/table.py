@@ -58,9 +58,12 @@ async def fiche(request: Request, cle: str):
     m = await vues_repas.lire(cle.split(":")[0])
     r = vues_repas.un_repas(m, propre)
     autres = [v for k in sorted(m["repas"]) if k != propre and not horloge.passe(*calendrier.jour_moment(k))
-              and (v := vues_repas.un_repas(m, k))["etat"] == "plat"] if r["etat"] == "plat" else []
+              and (v := vues_repas.un_repas(m, k))["etat"] in ("plat", "vide")] if r["etat"] == "plat" else []
+    aussi = [vues_repas.un_repas(m, k) for k in sorted(
+        [*r["etirables"], *calendrier.suites(m["repas"], propre)], key=lambda k: (k < propre, k))
+             if not horloge.passe(*calendrier.jour_moment(k))]
     ecartes = foyer.lire_ecartes(await db.get_app_prefs())["plats"]
-    return page(request, "_fiche", {"r": r, "autres": autres[:20], "indisponible": m["indisponible"],
+    return page(request, "_fiche", {"r": r, "aussi": aussi, "autres": autres[:20], "indisponible": m["indisponible"],
                                     "ecartes": ecartes, "cles": [semaine.cle_de(p) for p in r["plats"]]})
 
 

@@ -3,7 +3,7 @@
 {% block title %}On mange quoi ?{% endblock %}
 {% block ecran %}
 {{ o.nappe('On mange quoi ?', periode ~ '. Tout est gardé, sauf ce que tu changes.', etape, etapes) }}
-<main>
+<main{% if du %} data-du="{{ du }}" data-nb="{{ nb }}"{% endif %}>
     {% if indisponible %}{{ o.panne() }}{% endif %}
     {{ o.bilan(bilan, bilan_jours if bilan_jours > nb else 0) }}
     {{ o.grille(jours, du, nb) }}

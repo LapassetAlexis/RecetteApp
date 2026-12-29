@@ -51,8 +51,39 @@
         const remettre = garder(ecran);
         ecran.innerHTML = neuf.innerHTML;
         remettre();
+        montrerChoisis();
         window.CoursesListe?.relire();
     }
+
+    // ── Plats cochés, à changer ensemble ────────────────────────────────
+    const choisis = new Set(), barre = document.getElementById('choisis');
+    function montrerChoisis() {
+        if (!barre) return;                 // page sans repas (une recette)
+        const cases = [...ecran.querySelectorAll('[data-choix]')];
+        [...choisis].filter(c => !cases.some(x => x.dataset.choix === c)).forEach(c => choisis.delete(c));
+        cases.forEach(x => {
+            x.checked = choisis.has(x.dataset.choix);
+            x.closest('[data-repas]').classList.toggle('coche-oui', x.checked);
+        });
+        barre.hidden = !choisis.size;
+        document.getElementById('changer-choisis').textContent =
+            choisis.size > 1 ? `Changer les ${choisis.size} plats` : 'Changer ce plat';
+    }
+    ecran.addEventListener('change', e => {
+        const c = e.target.dataset?.choix;
+        if (!c) return;
+        if (e.target.checked) choisis.add(c); else choisis.delete(c);
+        montrerChoisis();
+    });
+    document.getElementById('vider-choisis')?.addEventListener('click', () => { choisis.clear(); montrerChoisis(); });
+    document.getElementById('changer-choisis')?.addEventListener('click', e => {
+        const {du, nb} = ecran.querySelector('main').dataset;
+        const cles = [...choisis];
+        if (!cles.length || attente) return;
+        choisis.clear();
+        envoyer('/api/repas/changer', du ? {cles, du, nb} : {cles}, e.currentTarget);
+        barre.hidden = true;
+    });
 
     // ── Feuille ─────────────────────────────────────────────────────────
     async function remplirFeuille(url) {
@@ -190,5 +221,15 @@
         if (document.visibilityState === 'hidden') { quitte = Date.now(); return; }
         if (quitte && Date.now() - quitte > 60000 && !feuille.open && !attente) rafraichir().catch(() => {});
     });
+    // Un plat glissé sur un autre repas (cf. glisser.js).
+    document.addEventListener('repas:deplacer', e => {
+        const {de, vers, el} = e.detail;
+        envoyer(`/api/repas/${de}/echanger`, {avec: vers}, el);
+    });
+    document.addEventListener('repas:etirer', e => {
+        const {de, vers, el} = e.detail;
+        envoyer(`/api/repas/${de}/etirer`, {vers}, el);
+    });
+    montrerChoisis();
     window.Table = {rafraichir};
 })();

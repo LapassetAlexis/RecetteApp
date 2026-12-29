@@ -168,7 +168,7 @@ def test_changer_un_repas_depuis_la_feuille(page: Page, server_v2: str, ecran: s
     autre = vendredi.inner_text()
     nom.click()
     feuille.locator("#avec").select_option("2027-01-08:soir")
-    feuille.get_by_role("button", name="Échanger").click()
+    feuille.get_by_role("button", name="Déplacer").click()
     expect(nom).to_have_text(autre)
     expect(vendredi).to_have_text("Sardines et crudités")
 

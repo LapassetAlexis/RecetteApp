@@ -2,6 +2,17 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.4.0
+
+- **Glisser un plat** sur un autre repas : il s'y déplace, ou les deux s'échangent.
+  Au doigt, appui long d'abord. Ses restes le suivent quand c'est possible.
+- **Étirer un plat** sur un autre repas, avec sa poignée ou « Le manger aussi » dans
+  sa fiche : cuisiné une seule fois, acheté pour les deux, deux jours d'écart au plus.
+- **✕** retire un plat. Annulable.
+- **Changer plusieurs plats** : on les coche, et l'app les remplace ensemble en
+  gardant la semaine équilibrée. Annulable.
+- La grille prend toute la largeur quand il y a moins de sept jours.
+
 ## 2.3.0
 
 - **Courses pour le lendemain.** On prépare les repas du lendemain des courses

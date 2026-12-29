@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block corps %}
 <div id="ecran" data-etat="pret">{% block ecran scoped %}{% endblock %}</div>
+<div class="choisis" id="choisis" role="region" aria-label="Plats cochés" hidden><button type="button" class="b" id="changer-choisis">Changer</button><button type="button" class="b2" id="vider-choisis">Décocher</button></div>
 <dialog id="feuille" aria-label="Détail"><button type="button" class="ferme" data-ferme aria-label="Fermer">✕</button><div id="feuille-c"></div></dialog>
 {% endblock %}
 {% block scripts %}
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
 <script src="/static/js/recherche.js?v={{ asset_version }}"></script>
 <script src="/static/js/table.js?v={{ asset_version }}"></script>
+<script src="/static/js/glisser.js?v={{ asset_version }}"></script>
 {% block scripts_page %}{% endblock %}
 {% endblock %}

@@ -124,7 +124,10 @@ presque plus rien de prévu, **Préparer la suite** passe en tête.
    compte aussi les jours déjà prévus juste avant. **Retenir pour les prochaines
    fois** garde ces choix comme habitude.
 3. **On mange quoi ?** La semaine est remplie. **Autre** change un seul plat, son
-   nom ouvre le détail (choisir un plat précis, échanger, ne pas cuisiner).
+   nom ouvre le détail (choisir un plat précis, déplacer, ne pas cuisiner). On
+   peut aussi glisser un plat sur un autre repas (au doigt : appui long), le
+   retirer avec ✕, l'étirer sur un autre repas (cuisiné une fois, acheté pour les
+   deux), ou en cocher plusieurs et les changer d'un coup.
    Tout est déjà enregistré : il n'y a rien à valider.
 
 **Ce que l'app propose** (règles en tête de `app/services/moteur_semaine.py`) :
@@ -636,6 +639,7 @@ RecetteApp/
 │   │   ├── calendrier.py        # Repas par date : lire, modifier sous verrou, annuler
 │   │   ├── semaine.py           # Préparer la suite, restes, « Autre »
 │   │   ├── periodes.py          # D'une course à l'autre : jours de repas et de courses
+│   │   ├── changer.py           # « Autre », pour un plat ou plusieurs
 │   │   ├── moteur_semaine.py    # Choix des plats (fonctions pures)
 │   │   ├── fiches_plats.py      # Ce que le moteur sait d'une recette
 │   │   ├── saisons.py           # Mois où un plat est de saison

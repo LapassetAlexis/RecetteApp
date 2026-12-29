@@ -102,6 +102,23 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
 .jour > b { grid-area: 1 / 1; } .jour .pan { grid-area: 1 / 2; justify-self: end; width: 56px; }
 .dates { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .dates h2 { flex-basis: 100%; } .dates label { flex: 1 1 130px; font-size: 15px; font-weight: 600; } .v2 .dates .coche { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .v2 .coche input { width: 24px; height: 24px; min-height: 0; flex: none; margin: 0; accent-color: var(--vert); }
 
+/* ── Retirer, glisser ───────────────────────────── */
+.croix { flex: none; align-self: flex-start; width: 44px; height: 44px; margin: -6px -8px 0 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); font: inherit; font-size: 16px; cursor: pointer; } .croix:hover { background: #fbe3df; color: #a3271b; }
+.grille .croix { position: absolute; top: 2px; right: 2px; margin: 0; z-index: 1; }
+.gestes { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+.poignee { width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 50%; background: none; color: var(--vert); font: inherit; font-size: 20px; font-weight: 750; cursor: grab; touch-action: none; } .poignee:hover { background: var(--ok-soft); }
+.grille .poignee { position: absolute; top: 48px; right: 2px; margin: 0; z-index: 1; }
+.possible { outline: 2px dashed var(--vert); outline-offset: -2px; border-radius: 16px; }
+.aussi { margin-top: 14px; } .aussi p { font-weight: 650; margin: 0; } .aussi .b2 { flex-direction: column; } .aussi .b2 small { font-weight: 400; } .aussi .on { background: var(--vert); color: #fff; }
+/* ── Cocher ── */
+.ga { position: relative; } .cocher { position: absolute; top: -8px; left: -8px; z-index: 1; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; } .grille .cocher { top: 2px; left: 2px; }
+.v2 .cocher input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--vert); cursor: pointer; } .coche-oui { box-shadow: inset 0 0 0 3px var(--vert); border-radius: 16px; } .r.coche-oui { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--vert); }
+.choisis { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 6; display: flex; gap: 10px; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 6px 24px rgba(53,32,58,.35); } .choisis[hidden] { display: none; } .choisis .b { flex: 1; width: auto; }
+[data-glisse] { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .partant { opacity: .35; }
+.accueil { outline: 3px dashed var(--vert); outline-offset: -3px; border-radius: 16px; background: var(--ok-soft) !important; }
+.fantome { position: fixed; top: 0; left: 0; z-index: 60; margin: 0; padding: 8px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 12px 30px rgba(53,32,58,.35); pointer-events: none; opacity: .95; } .fantome .croix, .fantome .poignee, .fantome .cocher, .fantome .b2 { visibility: hidden; }
+.glisse, .glisse * { cursor: grabbing !important; }
+
 /* ── Champs et feuille ──────────────────────────── */
 .v2 .ligne-champ { display: flex; align-items: center; gap: 8px; margin-top: 6px; } .ligne-champ > input, .ligne-champ > select { flex: 1; min-width: 0; } .ligne-champ .av { margin: 0; }
 .libre { margin-top: 12px; } .libre > label, .echange > label { font-weight: 650; } .echange { margin-top: 14px; }
@@ -155,16 +172,18 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
     .cols, #ecran > main.cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } .cols.eg, #ecran > main.cols.eg { grid-template-columns: 1fr 1fr; }
     .co { grid-template-rows: auto auto 1fr; } .co .lis { grid-area: 1 / 1 / 4 / 2; } .co .con { grid-area: 1 / 2; } .co .ges { grid-column: 2; }
     .bilan { grid-template-columns: repeat(4, 1fr); }
+    .choisis { left: auto; right: 24px; bottom: 16px; width: 420px; }
     .barre { bottom: 16px; justify-self: end; width: 380px; }
     .tel { display: none !important; } .ordi { display: block; }
     #feuille { border-radius: 24px; margin: auto; } .une .ass { width: 260px; }
     .temps { justify-content: flex-start; } .temps .b2 { flex: none; }
     #ecran > main > a.b { justify-self: end; width: 380px; }
     .grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .grille + .grille { margin-top: 18px; }
+    .grille[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .grille[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } .grille[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .grille .jh { font-weight: 750; font-size: 15px; line-height: 1.25; padding: 4px 2px; }
-    .grille .m { display: flex; flex-direction: column; gap: 3px; min-width: 0; background: #fffdf5; border-radius: 16px; padding: 8px; } .grille .m.soir { background: var(--soir-soft); }
+    .grille .m { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: #fffdf5; border-radius: 16px; padding: 8px; } .grille .m.soir { background: var(--soir-soft); }
     .grille .ass { margin: 0 auto; } .grille .nom { font-size: 15px; } .grille .m small { font-size: 14px; line-height: 1.25; } .grille .m .et { white-space: normal; }
     .grille .m .b2 { width: 100%; min-height: 44px; margin-top: 4px; padding: 2px; font-size: 15px; } .grille .m .au { margin-top: auto; }
 }
 @media (prefers-reduced-motion: no-preference) { #feuille[open] { animation: monte .18s ease-out; } @keyframes monte { from { transform: translateY(24px); opacity: .4; } } }
-@media print { .entrees, .vers-reglages, .essai, .barre { display: none !important; } body.v2 { padding: 0; } }
+@media print { .choisis, .croix, .poignee, .cocher, .entrees, .vers-reglages, .essai, .barre { display: none !important; } body.v2 { padding: 0; } }

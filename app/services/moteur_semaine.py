@@ -285,7 +285,7 @@ def raison(f: dict, case: dict, ctx: dict) -> str:
     if f["du_reste"]:
         faits.append("avec le reste du repas d'avant")
     if case["role"] == "duo":
-        faits.append("un seul plat pour deux midis")
+        faits.append(f"un seul plat pour {'deux' if case.get('repas', 2) == 2 else 'plusieurs'} repas")
     if f["gras"] or f["poisson"]:
         quand = {0: ", acheté le jour même", 1: ", acheté la veille"}.get(case["delai"], "") if f["garde"] <= 2 else ""
         faits.append(("poisson gras" if f["gras"] else "poisson") + quand)

@@ -7,7 +7,7 @@ Un repas :
     plats      [{nom, id (Notion, vide si écrit à la main), acheter?}]
     cotes      accompagnements, même forme
     reste_de   « 2026-01-04:midi » : on mange ce qui a été cuisiné ce jour-là
-    duo        le même plat, prévu pour deux midis
+    duo        le même plat, prévu pour deux repas (deux midis, ou étiré à la main)
     apres      recette « du reste de … » : le repas dont elle se sert (apres_nom : son plat)
     raison     pourquoi ce plat ; choisi : par quelqu'un, pas par l'app
     vus        plats déjà montrés par « Autre »
@@ -24,6 +24,7 @@ from datetime import date, timedelta
 from app.deps import db
 from app.services import foyer, horloge, store
 
+RESTE_JOURS = 2             # un reste se mange deux jours après son plat, au plus tard
 MEMOIRE_JOURS = 10
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -75,6 +76,10 @@ def periode(du: str, au: str) -> str:
     """« Du mardi 5 au lundi 11 janvier »."""
     memes = du[:7] == au[:7]
     return f"Du {jour_long(du, not memes)} au {jour_long(au, True)}"
+
+
+def nb_jours(du: str, au: str) -> int:
+    return (date.fromisoformat(au) - date.fromisoformat(du)).days + 1
 
 
 # ── Repas ───────────────────────────────────────────────────────────────
@@ -152,11 +157,14 @@ def mettre(r: dict, plats: list[dict], cotes: list[dict] | None = None, raison: 
              raison=raison, choisi=choisi)
 
 
-def echanger(repas: dict[str, dict], a: str, b: str) -> None:
-    """Échange deux repas. Les personnes à table restent à leur place ; les restes
-    suivent leur plat."""
+def echanger(repas: dict[str, dict], a: str, b: str) -> list[str]:
+    """Échange deux repas, ou déplace le plat de `a` vers `b` s'il est libre. Les
+    personnes à table restent à leur place ; les restes suivent leur plat. Renvoie
+    les repas dont le reste n'a plus de sens (avant son plat, ou trop tard)."""
     champs = ("plats", "cotes", "reste_de", "duo", "apres", "apres_nom", "raison", "choisi", "vus")
     ra, rb = repas[a], repas[b]
+    if not convives(rb):                        # personne n'y mangeait : on y mange, maintenant
+        rb.update(personnes=list(ra["personnes"]), invites=ra["invites"])
     for c in champs:
         ra[c], rb[c] = rb[c], ra[c]
     for k, r in repas.items():
@@ -164,6 +172,59 @@ def echanger(repas: dict[str, dict], a: str, b: str) -> None:
             r["reste_de"] = b if r["reste_de"] == a else a
         if r["apres"] in (a, b):
             r["apres"] = b if r["apres"] == a else a
+    repas[b]["choisi"] = True                   # placé à la main : une nouvelle proposition n'y touche pas
+    perdus = [k for k, r in repas.items() if r["reste_de"] in (a, b)
+              and not r["reste_de"] < k <= f"{ajouter_jours(r['reste_de'][:10], RESTE_JOURS)}:soir"]
+    for k in perdus:
+        liberer(repas[k])
+    for k in (a, b):
+        if repas[k]["plats"] and not suites(repas, k) and perdus:
+            repas[k]["raison"] = ""             # « un seul plat pour deux midis » n'est plus vrai
+    return perdus
+
+
+def etirables(repas: dict[str, dict], cle: str) -> list[str]:
+    """Les repas à venir où le plat de `cle` peut aussi se manger : deux jours au plus
+    entre celui où on le cuisine et le dernier. Ceux qui l'ont déjà n'y sont pas."""
+    r = repas.get(cle)
+    if not r or not r["plats"] or horloge.passe(*jour_moment(cle)):
+        return []
+    deja = [cle, *suites(repas, cle)]
+    out = []
+    for i in range(-RESTE_JOURS, RESTE_JOURS + 1):
+        for m in MOMENTS:
+            k = f"{ajouter_jours(cle[:10], i)}:{m}"
+            tous = sorted([*deja, k])
+            if (k not in deja and not horloge.passe(*jour_moment(k)) and not (r["apres"] and k <= r["apres"])
+                    and nb_jours(tous[0][:10], tous[-1][:10]) <= RESTE_JOURS + 1):
+                out.append(k)
+    return out
+
+
+def etirer(repas: dict[str, dict], cle: str, vers: str) -> str:
+    """Le plat de `cle` se mange aussi à `vers` : cuisiné une fois, au premier des deux
+    repas, et acheté pour tout le monde. Renvoie le plat qui était prévu à `vers`."""
+    r, cible = repas[cle], repas[vers]
+    avant = " + ".join(p["nom"] for p in cible["plats"])
+    if not convives(cible):
+        cible.update(personnes=list(r["personnes"]), invites=r["invites"])
+    for s in suites(repas, vers):
+        liberer(repas[s])
+    liberer(cible)
+    r["raison"] = ""
+    if vers > cle:
+        cible.update(reste_de=cle, duo=True, choisi=True)
+    else:                                       # cuisiné plus tôt : le plat change de place
+        for s in suites(repas, cle):
+            repas[s]["reste_de"] = vers
+        for x in repas.values():
+            if x["apres"] == cle:
+                x["apres"] = vers
+        cible.update({c: r[c] for c in ("plats", "cotes", "apres", "apres_nom", "vus")})
+        liberer(r)
+        r.update(reste_de=vers, duo=True)
+    r["choisi"] = cible["choisi"] = True        # une nouvelle proposition n'y touche pas
+    return avant
 
 
 # ── Écritures ───────────────────────────────────────────────────────────

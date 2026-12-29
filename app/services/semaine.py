@@ -17,7 +17,6 @@ from app.services.pont import mots
 
 JOURS_SEMAINE, JOURS_DEFAUT, JOURS_MIN, JOURS_MAX = 7, 4, 1, 10
 JEUDI, DIMANCHE = 3, 6
-RESTE_JOURS = 2             # une recette « de reste » suit son plat de deux jours au plus
 SUITE_JOURS = 1             # « Préparer la suite » quand il reste ce jour et un autre
 
 
@@ -110,6 +109,8 @@ def placer_restes(repas: dict[str, dict], f: dict, jours: list[str], fiches: dic
             plat = fiches.get(r["plats"][0]["id"]) if r["plats"] else None
             if r["plats"] and not (plat and plat["reste"]):
                 continue
+            if any(repas[s]["choisi"] for s in calendrier.suites(repas, cle)):
+                continue                        # étiré à la main
             cible = midi_du_reste(repas, f, jour)
             for s in calendrier.suites(repas, cle):
                 if s != cible:
@@ -176,7 +177,7 @@ def case(repas: dict[str, dict], cle: str, ctx: dict) -> dict:
 
 def _avant(repas: dict[str, dict], cle: str) -> list[dict]:
     """Plats cuisinés juste avant ce repas, avec les mots de leur nom."""
-    debut = calendrier.ajouter_jours(cle[:10], -RESTE_JOURS)
+    debut = calendrier.ajouter_jours(cle[:10], -calendrier.RESTE_JOURS)
     return [{"cle": k, "nom": r["plats"][0]["nom"], "mots": mots(r["plats"][0]["nom"])}
             for k, r in sorted(repas.items()) if f"{debut}:midi" <= k < cle and r["plats"]]
 
@@ -215,7 +216,7 @@ def bilan(repas: dict[str, dict], jours: list[str], fiches: dict[str, dict]) -> 
 # ── Écrire la proposition ───────────────────────────────────────────────
 
 
-def _poser(repas: dict[str, dict], c: dict, f: dict, garnitures: list[dict], ctx: dict, deja: set[str]) -> None:
+def poser(repas: dict[str, dict], c: dict, f: dict, garnitures: list[dict], ctx: dict, deja: set[str]) -> None:
     cote = moteur.accompagnement(f, garnitures, c, deja)
     if cote:
         deja.add(cote["id"])
@@ -239,7 +240,7 @@ async def remplir(du: str, nb: int, tout: bool = False) -> tuple[dict, str]:
         initialiser(repas, f, du, nb)
         evites: set[str] = set()
         if tout:
-            for k in _a_venir(repas, jours):
+            for k in a_venir(repas, jours):
                 r = repas[k]
                 if r["plats"] and not r["choisi"]:
                     evites |= {p["id"] for p in r["plats"]}
@@ -248,65 +249,21 @@ async def remplir(du: str, nb: int, tout: bool = False) -> tuple[dict, str]:
         autour = fenetre(repas, du, nb)
         ctx = {**await contexte(f, du, nb, repas), "nb_jours": len(autour)}
         livre = [x for x in proposables(fiches, ctx["ecartes"]) if x["id"] not in evites]
-        cases = [case(repas, k, ctx) for k in _a_venir(repas, jours)
+        cases = [case(repas, k, ctx) for k in a_venir(repas, jours)
                  if calendrier.convives(repas[k]) and not calendrier.prevu(repas[k])]
         fixes = [x for x in assiettes(repas, autour, fiches, sauf={c["cle"] for c in cases}, restes=False) if x]
         choix = moteur.choisir(cases, livre, ctx, fixes)
         garnitures, deja = fiches_plats.garnitures(fiches), set()
         for c in cases:
             if c["cle"] in choix:
-                _poser(repas, c, choix[c["cle"]], garnitures, ctx, deja)
+                poser(repas, c, choix[c["cle"]], garnitures, ctx, deja)
         return {"remplis": len(choix), "vides": len(cases) - len(choix)}
 
     return await calendrier.modifier(fn, du)
 
 
-def _a_venir(repas: dict[str, dict], jours: list[str]) -> list[str]:
+def a_venir(repas: dict[str, dict], jours: list[str]) -> list[str]:
     return [k for j in jours for m in calendrier.MOMENTS if (k := f"{j}:{m}") in repas and not horloge.passe(j, m)]
-
-
-def periode_autour(repas: dict[str, dict], cle: str) -> tuple[str, int]:
-    """Les sept jours qui servent à juger l'équilibre autour d'un repas : ceux
-    qui sont prévus d'affilée, au plus trois avant."""
-    jour, _ = calendrier.jour_moment(cle)
-    debut = jour
-    for i in (1, 2, 3):
-        avant = calendrier.ajouter_jours(jour, -i)
-        if not any(calendrier.prevu(repas.get(f"{avant}:{m}")) for m in calendrier.MOMENTS):
-            break
-        debut = avant
-    return debut, JOURS_SEMAINE
-
-
-async def autre(cle: str, du: str = "", nb: int = 0) -> tuple[dict, str]:
-    """« Autre » : un nouveau plat pour ce repas, qui garde la semaine équilibrée."""
-    f = await foyer.charger()
-    fiches = await fiches_plats.charger()
-
-    async def fn(repas: dict[str, dict]) -> dict:
-        r = place(repas, f, cle)
-        if r["reste_de"] or not calendrier.convives(r) or horloge.passe(*calendrier.jour_moment(cle)):
-            return {"error": "Ce repas ne peut pas être changé."}
-        d, n = (du, nb) if du else periode_autour(repas, cle)
-        jours = fenetre(repas, d, n)
-        ctx = {**await contexte(f, d, n, repas), "nb_jours": len(jours)}
-        c = case(repas, cle, ctx)
-        actuels = {p["id"] for p in r["plats"]}
-        fixes = [x for x in assiettes(repas, jours, fiches, sauf={cle}, restes=False) if x]
-        livre = proposables(fiches, ctx["ecartes"])
-        choisi = moteur.autre(c, livre, ctx, fixes, set(r["vus"]) | actuels)
-        if not choisi and r["vus"]:             # tout a été montré : on recommence
-            r["vus"] = []
-            choisi = moteur.autre(c, livre, ctx, fixes, actuels)
-        if not choisi:
-            return {"error": "Pas d'autre idée qui convient. Choisis un plat toi-même."}
-        r["vus"] = sorted({*r["vus"], *(i for i in actuels if i)})
-        cotes = {x["id"] for k, v in repas.items() if k != cle for x in v["cotes"]}
-        avant = bilan(repas, jours, fiches)
-        _poser(repas, c, choisi, fiches_plats.garnitures(fiches), ctx, cotes)
-        return {"message": moteur.message(avant, bilan(repas, jours, fiches))}
-
-    return await calendrier.modifier(fn, cle.split(":")[0])
 
 
 async def choisir(cle: str, nom: str, page_id: str, acheter: bool = False) -> tuple[dict, str]:

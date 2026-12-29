@@ -4,7 +4,7 @@ réponse porte un `message` à montrer et, si le geste s'annule, un jeton `annul
 from fastapi import APIRouter, Request
 
 from app.http import ERREUR_NOTION, erreur, lire_json
-from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, periodes, semaine
+from app.services import avis, calendrier, changer, fiches_plats, foyer, horloge, passages, periodes, semaine
 
 router = APIRouter()
 INTROUVABLE = "Repas introuvable"
@@ -60,8 +60,22 @@ async def autre(cle: str, request: Request):
     if not await _livre_lisible():
         return erreur(ERREUR_NOTION, 502)
     if corps.get("du"):
-        return _rendre(*await semaine.autre(cle, *semaine.bornes(corps.get("du"), corps.get("nb"))))
-    return _rendre(*await semaine.autre(cle))
+        return _rendre(*await changer.autre(cle, *semaine.bornes(corps.get("du"), corps.get("nb"))))
+    return _rendre(*await changer.autre(cle))
+
+
+@router.post("/api/repas/changer")
+async def changer_plusieurs(request: Request):
+    """Les plats cochés, changés ensemble : {"cles": ["2026-01-05:soir", …], "du"?, "nb"?}."""
+    corps = await lire_json(request)
+    brutes = corps.get("cles")
+    cles = [calendrier.lire_cle(c) for c in brutes] if isinstance(brutes, list) and len(brutes) <= 40 else []
+    if not cles or not all(cles):
+        return erreur("Coche d'abord les plats à changer.")
+    if not await _livre_lisible():
+        return erreur(ERREUR_NOTION, 502)
+    periode = semaine.bornes(corps.get("du"), corps.get("nb")) if corps.get("du") else ()
+    return _rendre(*await changer.plusieurs(cles, *periode))
 
 
 @router.post("/api/repas/{cle}/choisir")
@@ -107,21 +121,51 @@ async def retirer(cle: str):
 
 @router.post("/api/repas/{cle}/echanger")
 async def echanger(cle: str, request: Request):
-    """Échange deux repas à venir : {"avec": "2026-01-05:soir"}."""
+    """Déplace un plat vers un repas libre, ou échange deux plats : {"avec": "2026-01-05:soir"}."""
     cle, avec = calendrier.lire_cle(cle), calendrier.lire_cle((await lire_json(request)).get("avec"))
     if not cle or not avec or cle == avec:
         return erreur("Choisis un autre repas.")
+    f = await foyer.charger()
 
     def fn(repas: dict):
         if any(horloge.passe(*calendrier.jour_moment(k)) for k in (cle, avec)):
             return calendrier.refus("Un repas passé ne change plus.")
-        if not all((repas.get(k) or {}).get("plats") for k in (cle, avec)):
-            return calendrier.refus("Seuls deux plats prévus s'échangent.")
-        calendrier.echanger(repas, cle, avec)
-        perdus = [k for k, r in repas.items() if r["reste_de"] and r["reste_de"] >= k]
-        return {"message": "Échangé." + (" Un reste n'a plus sa place : ce midi est à revoir." if perdus else "")}
+        if not (repas.get(cle) or {}).get("plats"):
+            return calendrier.refus("Il n'y a pas de plat à déplacer.")
+        if semaine.place(repas, f, avec)["reste_de"]:
+            return calendrier.refus("Ce repas finit un autre plat : retire-le d'abord.")
+        libre = not repas[avec]["plats"]
+        perdus = calendrier.echanger(repas, cle, avec)
+        return {"message": ("Déplacé." if libre else "Échangé.") + (
+            " Un reste n'a plus sa place : ce repas est à revoir." if perdus else "")}
 
     return _rendre(*await calendrier.modifier(fn, min(cle, avec)[:10]))
+
+
+@router.post("/api/repas/{cle}/etirer")
+async def etirer(cle: str, request: Request):
+    """Le même plat pour un repas de plus, cuisiné une seule fois : {"vers": "2026-01-05:midi"}."""
+    cle, vers = calendrier.lire_cle(cle), calendrier.lire_cle((await lire_json(request)).get("vers"))
+    if not cle or not vers or cle == vers:
+        return erreur("Choisis un autre repas.")
+    f = await foyer.charger()
+    fiches = await fiches_plats.charger() if await _livre_lisible() else {}
+
+    def fn(repas: dict):
+        if not (repas.get(cle) or {}).get("plats"):
+            return calendrier.refus("Il n'y a pas de plat à étirer.")
+        if vers not in calendrier.etirables(repas, cle):
+            return calendrier.refus("Un plat se garde deux jours au plus, et un repas passé ne change plus.")
+        semaine.place(repas, f, vers)
+        plats = list(repas[cle]["plats"])
+        avant = calendrier.etirer(repas, cle, vers)
+        texte = f"{' + '.join(p['nom'] for p in plats)} : aussi {calendrier.jour_long(vers[:10])} {vers[11:]}"
+        texte += f", à la place de {avant}." if avant else "."
+        if any(p["id"] in fiches and not fiches[p["id"]]["reste"] for p in plats):
+            texte += " Attention, ce plat se garde mal."
+        return {"message": texte + " Les courses suivent."}
+
+    return _rendre(*await calendrier.modifier(fn, min(cle, vers)[:10]))
 
 
 @router.post("/api/annuler")

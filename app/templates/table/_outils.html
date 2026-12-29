@@ -21,16 +21,27 @@
 
 {% macro nom(r, pre='') %}<button type="button" class="nom" id="{{ pre }}nom-{{ r.jour }}-{{ r.moment }}" data-feuille="/repas/{{ r.cle }}/fiche">{{ r.nom }}</button>{% endmacro %}
 
+{# Un plat se glisse sur un autre repas ; un reste reste à sa place. #}
+{% macro glisse(r) %}{% if not r.passe %}{% if r.etat == 'plat' %} data-glisse{% endif %}{% if r.etat != 'reste' %} data-depot{% endif %}{% endif %}{% endmacro %}
+
+{% macro croix(r, pre='') %}{% if not r.passe %}<button type="button" class="croix" id="{{ pre }}oter-{{ r.jour }}-{{ r.moment }}" data-post="/api/repas/{{ r.cle }}/retirer" aria-label="Retirer {{ r.nom }}, {{ r.long }}" title="Retirer">✕</button>{% endif %}{% endmacro %}
+
+{# Étirer un plat sur un autre repas : la poignée se tire ; un simple appui ouvre la fiche. #}
+{% macro poignee(r, signe) %}{% if r.etat == 'plat' and r.etirables %}<button type="button" class="poignee" data-etire="{{ r.etirables | join(' ') }}" data-feuille="/repas/{{ r.cle }}/fiche" aria-label="Étirer {{ r.nom }} sur un autre repas" title="Tire vers un autre repas pour le manger deux fois">{{ signe }}</button>{% endif %}{% endmacro %}
+
+{# Cocher plusieurs plats, puis les changer d'un coup (la barre est dans `_page.html`). #}
+{% macro cocher(r) %}{% if r.etat == 'plat' and not r.passe %}<label class="cocher"><input type="checkbox" data-choix="{{ r.cle }}" aria-label="Choisir {{ r.nom }}, {{ r.long }}"></label>{% endif %}{% endmacro %}
+
 {% macro ligne(r, agir=true, du='', nb=0, quand=true) %}
-<div class="r{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}">
+<div class="r{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}"{{ glisse(r) if agir }}>
     {% if r.etat in ('plat', 'reste') %}
-    <div class="ga">{{ assiette(r.dessin, 84) | safe }}{% if agir and r.etat == 'plat' and not r.passe %}{{ autre(r, du, nb) }}{% endif %}</div>
+    <div class="ga">{% if agir %}{{ cocher(r) }}{% endif %}{{ assiette(r.dessin, 84) | safe }}{% if agir and r.etat == 'plat' and not r.passe %}{{ autre(r, du, nb) }}{% endif %}</div>
     <div class="x">
         <span class="quand{{ ' s' if r.moment == 'soir' }}">{{ r.court if quand else r.moment | capitalize }} · {{ personnes(r.nb) }}</span>
         {{ nom(r) }}
         {% if r.avec %}<small class="avec">avec {{ r.avec | join(', ') }}</small>{% endif %}
         <small>{% if r.raison %}{{ r.raison }}<br>{% endif %}{{ prot(r) }}{% if r.minutes and r.etat == 'plat' %} · {{ r.minutes }} min{% endif %}</small>
-    </div>
+    </div>{% if agir %}<div class="gestes">{{ croix(r) }}{{ poignee(r, '↕') }}</div>{% endif %}
     {% else %}
     <div class="ga ga-vide" aria-hidden="true">{{ '🍽️' if r.etat == 'vide' else '–' }}</div>
     <div class="x">
@@ -48,9 +59,9 @@
 
 {# Une case de la grille (ordinateur). #}
 {% macro case(r, du='', nb=0) %}
-<div class="m {{ r.moment }}{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}">
+<div class="m {{ r.moment }}{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}"{{ glisse(r) }}>
     {% if r.etat in ('plat', 'reste') %}
-    {{ assiette(r.dessin, 84) | safe }}{{ nom(r, 'g') }}
+    {{ cocher(r) }}{{ croix(r, 'g') }}{{ poignee(r, '↔') }}{{ assiette(r.dessin, 84) | safe }}{{ nom(r, 'g') }}
     <small>{% if r.avec %}avec {{ r.avec | join(', ') }}<br>{% endif %}{{ personnes(r.nb) }} · {{ prot(r) }}{% if r.raison %}<br>{{ r.raison }}{% endif %}</small>
     {% if r.etat == 'plat' and not r.passe %}{{ autre(r, du, nb, pre='g') }}{% endif %}
     {% else %}
@@ -61,9 +72,9 @@
 {% endmacro %}
 
 {% macro grille(jours, du='', nb=0) %}
-<div class="c ordi">{% for rang in jours | batch(7) %}<div class="grille">
-    {% for j in rang %}<div class="jh">{{ 'Aujourd’hui, ' if j.auj }}{{ j.court }}{% if j.courses %} <span title="Courses" aria-label="courses">🛒</span>{% endif %}</div>{% endfor %}{% for _ in range(7 - rang | length) %}<div></div>{% endfor %}
-    {% for j in rang %}{{ case(j.midi, du, nb) }}{% endfor %}{% for _ in range(7 - rang | length) %}<div></div>{% endfor %}
+{% set cols = [7, [4, jours | length] | max] | min %}<div class="c ordi">{% for rang in jours | batch(7) %}<div class="grille" data-cols="{{ cols }}">
+    {% for j in rang %}<div class="jh">{{ 'Aujourd’hui, ' if j.auj }}{{ j.court }}{% if j.courses %} <span title="Courses" aria-label="courses">🛒</span>{% endif %}</div>{% endfor %}{% for _ in range(cols - rang | length) %}<div></div>{% endfor %}
+    {% for j in rang %}{{ case(j.midi, du, nb) }}{% endfor %}{% for _ in range(cols - rang | length) %}<div></div>{% endfor %}
     {% for j in rang %}{{ case(j.soir, du, nb) }}{% endfor %}
 </div>{% endfor %}</div>
 {% endmacro %}

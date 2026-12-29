@@ -87,7 +87,10 @@ def un_repas(m: dict, cle: str) -> dict:
                 r["reste_de"])) else f"Acheté et cuisiné avec {jour_long(origine)}")
     else:
         v["etat"] = "plat" if plats else "vide" if v["nb"] else "personne"
-    v["suites"] = [jour_long(s[:10]) for s in calendrier.suites(repas, cle)]
+    v["suites"] = [f"{jour_long(s[:10])} {s[11:]}" for s in calendrier.suites(repas, cle)]
+    if v["suites"]:
+        v["raison"] = f"Aussi pour {' et '.join(v['suites'])}"
+    v["etirables"] = calendrier.etirables(repas, cle)
     return v
 
 
