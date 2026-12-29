@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 # Niveaux de sous-recettes dépliés au plus (pizza › pâte › levain › …).
 MAX_PROFONDEUR = 3
 SEP = " › "
+PRECISIONS = ("comme", "facteur")        # posées par `corrections` : gardées avec la ligne
 
 
 def lien(ing) -> dict | None:
@@ -70,7 +71,7 @@ def base_portions(cached: dict | None) -> int:
 
 def _simple(ing: dict) -> dict:
     return {"nom": str(ing.get("nom") or "").strip(), "quantite": str(ing.get("quantite") or ""),
-            "unite": str(ing.get("unite") or "")}
+            "unite": str(ing.get("unite") or ""), **{k: ing[k] for k in PRECISIONS if ing.get(k)}}
 
 
 def developper(ingredients, cache: dict, facteur: float = 1.0, chemin: tuple = (), via: str = "",

@@ -24,6 +24,8 @@ from app.services.profils import saison
 # ── Barème ──────────────────────────────────────────────────────────────
 PROTEINES_MIN = 25
 SOIR_MINUTES, SOIR_INGREDIENTS = 30, 8
+SEUL_INGREDIENTS = 8
+ACCOMPAGNEMENT = 10            # g de protéines : en dessous, et sans viande ni œuf, ce n'est pas un repas
 MIDI_MINUTES, SEUL_MINUTES, WEEKEND_MINUTES = 40, 20, 75
 POISSONS, LEGUMES_SECS = 2, 2
 ROUGE_MAX, CHARCUTERIE_MAX = 500, 150
@@ -32,6 +34,7 @@ RETOUR_JOURS = 21               # un plat adoré ne revient pas avant trois sema
 ETOILES = {5: 9, 4: 6, 3: 0, 2: -8, 1: -20}     # point de départ, tant que personne n'a noté
 CANDIDATS = 24
 TOURS = 4
+ESSAIS = 4
 
 GROUPES = ("poisson", "gras", "legsec")
 
@@ -58,13 +61,36 @@ def frais(f: dict, case: dict) -> bool:
     return f["garde"] >= case["delai"]
 
 
+def de_saison(f: dict, case: dict) -> bool:
+    return int(case["date"][5:7]) in f["mois"]
+
+
+def origine(f: dict, case: dict) -> str:
+    """Repas déjà prévu dont cette recette « de reste » se sert ; "" si aucun."""
+    return next((a["cle"] for a in reversed(case.get("avant") or []) if f["du_reste"] <= a["mots"]), "")
+
+
+def _seul(f: dict, case: dict, souple: int) -> bool:
+    """Déjeuner d'une seule personne : très simple, vite fait, jamais au four."""
+    limite, nb = (30, 10) if souple else (SEUL_MINUTES, SEUL_INGREDIENTS)
+    if case["role"] == "duo":
+        limite += 10                # cuisiné une fois pour deux midis
+    return not f["four"] and f["nb_ingredients"] <= nb and (f["duree"] <= limite if f["duree"] else f["simple"])
+
+
 def admissible(f: dict, case: dict, souple: int = 0) -> bool:
     """Le plat convient-il à ce moment ? `souple` 1 puis 2 : quand le livre est
     trop court pour remplir la semaine, on desserre plutôt que de laisser un trou."""
     if not f["repas"] or f["garniture"]:
         return False
+    if f["du_reste"] and not origine(f, case):
+        return False
     if souple >= 2:
         return True
+    if not de_saison(f, case) or (not f["bases"] and not f["soupe"] and (f["proteines"] or 99) < ACCOMPAGNEMENT):
+        return False
+    if case["convives"] == 1 and case["moment"] == "midi" and case["role"] != "gros" and not _seul(f, case, souple):
+        return False
     if f["vide"] or (f["moment"] and f["moment"] != case["moment"] and not souple):
         return False
     if case["role"] in ("gros", "duo"):
@@ -72,11 +98,8 @@ def admissible(f: dict, case: dict, souple: int = 0) -> bool:
     if case["role"] == "soir":
         limite, nb = (45, 12) if souple else (SOIR_MINUTES, SOIR_INGREDIENTS)
         return f["nb_ingredients"] <= nb and (f["duree"] <= limite if f["duree"] else f["simple"])
-    if case["convives"] == 1:
-        limite = MIDI_MINUTES if souple else SEUL_MINUTES
-    else:
-        limite = WEEKEND_MINUTES if date.fromisoformat(case["date"]).weekday() >= 5 else MIDI_MINUTES
-        limite += 20 * souple
+    limite = WEEKEND_MINUTES if date.fromisoformat(case["date"]).weekday() >= 5 else MIDI_MINUTES
+    limite += 20 * souple
     return f["duree"] <= limite if f["duree"] else f["simple"] or bool(souple)
 
 
@@ -100,6 +123,10 @@ def note(f: dict, case: dict, ctx: dict) -> float:
         total -= 3
     if f["saisons"] and saison(date.fromisoformat(case["date"])) not in f["saisons"]:
         total -= 18
+    if not de_saison(f, case):
+        total -= 60                 # dernier recours seulement
+    if case["convives"] == 1 and case["moment"] == "midi" and f["four"]:
+        total -= 60
     if not frais(f, case):
         total -= 35
     g = f["proteines"]
@@ -144,7 +171,7 @@ def _penalites(choix: dict[str, dict], poids: dict[str, int], fixes: list[dict],
     """Ce que la semaine perd. `poids` : nombre de repas que nourrit chaque choix."""
     manges = [f for cle, f in choix.items() for _ in range(poids[cle])] + fixes
     b = bilan(manges, ctx["nb_jours"])
-    perte = sum(cout * max(0, b["but"][g] - b[g]) for g, cout in (("poisson", 30), ("gras", 22), ("legsec", 24)))
+    perte = sum(cout * max(0, b["but"][g] - b[g]) for g, cout in (("poisson", 34), ("gras", 24), ("legsec", 40)))
     perte += max(0, b["poisson"] - 3) * 12
     perte += 25 * (b["rouge"] > ROUGE_MAX) + 20 * (b["charcuterie"] > CHARCUTERIE_MAX)
     uniques = list(choix.values()) + fixes
@@ -183,23 +210,35 @@ def choisir(cases: list[dict], fiches: list[dict], ctx: dict, fixes: list[dict] 
     listes = {c["cle"]: candidats(c, fiches, ctx, pris) for c in ordre}
     notes = {c["cle"]: {cle_plat(f): note(f, c, ctx) for f in listes[c["cle"]]} for c in ordre}
     poids = {c["cle"]: c.get("repas", 1) for c in ordre}
-    choix: dict[str, dict] = {}
 
     def total(essai: dict[str, dict]) -> float:
         return sum(notes[k][cle_plat(f)] for k, f in essai.items()) - _penalites(essai, poids, fixes, ctx)
 
-    for _ in range(TOURS):
-        change = False
-        for c in ordre:
-            k = c["cle"]
-            if not listes[k]:
-                continue
-            meilleur = max(listes[k], key=lambda f: (round(total({**choix, k: f}), 6), cle_plat(f)))
-            if k not in choix or cle_plat(meilleur) != cle_plat(choix[k]):
+    def ameliorer(choix: dict[str, dict], garde: str = "") -> dict[str, dict]:
+        """Change un repas à la fois, sauf `garde`, tant que la semaine y gagne."""
+        for _ in range(TOURS):
+            change = False
+            for k in listes:
+                if not listes[k] or k == garde:
+                    continue
+                meilleur = max(listes[k], key=lambda f: (round(total({**choix, k: f}), 6), cle_plat(f)))
                 if k not in choix or total({**choix, k: meilleur}) > total(choix) + 1e-6:
                     choix[k], change = meilleur, True
-        if not change:
-            break
+            if not change:
+                break
+        return choix
+
+    choix = ameliorer({})
+    # Un repère manque encore : on impose un plat qui l'apporte et on refait le
+    # reste autour. Gardé seulement si la semaine entière y gagne.
+    for g in GROUPES:
+        manges = [f for k, f in choix.items() for _ in range(poids[k])] + fixes
+        if sum(f[g] for f in manges) >= objectifs(ctx["nb_jours"])[g]:
+            continue
+        essais = [{**choix, k: f} for k in choix for f in listes[k] if f[g] and not choix[k][g]]
+        essais = sorted(essais, key=total, reverse=True)[:ESSAIS]
+        impose = [next(k for k in choix if e[k] is not choix[k]) for e in essais]
+        choix = max([choix, *(ameliorer(e, k) for e, k in zip(essais, impose, strict=True))], key=total)
     return choix
 
 
@@ -219,7 +258,7 @@ def accompagnement(f: dict, garnitures: list[dict], case: dict, deja: set[str]) 
     limite = SOIR_MINUTES if case["role"] == "soir" else MIDI_MINUTES
     jour = date.fromisoformat(case["date"])
     ok = [g for g in garnitures if frais(g, case) and g["duree"] <= limite
-          and (not g["saisons"] or saison(jour) in g["saisons"])]
+          and de_saison(g, case) and (not g["saisons"] or saison(jour) in g["saisons"])]
     ok.sort(key=lambda g: (g["id"] in deja, zlib.crc32(f"{case['cle']}{g['id']}".encode())))
     return ok[0] if ok else None
 
@@ -241,6 +280,8 @@ def _liste_noms(noms: list[str]) -> str:
 def raison(f: dict, case: dict, ctx: dict) -> str:
     """Pourquoi ce plat : deux faits au plus, tous vrais, dans l'ordre où ils ont pesé."""
     faits = []
+    if f["du_reste"]:
+        faits.append("avec le reste du repas d'avant")
     if case["role"] == "duo":
         faits.append("un seul plat pour deux midis")
     if f["gras"] or f["poisson"]:

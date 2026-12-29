@@ -39,6 +39,12 @@ SCHEMA = """
         quand TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (date, moment, plat, personne)
     );
+    -- Précisions données sur une fiche (parts, poids…), sans la modifier (`services.corrections`).
+    CREATE TABLE IF NOT EXISTS calendrier_corrections (
+        notion_id TEXT PRIMARY KEY,
+        data_json TEXT NOT NULL,
+        quand TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     -- Ce que la migration a fait de chaque ancien planning.
     CREATE TABLE IF NOT EXISTS calendrier_migration (
         planning_id INTEGER PRIMARY KEY,
@@ -54,6 +60,7 @@ TABLES = {
     "passages": ("calendrier_passages", ("cle", "date", "appoint", "share_token", "data_json"), ("cle",)),
     "avis": ("calendrier_avis", ("date", "moment", "plat", "personne", "avis", "nom", "quand"),
              ("date", "moment", "plat", "personne")),
+    "corrections": ("calendrier_corrections", ("notion_id", "data_json", "quand"), ("notion_id",)),
     "migration": ("calendrier_migration", ("planning_id", "statut", "detail", "quand"), ("planning_id",)),
 }
 
@@ -86,6 +93,7 @@ def verifier(section: Any) -> dict[str, list[dict[str, Any]]] | None:
                 raise ValueError(f"{ou} : ligne invalide")
             if nom in ("repas", "passages"):
                 _check_date(ou, lg.get("date"))
+            if "data_json" in cols:
                 try:
                     objet = json.loads(lg.get("data_json") or "")
                 except (json.JSONDecodeError, TypeError):
@@ -188,6 +196,21 @@ class CalendrierDB:
                     "VALUES (?, ?, ?, ?, ?)",
                     (p["cle"], p["date"], int(p["appoint"]), p["jeton"] or None,
                      json.dumps(p["data"], ensure_ascii=False)))
+            await db.commit()
+
+    async def lire_corrections(self) -> dict[str, dict[str, Any]]:
+        """{notion_id: corrections} de toutes les fiches précisées."""
+        async with aiosqlite.connect(self.path) as db:
+            lignes = await db.execute_fetchall("SELECT notion_id, data_json FROM calendrier_corrections")
+        return {i: _objet(j) for i, j in lignes}
+
+    async def ecrire_corrections(self, notion_id: str, data: dict[str, Any] | None) -> None:
+        """Enregistre les corrections d'une fiche ; None : les efface."""
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("DELETE FROM calendrier_corrections WHERE notion_id = ?", (notion_id,))
+            if data:
+                await db.execute("INSERT INTO calendrier_corrections (notion_id, data_json) VALUES (?, ?)",
+                                 (notion_id, json.dumps(data, ensure_ascii=False)))
             await db.commit()
 
     async def lire_avis(self) -> list[dict[str, Any]]:

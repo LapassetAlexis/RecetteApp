@@ -261,3 +261,51 @@ def test_connexion_et_lien_public_seul_ouvert(page: Page, server_v2_auth: str):
     assert r.status in (302, 303) and "/login" in r.headers["location"]
     assert page.request.get(server_v2_auth + "/reserve", max_redirects=0).status in (302, 303)
     assert page.request.post(server_v2_auth + "/api/preparer", data={}, max_redirects=0).status in (302, 303, 401)
+
+
+def test_basiques_replies_puis_demandes(page: Page, server_v2: str, ecran: str):
+    """« À vérifier chez toi » : hors de la liste, puis dedans en un geste."""
+    proposer(page, server_v2)
+    page.request.post(server_v2 + "/api/repas/2027-01-06:soir/choisir", data={"id": "w01"})
+    page.goto(server_v2 + "/courses")
+    total = int(page.locator(".tete-liste .p").inner_text().split()[-1])
+    page.locator("#basiques summary").click()
+    ligne = page.locator("#basiques .res", has_text="Moutarde")
+    expect(ligne).to_be_visible()
+    sans_debordement(page)
+    ligne.get_by_role("button").click()
+    expect(page.locator("#shop-g .ar", has_text="Moutarde")).to_be_visible()
+    expect(page.locator(".tete-liste .p")).to_contain_text(f"sur {total + 1}")
+
+
+def test_preciser_une_fiche(page: Page, server_v2: str, ecran: str):
+    page.request.post(server_v2 + "/api/repas/2027-01-06:midi/choisir", data={"id": "v21"})
+    page.goto(server_v2 + "/repas?du=2027-01-05")
+    page.locator(f"#{'g' if ecran == 'ordinateur' else ''}nom-2027-01-06-midi").click()
+    page.get_by_role("link", name="Préciser la fiche").click()
+    expect(page.locator(".question h2")).to_contain_text("quel poids")
+    sans_debordement(page)
+    assert page.locator("#rep").bounding_box()["width"] > 150      # le bouton n'écrase pas le champ
+    page.locator("#rep").fill("800")
+    page.get_by_role("button", name="Valider").click()
+    expect(page.locator(".question .p").first).to_contain_text("g de protéines par part")
+    expect(page.locator(".precisions")).to_contain_text("agneau : 800 g")
+    page.goto(server_v2 + "/recette/v21")
+    expect(page.locator("#ecran")).to_contain_text("Précisé dans l'app : agneau : 800 g")
+    page.locator("#preciser").click()
+    page.get_by_role("button", name="Revenir à la fiche d'origine").click()
+    expect(page.locator(".question h2")).to_contain_text("quel poids")
+
+
+def test_portion_de_chacun(page: Page, server_v2: str, ecran: str):
+    page.request.post(server_v2 + "/api/repas/2027-01-06:soir/choisir", data={"id": "v06"})
+    page.goto(server_v2 + "/reglages")
+    page.get_by_label("Portion de Personne 1").select_option("1.5")
+    page.get_by_role("button", name="Enregistrer").click()
+    expect(page.get_by_text("C'est enregistré.")).to_be_visible()
+    pret(page)
+    expect(page.get_by_label("Portion de Personne 1")).to_have_value("1.5")
+    sans_debordement(page)
+    page.goto(server_v2 + "/repas?du=2027-01-05")
+    page.locator(f"#{'g' if ecran == 'ordinateur' else ''}nom-2027-01-06-soir").click()
+    expect(page.locator("#chacun")).to_contain_text("Personne 1 : environ")

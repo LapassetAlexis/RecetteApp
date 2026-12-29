@@ -33,9 +33,9 @@ def ancien_planning() -> dict:
 async def preparer(chemin: str) -> None:
     from app.deps import db
     from app.services import migration_v2
-    from tests import livre_v2
+    from tests import livre_brouillon, livre_v2
     await db.init()
-    for i, nom, ings, minutes in livre_v2.lignes_du_cache():
+    for i, nom, ings, minutes in livre_v2.lignes_du_cache() + livre_brouillon.lignes_du_cache():
         await db.save_enriched(i, nom, ingredients=json.dumps(ings), cuisson_minutes=minutes, base_servings=4)
     data = ancien_planning()
     pid = await db.save_planning("2026-12-29", "hiver", 2, "", json.dumps(data), recipes=[])
@@ -52,11 +52,11 @@ def serve(chemin: str, port: int, maintenant: str = MAINTENANT) -> None:
 
     import app.main as main
     from app.services import horloge
-    from tests import livre_v2
+    from tests import livre_brouillon, livre_v2
     from tests.e2e.fake_notion import install
     fige = datetime.fromisoformat(maintenant)
     horloge.maintenant = lambda: fige
-    install(main.notion).recettes = livre_v2.recettes()
+    install(main.notion).recettes = livre_v2.recettes() + livre_brouillon.recettes()
     asyncio.run(preparer(chemin))
     uvicorn.run(main.app, host="127.0.0.1", port=port, log_level="warning")
 

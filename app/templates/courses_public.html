@@ -71,6 +71,7 @@
                 {% for item in shop.pris %}{{ ligne(item) }}{% endfor %}
             </div>
         </details>
+        {% if shop.basiques %}<details class="shop-masques" id="pub-basiques"><summary>À vérifier avant de partir ({{ shop.basiques|length }})</summary><ul>{% for i in shop.basiques %}<li>{{ i.nom | capitalize }}</li>{% endfor %}</ul></details>{% endif %}
         {% else %}
         <div class="pub-empty">
             <p>🛒</p>

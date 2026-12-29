@@ -99,6 +99,7 @@ class NotionClient:
         }
         self._cache: list[dict[str, Any]] | None = None
         self._cache_ts: float = 0.0
+        self._relecture: asyncio.Task | None = None
         self._cache_generation = 0   # +1 à chaque écriture (invalidate_cache)
         # Client HTTP partagé (connexions réutilisées), créé à la demande et
         # fermé par `aclose()` à l'arrêt de l'app (lifespan).
@@ -143,6 +144,24 @@ class NotionClient:
             self._cache = recipes
             self._cache_ts = time.monotonic()
         return recipes
+
+    async def livre(self) -> list[dict[str, Any]]:
+        """Les recettes sans attendre Notion : la dernière liste lue, relue en
+        arrière-plan si elle date. Pour les écrans des repas, où un geste ne doit
+        pas attendre plusieurs secondes ; une fiche ajoutée dans Notion y apparaît
+        à la visite suivante. Une écriture depuis l'app vide la liste : on attend."""
+        if self._cache is None:
+            return await self.get_all_recipes()
+        vieux = time.monotonic() - self._cache_ts >= CACHE_TTL
+        if vieux and (self._relecture is None or self._relecture.done()):
+            self._relecture = asyncio.create_task(self._relire())
+        return self._cache
+
+    async def _relire(self) -> None:
+        try:
+            await self.get_all_recipes(force=True)
+        except Exception as e:
+            logger.warning("Notion injoignable, la liste déjà lue sert encore : %s", type(e).__name__)
 
     async def get_recipe(self, page_id: str) -> dict[str, Any] | None:
         """Récupère UNE recette par son id (1 appel, pas toute la base)."""

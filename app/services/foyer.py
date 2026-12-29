@@ -13,16 +13,18 @@ from app.text_utils import _normalize_form
 CLE, ECARTES = "foyer", "ecartes"
 MOMENTS = ("midi", "soir")
 PERSONNES_MAX, NOM_MAX, INVITES_MAX = 10, 20, 20
+PORTIONS = (0.5, 0.75, 1, 1.25, 1.5, 1.75, 2)       # appétit d'une personne, 1 par défaut
 
 
 def _defaut(nb: int = 2) -> list[dict]:
-    return [{"id": f"p{i}", "nom": f"Personne {i}", "sub": ""} for i in range(1, nb + 1)]
+    return [{"id": f"p{i}", "nom": f"Personne {i}", "sub": "", "portion": 1} for i in range(1, nb + 1)]
 
 
 def lire(prefs: dict) -> dict:
     """{personnes, semaine: {« 0:midi »: [ids]}, courses: [jours de la semaine] ou None}."""
     brut = prefs.get(CLE) if isinstance(prefs.get(CLE), dict) else {}
-    personnes = [{"id": str(p["id"]), "nom": str(p.get("nom") or "?")[:NOM_MAX], "sub": str(p.get("sub") or "")}
+    personnes = [{"id": str(p["id"]), "nom": str(p.get("nom") or "?")[:NOM_MAX], "sub": str(p.get("sub") or ""),
+                  "portion": lire_portion(p.get("portion"))}
                  for p in brut.get("personnes") or [] if isinstance(p, dict) and p.get("id")] or _defaut()
     ids = [p["id"] for p in personnes]
     semaine = brut.get("semaine") if isinstance(brut.get("semaine"), dict) else {}
@@ -33,6 +35,22 @@ def lire(prefs: dict) -> dict:
                     for j in range(7) for m in MOMENTS},
         "courses": sorted({j for j in courses if j in range(7)}) if isinstance(courses, list) and courses else None,
     }
+
+
+MOTS_PORTION = {0.5: "½ portion", 0.75: "¾ portion", 1: "1 portion", 1.25: "1 ¼ portion", 1.5: "1 ½ portion",
+                1.75: "1 ¾ portion", 2: "2 portions"}
+
+
+def lire_portion(valeur) -> float:
+    try:
+        n = float(valeur)
+    except (TypeError, ValueError):
+        return 1
+    return n if n in PORTIONS else 1
+
+
+def portions(foyer: dict) -> dict[str, float]:
+    return {p["id"]: p["portion"] for p in foyer["personnes"]}
 
 
 async def charger() -> dict:
@@ -46,7 +64,7 @@ async def modifier(fn) -> dict:
         foyer = lire(prefs)
         fn(foyer)
         prefs[CLE] = {
-            "personnes": [{k: p[k] for k in ("id", "nom", "sub")} for p in foyer["personnes"]],
+            "personnes": [{k: p[k] for k in ("id", "nom", "sub", "portion")} for p in foyer["personnes"]],
             "semaine": foyer["semaine"], "courses": foyer["courses"] or [],
         }
         await db.save_app_prefs(prefs)
@@ -54,7 +72,7 @@ async def modifier(fn) -> dict:
 
 
 async def regler_personnes(lignes: list[dict]) -> str | None:
-    """Remplace la liste des personnes ({id?, nom}). Les avis d'une personne
+    """Remplace la liste des personnes ({id?, nom, portion?}). Les avis d'une personne
     retirée restent en base. Renvoie un message si la liste est refusée."""
     propres, vus = [], set()
     for lg in lignes:
@@ -64,7 +82,7 @@ async def regler_personnes(lignes: list[dict]) -> str | None:
         if nom.lower() in vus:
             return "Deux personnes ont le même nom."
         vus.add(nom.lower())
-        propres.append({"id": str(lg.get("id") or ""), "nom": nom})
+        propres.append({"id": str(lg.get("id") or ""), "nom": nom, "portion": lg.get("portion")})
     if not propres:
         return "Il faut au moins une personne."
     if len(propres) > PERSONNES_MAX:
@@ -75,9 +93,12 @@ async def regler_personnes(lignes: list[dict]) -> str | None:
         nouvelles = []
         for p in propres:
             if p["id"] in connues:
-                nouvelles.append({**connues[p["id"]], "nom": p["nom"]})
+                garde = connues[p["id"]]
+                nouvelles.append({**garde, "nom": p["nom"], "portion": garde["portion"] if p["portion"] is None
+                                  else lire_portion(p["portion"])})
             else:
-                nouvelles.append({"id": "p" + secrets.token_hex(3), "nom": p["nom"], "sub": ""})
+                nouvelles.append({"id": "p" + secrets.token_hex(3), "nom": p["nom"], "sub": "",
+                                  "portion": lire_portion(p["portion"])})
         ajoutees = [p["id"] for p in nouvelles if p["id"] not in connues]
         for ids in foyer["semaine"].values():
             ids.extend(ajoutees)

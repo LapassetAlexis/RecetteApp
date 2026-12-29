@@ -1,0 +1,30 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}Préciser les fiches{% endblock %}
+{% macro corps(v) %}{{ {"plat": plat.id, "question": question.id, "valeur": v} | tojson }}{% endmacro %}
+{% block ecran %}
+{{ o.nappe('Préciser les fiches', 'Une question à la fois') }}
+<main>
+    <section class="c question" aria-live="polite">
+    {% if question %}
+        <p class="p"><a href="/recette/{{ plat.id }}">{{ plat.nom }}</a>{% if encore > 1 %} · {{ encore }} questions{% endif %}</p>
+        <h2>{{ question.texte }}</h2>{% if question.aide %}<p class="p">{{ question.aide }}</p>{% endif %}
+        {% if question.genre in ('parts', 'poids') %}
+        <form class="libre" data-form="/api/corriger" data-fixe='{{ {"plat": plat.id, "question": question.id} | tojson }}'><label for="rep">{{ 'Personnes' if question.genre == 'parts' else 'Poids en grammes' }}</label><div class="ligne-champ"><input type="number" id="rep" name="valeur" min="1" max="{{ 30 if question.genre == 'parts' else 5000 }}" inputmode="numeric" value="{{ question.valeur }}" required><button class="b" type="submit">Valider</button></div></form>
+        {% elif question.genre == 'aliment' %}
+        <button type="button" class="choix" data-post="/api/corriger" data-corps='{{ corps("sel") }}'><b>Presque rien</b><small>Une épice, une sauce légère, un peu de décor.</small></button>
+        <form class="libre" data-form="/api/corriger" data-fixe='{{ {"plat": plat.id, "question": question.id} | tojson }}'><label for="rep">C'est comme…</label><div class="ligne-champ"><input type="text" id="rep" name="valeur" maxlength="60" placeholder="fromage, pain, poulet" required><button class="b" type="submit">Valider</button></div></form>
+        {% else %}
+        <button type="button" class="choix" data-post="/api/corriger" data-corps='{{ corps("cuit") }}'><b>Déjà cuits</b><small>En boîte, en bocal, ou pesés après cuisson.</small></button>
+        <button type="button" class="choix" data-post="/api/corriger" data-corps='{{ corps("sec") }}'><b>Secs</b><small>Pesés avant de les tremper et de les cuire.</small></button>
+        {% endif %}
+        <div class="act"><button type="button" class="lien" id="passer" data-post="/api/corriger" data-corps='{{ corps("") }}'>Je ne sais pas</button></div>
+    {% elif plat %}
+        <h2>{{ plat.nom }}</h2><p class="p">{% if plat.proteines is not none %}{{ plat.proteines | round | int }} g de protéines par part.{% else %}Rien d'autre à demander. Les protéines restent « à vérifier ».{% endif %}</p>
+        <div class="act"><a class="b2" href="/recette/{{ plat.id }}">La recette</a>{% if suivant %}<a class="b" href="/corriger">Une autre fiche</a>{% endif %}</div>
+    {% else %}<h2>Rien à préciser</h2><p class="p">Les fiches disent tout ce qu'il faut.</p>{% endif %}
+    </section>
+    {% if plat and plat.faites %}<section class="c"><h2>Déjà précisé</h2><ul class="precisions">{% for x in plat.faites %}<li>{{ x }}</li>{% endfor %}</ul><button type="button" class="lien" id="oublier" data-post="/api/corriger" data-corps='{{ {"plat": plat.id, "oublier": true} | tojson }}'>Revenir à la fiche d'origine</button></section>{% endif %}
+    <p class="p centre">{% if au_livre %}{{ au_livre }} fiche{{ 's' if au_livre > 1 }} à préciser{% if au_menu %}, dont {{ au_menu }} au menu{% endif %}. {% endif %}Tes réponses restent dans l'app : le carnet Notion ne change pas.</p>
+</main>
+{% endblock %}

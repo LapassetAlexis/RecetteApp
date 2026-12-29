@@ -7,8 +7,9 @@ from fastapi.responses import HTMLResponse
 from app.deps import db
 from app.http import erreur, lire_json
 from app.routers.table import page
-from app.services import calendrier, horloge, passages, reserve, vues_courses
+from app.services import calendrier, horloge, listes, passages, reserve, vues_courses
 from app.services.courses_partage import share_action
+from app.services.placard import reprendre as reprendre_du_placard
 from app.services.placard import set_placard
 from app.services.shopping_list import (
     add_extra,
@@ -20,7 +21,7 @@ from app.services.shopping_list import (
 
 router = APIRouter()
 ABSENT = "Ces courses n'existent plus. Recharge la page."
-GESTES = ("masquer", "remettre", "retirer", "placard")
+GESTES = ("masquer", "remettre", "retirer", "placard", "demander", "suffit")
 
 
 def _ok(message: str = "", **champs) -> dict:
@@ -88,7 +89,8 @@ async def article(cle: str, request: Request):
 @router.post("/api/passages/{cle}/article")
 async def geste(cle: str, request: Request):
     """{"key", "geste"} : masquer (« Je l'ai déjà »), remettre, retirer (article
-    à la main), placard (« Toujours à la maison »)."""
+    à la main), placard (« Toujours à la maison »), et pour un basique : demander
+    (« Il m'en faut »), suffit (« J'en ai »)."""
     corps = await lire_json(request)
     key, quoi = str(corps.get("key") or ""), corps.get("geste")
     if quoi not in GESTES:
@@ -100,7 +102,15 @@ async def geste(cle: str, request: Request):
             return erreur("Article introuvable", 404)
         await set_placard(nom, True)
         return _ok("Il ne sera plus demandé.")
-    fn = (lambda d: remove_extra(d, key)) if quoi == "retirer" else (lambda d: set_masque(d, key, quoi == "masquer"))
+
+    def fn(d: dict) -> bool:
+        if quoi == "retirer":
+            return remove_extra(d, key)
+        if quoi in ("demander", "suffit"):
+            nom = recipe_item_name(d, key)
+            return bool(nom and listes.demander(d, {nom}, quoi == "demander"))
+        return set_masque(d, key, quoi == "masquer")
+
     p, ok = await passages.changer(cle, fn)
     if p is None or not ok:
         return erreur("Article introuvable", 404)
@@ -110,7 +120,7 @@ async def geste(cle: str, request: Request):
 @router.post("/api/placard/reprendre")
 async def reprendre(request: Request):
     """Un article du placard est de nouveau demandé : {"nom"}."""
-    if not await set_placard(str((await lire_json(request)).get("nom") or ""), False):
+    if not await reprendre_du_placard(str((await lire_json(request)).get("nom") or "")):
         return erreur("Article introuvable", 404)
     return _ok("Il sera de nouveau demandé.")
 

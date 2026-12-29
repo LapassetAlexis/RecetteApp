@@ -34,9 +34,9 @@ async def lire(du: str = "") -> dict:
 # ── Un repas ────────────────────────────────────────────────────────────
 
 
-def adresses(repas: dict[str, dict], cle: str) -> list[dict]:
+def adresses(repas: dict[str, dict], cle: str, portions: dict[str, float] | None = None) -> list[dict]:
     """Fiches du repas, au bon nombre de parts : [{nom, id, parts, recette, cuisine}]."""
-    recettes = [(p, n) for p, n in calendrier.parts(repas, cle) if p["id"]]
+    recettes = [(p, n) for p, n in calendrier.parts(repas, cle, portions) if p["id"]]
     avec = ",".join(f"{p['id']}:{n}" for p, n in recettes)
     return [{"nom": p["nom"], "id": p["id"], "parts": n,
              "recette": f"/recette/{quote(p['id'])}?portions={n}",
@@ -72,8 +72,10 @@ def un_repas(m: dict, cle: str) -> dict:
         "dessin": _dessin(plats, m["fiches"]), "minutes": f["duree"] if f else 0,
         "proteines": f["proteines"] if f else None, "fiche": bool(f), "legumes": f["legumes"] if f else None,
         "passe": horloge.passe(jour, moment), "choisi": r["choisi"], "duo": r["duo"], "origine": "",
-        "liens": adresses(repas, source_cle) if source and plats else [],
+        "liens": adresses(repas, source_cle, foyer.portions(m["foyer"])) if source and plats else [],
     }
+    if v["proteines"] is not None and any(p["portion"] != 1 for p in v["gens"]):
+        v["chacun"] = [{"nom": p["nom"], "g": round(v["proteines"] * p["portion"])} for p in v["gens"]]
     if r["reste_de"]:
         origine = calendrier.jour_moment(r["reste_de"])[0]
         v["etat"], v["origine"] = "reste", r["reste_de"]

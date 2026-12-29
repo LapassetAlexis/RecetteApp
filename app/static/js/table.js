@@ -153,7 +153,8 @@
         if (!f.dataset.form && !f.dataset.personnes) return;
         e.preventDefault();
         if (f.dataset.personnes) {
-            const personnes = [...f.querySelectorAll('input[name=nom]')].map(i => ({id: i.dataset.id, nom: i.value}));
+            const personnes = [...f.querySelectorAll('input[name=nom]')].map(i => ({
+                id: i.dataset.id, nom: i.value, portion: i.parentElement.querySelector('select')?.value}));
             envoyer(f.dataset.personnes, {personnes}, f);
             return;
         }

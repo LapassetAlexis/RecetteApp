@@ -2,8 +2,8 @@
 <div class="une">{% if r.etat in ('plat', 'reste') %}{{ assiette(r.dessin, 180) | safe }}{% endif %}
     <small>{{ r.long | capitalize }}</small><h2>{{ r.nom if r.etat in ('plat', 'reste') else 'Rien de prévu' }}</h2>
     {% if r.avec %}<p class="p">avec {{ r.avec | join(', ') }}</p>{% endif %}
-    <p class="p">{% if r.minutes and r.etat == 'plat' %}{{ r.minutes }} min · {% endif %}{{ o.prot(r) }}</p>{% if r.raison %}<p class="p">{{ r.raison }}</p>{% endif %}</div>
-{% if r.etat in ('plat', 'reste') and r.proteines is none and not indisponible %}<p class="p">{{ "Il manque un poids sûr dans cette fiche. On la propose, sans afficher de chiffre." if r.fiche else "Plat écrit à la main : on n'en connaît pas les ingrédients." }}</p>{% endif %}
+    <p class="p">{% if r.minutes and r.etat == 'plat' %}{{ r.minutes }} min · {% endif %}{{ o.prot(r) }}</p>{% if r.chacun %}<p class="p" id="chacun">{% for x in r.chacun %}{{ x.nom }} : environ {{ x.g }} g{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}{% if r.raison %}<p class="p">{{ r.raison }}</p>{% endif %}</div>
+{% if r.etat in ('plat', 'reste') and r.proteines is none and not indisponible %}<p class="p">{{ "Il manque un poids sûr dans cette fiche. On la propose, sans afficher de chiffre." if r.fiche else "Plat écrit à la main : on n'en connaît pas les ingrédients." }}{% if r.fiche and r.plats | length == 1 %} <a href="/corriger?plat={{ r.plats[0].id }}">Préciser la fiche</a>{% endif %}</p>{% endif %}
 {% if r.suites %}<p class="p">Cuisiné aussi pour {{ r.suites | join(' et ') }} midi.</p>{% endif %}
 <div class="act">
     {% if r.liens and r.etat == 'plat' and not r.passe %}<a class="b" href="{{ r.liens[0].cuisine }}">Cuisiner</a>{% endif %}

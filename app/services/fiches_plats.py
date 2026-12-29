@@ -7,7 +7,7 @@ import zlib
 
 from app.deps import db, notion
 from app.nutrition import _norm
-from app.services import aliments, avis, sous_recettes
+from app.services import aliments, avis, corrections, saisons, sous_recettes
 from app.services.avis import etoiles
 from app.services.profils import Catalogue, famille
 from app.services.profils import profil as profil_plat
@@ -24,27 +24,46 @@ def fiche(p: dict, recette: dict, cached: dict | None, cache: dict, duree: int, 
     ings = cached_ingredients(cached)
     if any(sous_recettes.lien(i) for i in ings):
         ings = sous_recettes.developper(ings, cache, chemin=(recette["id"],))
-    c = aliments.contenu(ings, detail_base_servings(cached, recette))
+    parts = detail_base_servings(cached, recette)
+    c = aliments.contenu(ings, parts)
     gras = _present(c, "poisson_gras", 50)
     return {
         **{k: p[k] for k in ("cle", "nom", "bases", "piece", "legume", "garniture", "soupe", "plaisir", "genre",
-                             "simple", "reste", "lot", "repas", "moment", "saisons")},
+                             "simple", "reste", "lot", "repas", "moment", "saisons", "four", "du_reste")},
         "id": p["notion_id"], "nature": p["nature"], "duree": duree, "nb_ingredients": len(ings), "vide": not ings,
         "legumes": c["legumes"], "groupes": c["groupes"], "garde": c["garde"] if ings else aliments.SEC,
         "proteines": aliments.proteines_sures(prot, c), "gras": gras,
         "poisson": gras or _present(c, "poisson", 50) or (not ings and "Poisson" in p["bases"]),
         "legsec": _present(c, "legsec", 30), "etoiles": etoiles(recette.get("note")),
         "noms_ingredients": " ".join(_norm(i["nom"]) for i in ings),
+        "mois": saisons.mois_du_plat(recette["nom"], ings, parts, p["froid"], p["saisons"]),
         "couleurs": couleurs(p, ings),
     }
 
 
+_CHAMPS = ("id", "nom", "base", "tags", "nature", "repas", "moment", "etat", "note", "base_servings")
+_lues: tuple[int, dict[str, dict]] | None = None        # (empreinte de ce qui a servi, fiches)
+
+
 async def charger() -> dict[str, dict]:
-    """{notion_id: fiche} de tout le livre (Notion, puis le cache local)."""
-    recettes = await notion.get_all_recipes()
-    cache = await db.get_all_enriched()
-    durees = sous_recettes.durees_totales(await db.get_all_enriched_durations(), cache)
-    livre = Catalogue(recettes, await db.get_all_enriched_ingredients(), durees)
+    """{notion_id: fiche} de tout le livre. Les fiches sont calculées une fois,
+    puis gardées tant que ni Notion, ni le cache local, ni une correction ne
+    change : à lire seulement."""
+    global _lues
+    recettes = await notion.livre()
+    cache = await corrections.lignes()
+    # Seulement les champs lus : d'autres écrans en ajoutent aux mêmes recettes.
+    empreinte = hash((repr([[r.get(c) for c in _CHAMPS] for r in recettes]), repr(cache)))
+    if _lues is None or _lues[0] != empreinte:
+        _lues = empreinte, _calculer(recettes, cache)
+    return dict(_lues[1])
+
+
+def _calculer(recettes: list[dict], cache: dict[str, dict]) -> dict[str, dict]:
+    durees = sous_recettes.durees_totales(
+        {k: int(c["cuisson_minutes"]) for k, c in cache.items() if (c.get("cuisson_minutes") or 0) > 0}, cache)
+    noms = {k: " ".join(i["nom"] for i in cached_ingredients(c)).lower() for k, c in cache.items()}
+    livre = Catalogue(recettes, noms, durees)
     return {r["id"]: fiche(livre.par_id(r["id"]), r, cache.get(r["id"]), cache, durees.get(r["id"], 0),
                            par_part(r, cache)) for r in recettes}
 

@@ -16,13 +16,14 @@ import copy
 from datetime import date, timedelta
 
 from app.deps import db
-from app.services import calendrier, horloge, reserve
+from app.services import articles as noms_articles
+from app.services import calendrier, corrections, foyer, horloge, listes, reserve
 from app.services.aliments import LONGUE, garde
 from app.services.courses_repas import reporter_les_prises
 from app.services.shopping import collect_shopping
 from app.services.shopping_list import finalize_items, load_shopping_view, name_key, purge_orphans
 from app.services.unites import rendement
-from app.text_utils import merge_ingredients, scale_ingredients
+from app.text_utils import scale_ingredients
 
 SEC_JOURS = 8               # on n'achète pas le sec plus d'une semaine à l'avance
 MEMOIRE_JOURS = 21
@@ -69,14 +70,14 @@ def nouveau(jour: str, appoint: bool = False) -> dict:
 # ── Calcul ──────────────────────────────────────────────────────────────
 
 
-async def _besoins(repas: dict[str, dict], cache: dict) -> tuple[list[dict], list[str]]:
+async def _besoins(repas: dict[str, dict], cache: dict, portions: dict[str, float]) -> tuple[list[dict], list[str]]:
     """[{cle, date, moment, id, parts, ings}] des repas à cuisiner, dans l'ordre."""
     out, sans = [], []
     for k, r in repas.items():
         jour, moment = calendrier.jour_moment(k)
         if not r["plats"] or r["reste_de"] or not calendrier.convives(r) or horloge.passe(jour, moment):
             continue
-        for p, parts in calendrier.parts(repas, k):
+        for p, parts in calendrier.parts(repas, k, portions):
             besoin = {"cle": k, "date": jour, "moment": moment, "id": p["id"], "parts": parts}
             if not p["id"]:
                 if p.get("acheter"):
@@ -86,9 +87,9 @@ async def _besoins(repas: dict[str, dict], cache: dict) -> tuple[list[dict], lis
             unite, parts_unite = rendement(cache.get(p["id"]))
             if unite:
                 plat["unites"] = max(1, -(-parts // parts_unite))
-            ings, inconnus = await collect_shopping([plat], [], parts)
+            ings, inconnus = await collect_shopping([plat], [], parts, cache)
             sans += [n for n in inconnus if n not in sans]
-            out.append({**besoin, "ings": ings})
+            out.append({**besoin, "ings": noms_articles.nettoyer(ings)})
     return out, sans
 
 
@@ -156,33 +157,38 @@ async def recalculer() -> None:
     iso = auj.isoformat()
     passages = await db.lire_passages((auj - timedelta(days=MEMOIRE_JOURS)).isoformat())
     avant = {p["cle"]: copy.deepcopy(p) for p in passages}
+    for p in passages:
+        listes.convertir(p["data"], fige(p, iso))
     await _cloturer(passages, iso)
     repas = calendrier.propres(await db.lire_repas(iso))
-    besoins, sans = await _besoins(repas, await db.get_all_enriched())
+    besoins, sans = await _besoins(repas, await corrections.lignes(), foyer.portions(await foyer.charger()))
     achats = [dict(a) for p in passages if fige(p, iso) for a in p["data"].get("achats") or []]
     dates = ouverts(passages, iso)
-    listes = _repartir(besoins, dates, achats)
+    a_prendre = _repartir(besoins, dates, achats)
+    manquent = listes.basiques_a_racheter([p["data"] for p in passages if fige(p, iso)])
     en_rade = [a for a in await reserve.charger() if a["etat"] == reserve.RADE]
 
     par_cle = {p["cle"]: p for p in passages}
-    for k in listes:                                    # appoints qui viennent d'apparaître
+    for k in a_prendre:                                 # appoints qui viennent d'apparaître
         par_cle.setdefault(k, nouveau(k.lstrip("a"), k.startswith("a")))
     retirer = []
     for k, p in par_cle.items():
         if fige(p, iso):
             continue
-        liste = listes.get(k, {"ings": [], "pour": {}, "achats": {}})
-        articles = finalize_items(merge_ingredients(liste["ings"]))
+        liste = a_prendre.get(k, {"ings": [], "pour": {}, "achats": {}})
+        articles = finalize_items(noms_articles.reunir(liste["ings"]))
         for i in articles:
             i["pour"] = liste["pour"].get(name_key(i), [])
         if dates and k == cle(dates[0]):
             _avec_reserve(articles, en_rade, auj)
         data = p["data"]
         reporter_les_prises(data, data.get("liste_courses") or [], articles)
-        data |= {"liste_courses": articles, "achats": list(liste["achats"].values()),
+        data |= {"articles_version": noms_articles.VERSION, "liste_courses": articles,
+                 "achats": list(liste["achats"].values()),
                  "sans_ingredients": sans if dates and k == cle(dates[0]) else []}
+        manquent -= listes.demander(data, manquent)
         purge_orphans(data)
-        if p["appoint"] and not articles and not data.get("courses_extra"):
+        if p["appoint"] and all(listes.cache(data, i) for i in articles) and not data.get("courses_extra"):
             retirer.append(k)
     changes = [p for k, p in par_cle.items() if k not in retirer and p != avant.get(k)]
     if changes or any(k in avant for k in retirer):
@@ -280,7 +286,8 @@ async def terminer(cle_passage: str, racheter: bool = False) -> bool:
         if racheter:
             coches = set(data.get("courses_checked") or [])
             rates = {name_key(i) for i in data.get("liste_courses") or [] if i.get("key") not in coches
-                     and i.get("key") not in (data.get("courses_masques") or [])}
+                     and i.get("key") not in (data.get("courses_masques") or []) and not listes.cache(data, i)}
+            listes.noter_manques(data, rates)
             for a in data.get("achats") or []:
                 if a["noms"] is not None:
                     a["noms"] = [n for n in a["noms"] if n not in rates]
@@ -306,7 +313,7 @@ def prochain(passages: list[dict], auj: str) -> dict | None:
 async def vue(p: dict) -> dict:
     """La liste d'un passage, prête à afficher, avec la raison de chaque article."""
     shop = await load_shopping_view(p["data"])
-    for a in shop["articles"] + shop["masques"]:
+    for a in shop["articles"] + shop["masques"] + shop["basiques"]:
         a["detail"] = detail(a)
     auj = horloge.aujourdhui().isoformat()
     return {**p, "shop": shop, "fige": fige(p, auj), "nb": shop["nb_total"], "restants": shop["nb_restants"],

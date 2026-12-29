@@ -8,6 +8,7 @@ Un repas :
     cotes      accompagnements, même forme
     reste_de   « 2026-01-04:midi » : on mange ce qui a été cuisiné ce jour-là
     duo        le même plat, prévu pour deux midis
+    apres      recette « du reste de … » : le repas dont elle se sert (apres_nom : son plat)
     raison     pourquoi ce plat ; choisi : par quelqu'un, pas par l'app
     vus        plats déjà montrés par « Autre »
 
@@ -15,6 +16,7 @@ Un reste n'a pas de plat à lui : il suit son repas d'origine, et ses parts sont
 achetées avec lui. Si l'origine disparaît, la place se libère (`relier`)."""
 
 import copy
+import math
 import secrets
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -80,7 +82,7 @@ def periode(du: str, au: str) -> str:
 
 def vide(personnes: list[str] | None = None, invites: int = 0) -> dict:
     return {"personnes": list(personnes or []), "invites": invites, "plats": [], "cotes": [], "reste_de": "",
-            "duo": False, "raison": "", "choisi": False, "vus": []}
+            "duo": False, "apres": "", "apres_nom": "", "raison": "", "choisi": False, "vus": []}
 
 
 def propres(lignes: dict[str, dict]) -> dict[str, dict]:
@@ -101,13 +103,19 @@ def suites(repas: dict[str, dict], cle: str) -> list[str]:
     return [k for k, r in repas.items() if r["reste_de"] == cle]
 
 
-def parts(repas: dict[str, dict], cle: str) -> list[tuple[dict, int]]:
+def parts(repas: dict[str, dict], cle: str, portions: dict[str, float] | None = None) -> list[tuple[dict, int]]:
     """[(plat ou accompagnement, parts à cuisiner)], restes compris. Plusieurs
-    plats : chacun nourrit une partie de la table."""
+    plats : chacun nourrit une partie de la table. `portions` : appétit de chacun
+    (1 par défaut), réglé dans le foyer ; le total est arrondi au-dessus."""
     r = repas[cle]
-    total = convives(r) + sum(convives(repas[s]) for s in suites(repas, cle))
+    assiettes = sum(_assiettes(repas[k], portions or {}) for k in (cle, *suites(repas, cle)))
+    total = math.ceil(assiettes - 1e-6)
     part = -(-total // len(r["plats"])) if r["plats"] else 0
     return [*((p, part) for p in r["plats"]), *((c, total) for c in r["cotes"])]
+
+
+def _assiettes(r: dict, portions: dict[str, float]) -> float:
+    return sum(portions.get(p, 1) for p in r["personnes"]) + max(0, int(r["invites"] or 0))
 
 
 def refus(texte: str) -> dict:
@@ -116,7 +124,7 @@ def refus(texte: str) -> dict:
 
 
 def liberer(r: dict) -> None:
-    r.update(plats=[], cotes=[], reste_de="", duo=False, raison="", choisi=False, vus=[])
+    r.update(plats=[], cotes=[], reste_de="", duo=False, apres="", apres_nom="", raison="", choisi=False, vus=[])
 
 
 def relier(repas: dict[str, dict]) -> None:
@@ -132,23 +140,30 @@ def relier(repas: dict[str, dict]) -> None:
                 continue                    # plus vieux que ce qui est chargé
             if not origine or not origine["plats"] or origine["reste_de"] or r["reste_de"] >= k:
                 liberer(r)
+        elif r["apres"] and r["apres"] >= min(repas):
+            origine = repas.get(r["apres"])
+            if not origine or not origine["plats"] or origine["plats"][0]["nom"] != r["apres_nom"] or r["apres"] >= k:
+                liberer(r)
 
 
 def mettre(r: dict, plats: list[dict], cotes: list[dict] | None = None, raison: str = "",
-           choisi: bool = False) -> None:
-    r.update(plats=plats, cotes=cotes or [], reste_de="", duo=False, raison=raison, choisi=choisi)
+           choisi: bool = False, apres: str = "", apres_nom: str = "") -> None:
+    r.update(plats=plats, cotes=cotes or [], reste_de="", duo=False, apres=apres, apres_nom=apres_nom,
+             raison=raison, choisi=choisi)
 
 
 def echanger(repas: dict[str, dict], a: str, b: str) -> None:
     """Échange deux repas. Les personnes à table restent à leur place ; les restes
     suivent leur plat."""
-    champs = ("plats", "cotes", "reste_de", "duo", "raison", "choisi", "vus")
+    champs = ("plats", "cotes", "reste_de", "duo", "apres", "apres_nom", "raison", "choisi", "vus")
     ra, rb = repas[a], repas[b]
     for c in champs:
         ra[c], rb[c] = rb[c], ra[c]
     for k, r in repas.items():
         if k not in (a, b) and r["reste_de"] in (a, b):
             r["reste_de"] = b if r["reste_de"] == a else a
+        if r["apres"] in (a, b):
+            r["apres"] = b if r["apres"] == a else a
 
 
 # ── Écritures ───────────────────────────────────────────────────────────

@@ -22,7 +22,16 @@ from app.http import (
     lire_json,
     recette_introuvable,
 )
-from app.services import corbeille, fiches_plats, fusions, partage_recette, sous_recettes, unites, vues_recette
+from app.services import (
+    corbeille,
+    corrections,
+    fiches_plats,
+    fusions,
+    partage_recette,
+    sous_recettes,
+    unites,
+    vues_recette,
+)
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
 from app.services.proteines import par_part
 from app.services.recette_copie import dupliquer_form
@@ -96,10 +105,12 @@ async def liste_recettes(request: Request):
 async def _fiche(page_id: str, portions: str | None) -> dict | None:
     """Contenu affiché d'une recette (fiche et aperçu) ; None si elle n'existe pas."""
     # Ingrédients structurés depuis le cache local
-    cached = await db.get_enriched(page_id)
+    cache = await lire_cache()
+    if not settings.anciens_ecrans:     # les précisions données dans l'app comptent aussi sur la fiche
+        cache = await corrections.lignes()
+    cached = await db.get_enriched(page_id) if settings.anciens_ecrans else cache.get(page_id)
     ingredients = cached_ingredients(cached)
     duree = cached.get("cuisson_minutes") if cached else 0
-    cache = await lire_cache()
     sous = sous_recettes.fiche(page_id, ingredients, cache, duree)
     faites = [s for s in sous["sous_recettes"] if s["ok"]]
 

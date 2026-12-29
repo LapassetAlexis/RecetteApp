@@ -51,4 +51,6 @@ def regrouper(vues: list[dict], nom_de: Callable[[dict], str],
     for v in vues:
         seul = v["extra"] or v.get("libre")
         groupes.setdefault(("cle", v["key"]) if seul else ("nom", nom_de(v), v.get("raison")), []).append(v)
-    return [_fondre(g, lots or {}) if len(g) > 1 else g[0] for g in groupes.values()]
+    lignes = [_fondre(g, lots or {}) if len(g) > 1 else g[0] for g in groupes.values()]
+    return [{**v, "qte": ", ".join(x for x in (v["qte"], v["precision"]) if x)}        # « 5, dont 2 rouges »
+            if v.get("precision") and not v["deja_pris"] else v for v in lignes]

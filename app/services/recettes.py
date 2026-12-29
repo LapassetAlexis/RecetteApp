@@ -102,6 +102,7 @@ def cached_ingredients(cached: dict | None) -> list[dict]:
             # Champs à null (anciens caches, saisies partielles) ramenés à "".
             ligne = {"nom": str(i["nom"]), "quantite": str(i.get("quantite") or ""),
                      "unite": str(i.get("unite") or "")}
+            ligne |= {k: i[k] for k in sous_recettes.PRECISIONS if i.get(k)}
             sr = sous_recettes.lien(i)
             if sr:
                 ligne["sous_recette"] = sr

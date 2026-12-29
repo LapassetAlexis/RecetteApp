@@ -15,7 +15,7 @@ from app.llm_client import LLMClient
 from app.notion_client import NotionClient
 from app.text_utils import clean_recipe_title
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 
 BASE_DIR = Path(__file__).parent
 

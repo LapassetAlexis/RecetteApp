@@ -232,7 +232,7 @@ async def ecarter(request: Request):
 
 @router.post("/api/foyer")
 async def regler_foyer(request: Request):
-    """{"personnes": [{"id"?, "nom"}]}, ou {"jour": 0..6, "oui": bool} pour les courses."""
+    """{"personnes": [{"id"?, "nom", "portion"?}]}, ou {"jour": 0..6, "oui": bool} pour les courses."""
     corps = await lire_json(request)
     if "personnes" in corps:
         lignes = corps["personnes"]
@@ -240,6 +240,7 @@ async def regler_foyer(request: Request):
             return erreur("Personnes invalides")
         if refus := await foyer.regler_personnes(lignes):
             return erreur(refus)
+        await passages.rafraichir()             # une portion change ce qu'il faut acheter
     if "jour" in corps:
         jour = corps["jour"]
         if type(jour) is not int or not 0 <= jour <= 6:

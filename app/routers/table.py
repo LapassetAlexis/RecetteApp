@@ -134,6 +134,7 @@ async def reglages(request: Request):
     if ecartes["plats"]:
         noms = {semaine.moteur.cle_plat(x): x["nom"] for x in (await vues_repas.lire())["fiches"].values()}
     return page(request, "reglages", {
-        "foyer": f, "sub": str(request.session.get("sub") or ""), "jours_semaine": calendrier.JOURS,
+        "portions": [(v, foyer.MOTS_PORTION[v]) for v in foyer.PORTIONS], "foyer": f,
+        "sub": str(request.session.get("sub") or ""), "jours_semaine": calendrier.JOURS,
         "ecartes": [{"genre": "plats", "valeur": k, "nom": noms.get(k, k)} for k in ecartes["plats"]]
         + [{"genre": "ingredients", "valeur": i, "nom": i} for i in ecartes["ingredients"]]})

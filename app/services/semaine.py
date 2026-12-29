@@ -13,9 +13,11 @@ from datetime import date, timedelta
 from app.deps import db
 from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages
 from app.services import moteur_semaine as moteur
+from app.services.pont import mots
 
 JOURS_DEFAUT, JOURS_MIN, JOURS_MAX = 7, 1, 10
 JEUDI, DIMANCHE = 3, 6
+RESTE_JOURS = 2             # une recette « de reste » suit son plat de deux jours au plus
 SUITE_JOURS = 1             # « Préparer la suite » quand il reste ce jour et un autre
 
 
@@ -168,7 +170,15 @@ def case(repas: dict[str, dict], cle: str, ctx: dict) -> dict:
         role = moment
     return {"cle": cle, "date": jour, "moment": moment, "role": role, "convives": calendrier.convives(r),
             "presents": [] if r["invites"] and not r["personnes"] else list(r["personnes"]),
-            "delai": passages.delai(ctx["dates"], jour, moment), "repas": 1 + len(suites)}
+            "delai": passages.delai(ctx["dates"], jour, moment), "repas": 1 + len(suites),
+            "avant": _avant(repas, cle)}
+
+
+def _avant(repas: dict[str, dict], cle: str) -> list[dict]:
+    """Plats cuisinés juste avant ce repas, avec les mots de leur nom."""
+    debut = calendrier.ajouter_jours(cle[:10], -RESTE_JOURS)
+    return [{"cle": k, "nom": r["plats"][0]["nom"], "mots": mots(r["plats"][0]["nom"])}
+            for k, r in sorted(repas.items()) if f"{debut}:midi" <= k < cle and r["plats"]]
 
 
 def assiette_de(r: dict, fiches: dict[str, dict]) -> dict | None:
@@ -209,8 +219,10 @@ def _poser(repas: dict[str, dict], c: dict, f: dict, garnitures: list[dict], ctx
     cote = moteur.accompagnement(f, garnitures, c, deja)
     if cote:
         deja.add(cote["id"])
+    apres = moteur.origine(f, c) if f["du_reste"] else ""
     calendrier.mettre(repas[c["cle"]], [{"nom": f["nom"], "id": f["id"]}],
-                      [{"nom": cote["nom"], "id": cote["id"]}] if cote else [], moteur.raison(f, c, ctx))
+                      [{"nom": cote["nom"], "id": cote["id"]}] if cote else [], moteur.raison(f, c, ctx),
+                      apres=apres, apres_nom=repas[apres]["plats"][0]["nom"] if apres else "")
     vus = repas[c["cle"]]["vus"]
     if f["id"] not in vus:
         vus.append(f["id"])

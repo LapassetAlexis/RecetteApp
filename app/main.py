@@ -2,6 +2,7 @@
 livre de recettes (Notion). Ce module assemble l'application : cycle de vie,
 middlewares (auth par session) et routeurs."""
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from urllib.parse import quote
@@ -28,6 +29,7 @@ from app.routers import (
     catalogue,
     compte,
     construire,
+    corriger,
     courses,
     cuisine,
     pages,
@@ -42,7 +44,7 @@ from app.routers import (
     table_api,
     table_courses,
 )
-from app.services import migration_v2, sessions
+from app.services import fiches_plats, migration_v2, passages, sessions
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
 
@@ -59,6 +61,16 @@ _PUBLIC_PREFIXES = ("/health", "/static", "/sw.js", "/courses/", "/login", "/log
                     partage.PREFIXE, *compte.PUBLICS)
 
 
+async def _preparer_les_ecrans() -> None:
+    """Au démarrage : listes de courses à jour (une liste d'une version d'avant prend
+    la forme d'aujourd'hui), et livre déjà lu pour que le premier geste soit rapide."""
+    for nom, etape in (("courses", passages.rafraichir), ("livre", fiches_plats.charger)):
+        try:
+            await etape()
+        except Exception as e:
+            logger.warning("Démarrage, %s : %s", nom, type(e).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init()
@@ -73,7 +85,10 @@ async def lifespan(app: FastAPI):
             await notion.ensure_ingredients_field()
     except Exception as e:
         logger.warning(f"Impossible de créer le champ Ingrédients Notion: {e}")
+    prechauffage = None if settings.anciens_ecrans else asyncio.create_task(_preparer_les_ecrans())
     yield
+    if prechauffage:
+        prechauffage.cancel()
     retours.retours.fermer()
     await notion.aclose()
 
@@ -171,5 +186,5 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 for _router in (pages.router, planning.router, construire.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
                 propositions.router, partage.router, retours.router, compte.router,
-                table.router, table_api.router, table_courses.router):
+                table.router, table_api.router, table_courses.router, corriger.router):
     app.include_router(_router)

@@ -81,16 +81,18 @@ def contenu(ingredients: list[dict], parts: int) -> dict:
     inconnus = 0
     delai = SEC
     for ing in ingredients:
-        _q, _u, nom = _lire(ing.get("quantite", ""), ing.get("unite") or "", ing.get("nom", ""))
+        label = ing.get("comme") or ing.get("nom", "")
+        _q, _u, nom = _lire(ing.get("quantite", ""), ing.get("unite") or "", label)
         delai = min(delai, garde(nom))
         g = groupe(nom)
         if g is None:
             inconnus += _aliment(nom) is None
             continue
-        poids = _convertir(ing.get("quantite", ""), ing.get("nom", ""), ing.get("unite") or "")[0]
+        poids = _convertir(ing.get("quantite", ""), label, ing.get("unite") or "")[0]
         if poids is None:
             sans_poids.add(g)
             continue
+        poids *= ing.get("facteur") or 1
         if g == "legume" and _CONCENTRE.search(_norm(nom)):
             continue
         grammes[g] = grammes.get(g, 0) + poids / parts
@@ -102,6 +104,7 @@ def contenu(ingredients: list[dict], parts: int) -> dict:
 
 
 LEGUMES_MIN = 75            # une portion de légumes, par part
+CHAIRS = ("rouge", "volaille", "poisson", "poisson_gras", "charcuterie")
 VIANDE_MAX = 250            # au-delà par part, c'est le nombre de parts de la fiche qui est faux
 PROTEINES_MAX = 60
 
@@ -113,8 +116,8 @@ def proteines_sures(prot: dict, c: dict) -> float | None:
     g = prot.get("g")
     if g is None or not prot.get("fiable"):
         return None
-    chair = sum(c["groupes"].get(k, 0) for k in ("rouge", "volaille", "poisson", "poisson_gras", "charcuterie"))
-    douteux = c["sans_poids"] & {"rouge", "volaille", "poisson", "poisson_gras", "charcuterie", "legsec"}
+    chair = sum(c["groupes"].get(k, 0) for k in CHAIRS)
+    douteux = c["sans_poids"] & {*CHAIRS, "legsec"}
     if g > PROTEINES_MAX or chair > VIANDE_MAX or douteux or c["inconnus"]:
         return None
     return g
