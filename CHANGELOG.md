@@ -2,6 +2,11 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.5.1
+
+- **Choisir** est sur chaque repas, à côté de « Autre » : un plat du livre, ou un nom
+  écrit à la main. Avant, il fallait passer par le nom du plat.
+
 ## 2.5.0
 
 - **Brouillon** : une semaine proposée reste en brouillon, hors des courses, jusqu'à

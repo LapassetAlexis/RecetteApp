@@ -107,6 +107,8 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
 .passe { list-style: none; margin: 8px 0 12px; padding: 0; } .passe li { display: grid; grid-template-columns: 104px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); } .passe li > span { color: var(--text-2); font-size: 15px; } .passe a { color: var(--text); } .passe small { display: block; }
 .temps { flex-wrap: wrap; } .barre.deux { display: flex; flex-direction: column-reverse; gap: 8px; } .barre.deux .b2 { background: #fff; }
 
+.ga .ch { width: 100%; padding: 4px; margin-top: 6px; }
+
 /* ── Retirer, glisser ───────────────────────────── */
 .croix { flex: none; align-self: flex-start; width: 44px; height: 44px; margin: -6px -8px 0 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); font: inherit; font-size: 16px; cursor: pointer; } .croix:hover { background: #fbe3df; color: #a3271b; }
 .grille .croix { position: absolute; top: 2px; right: 2px; margin: 0; z-index: 1; }
@@ -187,6 +189,7 @@ button.nom { display: block; min-height: 44px; padding: 3px 0; border: 0; backgr
     .grille[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .grille[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } .grille[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .grille .jh { font-weight: 750; font-size: 15px; line-height: 1.25; padding: 4px 2px; }
     .grille .m { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: #fffdf5; border-radius: 16px; padding: 8px; } .grille .m.soir { background: var(--soir-soft); }
+    .deux-choix { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: auto; } .grille .deux-choix .b2 { flex: 1 1 90px; width: auto; }
     .grille .ass { margin: 0 auto; } .grille .nom { font-size: 15px; } .grille .m small { font-size: 14px; line-height: 1.25; } .grille .m .et { white-space: normal; }
     .grille .m .b2 { width: 100%; min-height: 44px; margin-top: 4px; padding: 2px; font-size: 15px; } .grille .m .au { margin-top: auto; }
 }

@@ -70,6 +70,16 @@ def test_croix_puis_glisser_vers_la_place_libre(calendrier: Page):
     sans_debordement(page)
 
 
+def test_choisir_soi_meme_a_la_place_d_un_plat(calendrier: Page):
+    page = calendrier
+    carte(page, MER).get_by_role("button", name="Choisir un plat").click()
+    page.locator("#feuille #libre").fill("Raclette entre amis")
+    page.locator("#feuille #libre").press("Enter")
+    expect(carte(page, MER).locator(".nom")).to_have_text("Raclette entre amis")
+    pret(page)
+    sans_debordement(page)
+
+
 def test_echap_ne_deplace_rien(calendrier: Page):
     page = calendrier
     avant = plats(page)
