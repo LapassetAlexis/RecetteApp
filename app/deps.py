@@ -15,7 +15,7 @@ from app.llm_client import LLMClient
 from app.notion_client import NotionClient
 from app.text_utils import clean_recipe_title
 
-VERSION = "1.24.0"
+VERSION = "2.0.0"
 
 BASE_DIR = Path(__file__).parent
 
@@ -48,3 +48,7 @@ templates.env.globals["auth_enabled"] = settings.auth_enabled
 # « Entrer avec mon compte ». Adresse publique complète : le service y ramène la
 # personne, et le cookie d'essai doit être posé sur ce nom, pas sur l'adresse locale.
 templates.env.globals["compte_url"] = settings.public_url + "/compte/entrer" if settings.compte_enabled else ""
+# Lus à chaque rendu : écrans d'avant la 2.0 (tests), bandeau et limites de la version d'essai.
+templates.env.globals["anciens_ecrans"] = lambda: settings.anciens_ecrans
+templates.env.globals["mode_essai"] = lambda: settings.mode_essai
+templates.env.globals["ecritures_coupees"] = lambda: settings.ecritures_coupees

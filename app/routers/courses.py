@@ -9,9 +9,11 @@ from collections import deque
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from app.config import settings
 from app.deps import db, templates
 from app.http import ERREUR_INTERNE, erreur, lire_json
-from app.services import store
+from app.services import passages, store
+from app.services.calendrier import jour_long
 from app.services.courses_partage import share_action
 from app.services.placard import get_placard, set_placard
 from app.services.planning import per_day_list
@@ -59,6 +61,16 @@ async def _etat(planning: dict) -> dict:
     """État des coches : clés cochées et empreinte des lignes visibles."""
     shop = await load_shopping_view(store.load(planning.get("data_json")), planning.get("week_start", ""))
     return {"checked": shop["checked"], "version": shop["version"]}
+
+
+async def _passage_du_jeton(token: str) -> dict | None:
+    return None if settings.anciens_ecrans else await passages.par_jeton(token)
+
+
+async def _planning_du_jeton(token: str) -> dict | None:
+    """Ancien planning qu'ouvre ce lien. Depuis la 2.0, un lien ouvre un passage
+    et rien d'autre : révoqué là-bas, il ne doit pas revivre par l'ancien planning."""
+    return await db.get_planning_by_share_token(token) if settings.anciens_ecrans else None
 
 
 def _revoque() -> JSONResponse:
@@ -190,7 +202,10 @@ async def courses_public(request: Request, token: str):
     """Liste de courses publique : articles à prendre groupés par rayon, les
     articles cochés repliés en bas sous « Déjà pris ». Accès par token
     (exempté de l'authentification), qui ne permet que de cocher."""
-    planning = await db.get_planning_by_share_token(token)
+    if passage := await _passage_du_jeton(token):
+        return templates.TemplateResponse(request, "courses_public.html", {
+            "shop": passage["shop"], "titre": f"Courses de {jour_long(passage['date'])}"})
+    planning = await _planning_du_jeton(token)
     if not planning:
         # Lien révoqué ou inconnu : la page vide sa file hors-ligne et le
         # service worker oublie ce lien (courses-public.js, sw.js).
@@ -213,7 +228,9 @@ async def courses_public_etat(token: str):
     """État des coches pour le rafraîchissement de la page publique.
 
     `version` change quand les lignes de la liste changent : la page se recharge."""
-    planning = await db.get_planning_by_share_token(token)
+    if passage := await _passage_du_jeton(token):
+        return {"checked": passage["shop"]["checked"], "version": passage["shop"]["version"]}
+    planning = await _planning_du_jeton(token)
     if not planning:
         return _revoque()
     return await _etat(planning)
@@ -227,15 +244,18 @@ async def courses_public_check(token: str, request: Request):
     if not _check_autorise(token):
         return JSONResponse({"error": "Trop de requêtes, réessaie dans un instant",
                              "code": "limite"}, status_code=429)
-    planning = await db.get_planning_by_share_token(token)
-    if not planning:
+    passage = await _passage_du_jeton(token)
+    planning = None if passage else await _planning_du_jeton(token)
+    if not passage and not planning:
         return _revoque()
     body = await _body(request, code="corps")
     item = str(body.get("item", ""))
     checked = bool(body.get("checked"))
-    data, ok = await mutate_planning_data(
-        planning["id"], lambda d: apply_check(d, item, checked, strict=True),
-    )
+
+    def cocher(d: dict) -> bool:
+        return apply_check(d, item, checked, strict=True)
+    data, ok = (await passages.changer(passage["cle"], cocher) if passage
+                else await mutate_planning_data(planning["id"], cocher))
     if data is None:
         return _revoque()
     if not ok:

@@ -11,12 +11,15 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
     <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/static/css/courses.css?v={{ asset_version }}">
+    {% if not anciens_ecrans() %}<link rel="stylesheet" href="/static/css/table.css?v={{ asset_version }}">{% endif %}
 </head>
 <body>
+    {% include "partials/_essai.html" %}
     {% macro ligne(item) -%}
     <label class="shop-i pub-i" data-item="{{ item.key }}" data-rayon="{{ item.rayon }}" data-ord="{{ item.ord }}">
         <input type="checkbox" class="shop-c"{% if item.checked %} checked{% endif %}> <span>{{ item.nom|capitalize }}{% if item.libre %} <span class="sans-recette">sans recette</span>{% endif %}{% if item.deja_pris %} <em class="deja-pris">en plus, {{ item.deja_pris }} déjà pris</em>{% endif %}</span>
         {% if item.qte %}<small>{{ item.qte }}</small>{% endif %}
+        {% if item.detail %}<em class="pub-detail">{{ item.detail }}</em>{% endif %}
         {% if item.recettes %}
         <button type="button" class="shop-src" title="{{ item.recettes | join(' · ') }}" aria-label="Voir les recettes liées">🍽</button>
         <span class="shop-srcs">🍽 {{ item.recettes | join(' · ') }}</span>
@@ -34,7 +37,7 @@
         {% if not revoque %}
         <div id="pub-liste">
         <div class="pub-h">
-            <h1>🛒 Liste de courses</h1>
+            <h1>🛒 {{ titre or "Liste de courses" }}</h1>
             {% if shop.nb_total %}
             <span class="pub-count"><span id="pub-n">{{ shop.nb_restants }}</span> / {{ shop.nb_total }} à prendre</span>
             {% endif %}

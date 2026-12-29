@@ -9,7 +9,7 @@ from urllib.parse import quote, urlencode
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
-from app.config import BASE_OPTIONS, REPAS_OPTIONS, TAG_OPTIONS
+from app.config import BASE_OPTIONS, REPAS_OPTIONS, TAG_OPTIONS, settings
 from app.deps import RATED_STATUS, db, llm, notion, templates
 from app.http import (
     ERREUR_INTERNE,
@@ -22,7 +22,7 @@ from app.http import (
     lire_json,
     recette_introuvable,
 )
-from app.services import corbeille, fusions, partage_recette, sous_recettes, unites
+from app.services import corbeille, fiches_plats, fusions, partage_recette, sous_recettes, unites, vues_recette
 from app.services.enrichissement import enrich_all_events, enrich_many, planning_recipes
 from app.services.proteines import par_part
 from app.services.recette_copie import dupliquer_form
@@ -76,6 +76,8 @@ async def liste_recettes(request: Request):
     attach_usage(recettes, await recipe_usage())
     for r in recettes:
         r["proteines"] = par_part(r, cache)
+    if not settings.anciens_ecrans:
+        await fiches_plats.annoter_livre(recettes, cache)
 
     return templates.TemplateResponse(
         request,
@@ -122,6 +124,7 @@ async def _fiche(page_id: str, portions: str | None) -> dict | None:
         "instructions": instructions,
         "nutrition": detail_nutrition(cached, ingredients, base_servings, cache, page_id),
         "duree": duree or 0,
+        "prot_sure": fiches_plats.proteines_de(recette, cache),
         **sous,
     }
 
@@ -146,6 +149,7 @@ async def detail_recette(request: Request, page_id: str, portions: str | None = 
                 "usage_label": usage_label((await recipe_usage()).get(page_id)),
                 "drafts": await draft_choices_safe(),
                 "partagee": bool(await partage_recette.jeton_de(page_id)),
+                **(await vues_recette.avis_de(page_id, fiche["recette"]) if not settings.anciens_ecrans else {}),
                 "restaurable": bool(fiche["recette"].get("archive") and await corbeille.trouver(page_id)),
             },
         )

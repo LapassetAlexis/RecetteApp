@@ -16,7 +16,9 @@ from app.http import erreur, lire_json
 from app.services.retours_envoi import CORPS_MAX, RetourRefuse, Retours
 
 router = APIRouter()
-retours = Retours(url=settings.retours_url, cle=settings.retours_cle, appli="recetteapp", version=VERSION,
+# Écritures extérieures coupées (version d'essai) : pas de retour envoyé, donc pas de bouton.
+_reglages = ("", "") if settings.ecritures_coupees else (settings.retours_url, settings.retours_cle)
+retours = Retours(url=_reglages[0], cle=_reglages[1], appli="recetteapp", version=VERSION,
                   dossier=Path(settings.database_path).parent / "retours-attente")
 templates.env.globals["retours_actif"] = retours.actif
 

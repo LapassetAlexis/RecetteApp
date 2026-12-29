@@ -1,0 +1,44 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}Aujourd'hui{% endblock %}
+{% block ecran %}
+{{ o.nappe(titre, sous_titre) }}
+<main class="cols">
+    <div class="pile">
+    {% if indisponible %}{{ o.panne() }}{% endif %}
+    {% if suite %}
+    <section class="c appel" id="suite"><h2>Préparer la suite</h2>
+        <p class="p">{{ suite.texte }}{% if a_noter %}, avec {{ a_noter }} plat{{ 's' if a_noter > 1 }} à noter{% endif %}.</p>
+        <div class="act"><a class="b" href="{{ '/preparer/avis' if a_noter else '/preparer/semaine' }}">C'est parti</a></div></section>
+    {% endif %}
+    {% set jour_courses = prochain and prochain.date == auj %}
+    {% macro courses() %}
+    <section class="c" id="prochaines"><h2>{% if jour_courses %}{{ 'Un appoint pour ce soir' if prochain.appoint else "Les courses, c'est aujourd'hui" }}{% else %}Prochaines courses : {{ prochain.jour }}{% endif %}</h2>
+        <p class="p">{{ prochain.restants }} article{{ 's' if prochain.restants > 1 }} à prendre{% if rade %}, dont {{ rade }} pour la réserve{% endif %}.</p>
+        <div class="act"><a class="{{ 'b' if jour_courses else 'b2' }}" href="/courses?passage={{ prochain.cle }}">Ouvrir la liste</a>
+        <button type="button" class="b2" data-feuille="/reserve">Il n'y en a plus…</button></div></section>
+    {% endmacro %}
+    {% if jour_courses %}{{ courses() }}{% endif %}
+    {% if suivant and suivant.etat in ('plat', 'reste') %}
+    <section class="c soir une" id="prochain-repas">{{ assiette(suivant.dessin, 230) | safe }}
+        <small>{{ 'Ce midi' if suivant.moment == 'midi' else 'Ce soir' }}, à {{ suivant.nb }}</small>
+        <h2 class="nom">{{ suivant.nom }}</h2>
+        {% if suivant.avec %}<p class="p">avec {{ suivant.avec | join(', ') }}</p>{% endif %}
+        <p class="p">{% if suivant.minutes and suivant.etat == 'plat' %}{{ suivant.minutes }} min · {% endif %}{{ o.prot(suivant) }}</p>
+        {% if suivant.etat == 'reste' %}<p class="p">{{ suivant.raison }}. À bien réchauffer.</p>{% endif %}
+        <div class="act">{% if suivant.liens and suivant.etat == 'plat' %}<a class="b" href="{{ suivant.liens[0].cuisine }}">Cuisiner</a>{% endif %}
+        <button type="button" class="b2" id="changer" data-feuille="/repas/{{ suivant.cle }}/fiche">{{ 'Changer' if suivant.etat == 'plat' else 'Voir' }}</button></div></section>
+    {% elif suivant %}
+    <section class="c" id="prochain-repas"><h2>{{ 'Ce midi' if suivant.moment == 'midi' else 'Ce soir' }}</h2>{{ o.ligne(suivant) }}</section>
+    {% else %}
+    <section class="c" id="prochain-repas"><h2>La journée est finie</h2><p class="p">Bonne soirée.</p></section>
+    {% endif %}
+    {% if ensuite %}<section class="c"><h2>Ce soir</h2>{% for r in ensuite %}{{ o.ligne(r) }}{% endfor %}</section>{% endif %}
+    </div>
+    <div class="pile">
+    <section class="c"><h2>Demain</h2>{% for r in demain %}{{ o.ligne(r) }}{% endfor %}</section>
+    {% if prochain and not jour_courses %}{{ courses() }}{% endif %}
+    {% if a_noter and not suite %}<section class="c"><h2>C'était comment ?</h2><p class="p">{{ a_noter }} plat{{ 's' if a_noter > 1 }} à noter, un geste chacun.</p><div class="act"><a class="b2" href="/preparer/avis">Donner mon avis</a></div></section>{% endif %}
+    </div>
+</main>
+{% endblock %}

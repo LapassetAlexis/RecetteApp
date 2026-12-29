@@ -38,7 +38,7 @@
 {% else %}
 <div class="card empty">
     <p>Aucun ingrédient enregistré pour cette recette.</p>
-    {% if not apercu %}<a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>{% endif %}
+    {% if not apercu and not ecritures_coupees() %}<a href="/recette/{{ recette.id }}/enrichir" class="btn btn-secondary">✨ Enrichir cette recette</a>{% endif %}
 </div>
 {% endif %}
 

@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/css/cuisine.css?v={{ asset_version }}">
 </head>
 <body class="ck">
+    {% include "partials/_essai.html" %}
     <div class="ck-head">
     <header class="ck-top">
         <a class="ck-close" href="/recette/{{ recette.id }}" aria-label="Quitter le mode cuisine" title="Quitter le mode cuisine">✕</a>
@@ -69,7 +70,7 @@
             </ol>
             {% else %}
             <p class="ck-empty">Aucune étape enregistrée pour cette recette.
-                <a href="/recette/{{ recette.id }}/enrichir">Ajouter les étapes</a></p>
+                {% if not ecritures_coupees() %}<a href="/recette/{{ recette.id }}/enrichir">Ajouter les étapes</a>{% endif %}</p>
             {% endif %}
         </section>
     </main>

@@ -35,3 +35,6 @@
     --t1: var(--text); --card: var(--surface);
     --prd: var(--pr-text); --pri: var(--pr-text);
 }
+
+/* Bandeau de la version d'essai : sur toutes les pages, mode cuisine et liens publics compris. */
+.essai { margin: 0; padding: 8px 14px; background: #35203a; color: #fff; font: 500 0.9375rem/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }

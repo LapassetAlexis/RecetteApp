@@ -1,0 +1,19 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}On mange quoi ?{% endblock %}
+{% block ecran %}
+{{ o.nappe('On mange quoi ?', periode ~ '. Tout est gardé, sauf ce que tu changes.', etape, etapes) }}
+<main>
+    {% if indisponible %}{{ o.panne() }}{% endif %}
+    {{ o.bilan(bilan) }}
+    {{ o.grille(jours, du, nb) }}
+    <div class="tel pile">
+    {% set gros, soirs, midis = [], [], [] %}
+    {% for j in jours %}{% for r in (j.midi, j.soir) %}{% set _ = (gros if r.suites or r.etat == 'reste' else midis if r.moment == 'midi' else soirs).append(r) %}{% endfor %}{% endfor %}
+    {% for titre, liste in (('Les gros plats', gros), ('Les soirs, vite prêts', soirs), ('Les midis simples', midis)) %}{% if liste %}
+    <section class="c"><h2>{{ titre }}</h2>{% for r in liste %}{{ o.ligne(r, true, du, nb) }}{% endfor %}</section>{% endif %}{% endfor %}</div>
+    <div class="act"><button type="button" class="b2" id="tout" data-post="/api/preparer" data-corps='{{ {"du": du, "nb": nb, "tout": true} | tojson }}'>Tout proposer autrement</button>
+    <a class="b2" href="/preparer/semaine?du={{ du }}&nb={{ nb }}">Changer qui est là</a></div>
+    <div class="barre"><a class="b" href="/courses">Ça nous va, voir les courses</a></div>
+</main>
+{% endblock %}

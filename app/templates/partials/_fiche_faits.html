@@ -2,7 +2,8 @@
 {% set faits = [] %}
 {% if duree_label %}{% set _ = faits.append('⏱ ' ~ duree_label) %}{% elif duree %}{% set _ = faits.append('⏱ ' ~ duree ~ ' min') %}{% endif %}
 {% if nutrition and nutrition.calories %}{% set _ = faits.append(nutrition.calories | round | int ~ ' kcal') %}{% endif %}
-{% if nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines' ~ (' (peu fiable)' if nutrition.doutes)) %}{% endif %}
+{% if not anciens_ecrans() %}{% set _ = faits.append((prot_sure | round | int ~ ' g de protéines') if prot_sure is not none else 'protéines à vérifier') %}
+{% elif nutrition and nutrition.proteines %}{% set _ = faits.append(nutrition.proteines | round | int ~ ' g de protéines' ~ (' (peu fiable)' if nutrition.doutes)) %}{% endif %}
 {% if faits %}<p class="detail-faits">{{ faits | join(' · ') }}{% if nutrition and (nutrition.calories or nutrition.proteines) %} par part{% endif %}</p>{% endif %}
 <div class="detail-chips">
     {% for t in recette.repas %}<span class="chip chip-repas">{{ t }}</span>{% endfor %}

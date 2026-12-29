@@ -1,0 +1,265 @@
+"""Écritures des écrans de la 2.0 : repas, préparation, avis, foyer. Chaque
+réponse porte un `message` à montrer et, si le geste s'annule, un jeton `annuler`."""
+
+from fastapi import APIRouter, Request
+
+from app.http import ERREUR_NOTION, erreur, lire_json
+from app.services import avis, calendrier, fiches_plats, foyer, horloge, passages, semaine
+
+router = APIRouter()
+INTROUVABLE = "Repas introuvable"
+
+
+def _rendre(res, jeton: str = "", message: str = ""):
+    if isinstance(res, dict) and res.get("error"):
+        return erreur(res["error"], 404 if "introuvable" in res["error"].lower() else 409)
+    texte = message or (res.get("message", "") if isinstance(res, dict) else "")
+    return {"ok": True, "message": texte, "annuler": jeton}
+
+
+async def _livre_lisible() -> bool:
+    try:
+        await fiches_plats.charger()
+        return True
+    except Exception:
+        return False
+
+
+@router.post("/api/repas/{cle}/presence")
+async def presence(cle: str, request: Request):
+    """Qui mange : {"personne": id, "la": bool}, ou {"invites": 1 ou -1}. Un geste
+    à la fois : deux appuis rapides, ou deux téléphones, ne s'effacent pas."""
+    cle, corps = calendrier.lire_cle(cle), await lire_json(request)
+    if not cle:
+        return erreur(INTROUVABLE, 404)
+    if horloge.passe(*calendrier.jour_moment(cle)):
+        return erreur("Ce repas est passé.", 409)
+    f = await foyer.charger()
+    qui, plus = corps.get("personne"), corps.get("invites", 0)
+    ids = [p["id"] for p in f["personnes"]]
+    if (qui is not None and qui not in ids) or plus not in (-1, 0, 1):
+        return erreur("Présences invalides")
+
+    def fn(repas: dict) -> None:
+        r = semaine.place(repas, f, cle)
+        la = set(r["personnes"]) - {qui} | ({qui} if corps.get("la") is True else set())
+        r.update(personnes=[i for i in ids if i in la] if qui else r["personnes"],
+                 invites=max(0, min(foyer.INVITES_MAX, r["invites"] + plus)))
+
+    return _rendre(*await calendrier.modifier(fn, cle[:10]))
+
+
+@router.post("/api/repas/{cle}/autre")
+async def autre(cle: str, request: Request):
+    """« Autre » : un nouveau plat, équilibre de la semaine compris."""
+    cle, corps = calendrier.lire_cle(cle), await lire_json(request)
+    if not cle:
+        return erreur(INTROUVABLE, 404)
+    if not await _livre_lisible():
+        return erreur(ERREUR_NOTION, 502)
+    if corps.get("du"):
+        return _rendre(*await semaine.autre(cle, *semaine.bornes(corps.get("du"), corps.get("nb"))))
+    return _rendre(*await semaine.autre(cle))
+
+
+@router.post("/api/repas/{cle}/choisir")
+async def choisir(cle: str, request: Request):
+    """Un plat choisi : {"id": fiche} ou {"nom": texte, "acheter": bool}."""
+    cle, corps = calendrier.lire_cle(cle), await lire_json(request)
+    if not cle:
+        return erreur(INTROUVABLE, 404)
+    if horloge.passe(*calendrier.jour_moment(cle)):
+        return erreur("Ce repas est passé.", 409)
+    page_id, nom = str(corps.get("id") or ""), str(corps.get("nom") or "")
+    if page_id and not await _livre_lisible():
+        return erreur(ERREUR_NOTION, 502)
+    return _rendre(*await semaine.choisir(cle, nom, page_id, corps.get("acheter") is True))
+
+
+@router.post("/api/prevoir")
+async def prevoir(request: Request):
+    """Depuis une fiche : {"id", "jour", "moment"}."""
+    corps = await lire_json(request)
+    cle = calendrier.lire_cle(f"{corps.get('jour')}:{corps.get('moment')}")
+    if not cle or horloge.passe(*calendrier.jour_moment(cle)):
+        return erreur("Choisis un repas à venir.")
+    if not await _livre_lisible():
+        return erreur(ERREUR_NOTION, 502)
+    res, jeton = await semaine.choisir(cle, "", str(corps.get("id") or "-"))
+    jour, moment = calendrier.jour_moment(cle)
+    return _rendre(res, jeton, f"Prévu {calendrier.jour_long(jour)}, {moment}. Les courses suivent.")
+
+
+@router.post("/api/repas/{cle}/retirer")
+async def retirer(cle: str):
+    cle = calendrier.lire_cle(cle)
+
+    def fn(repas: dict):
+        if not cle or not calendrier.prevu(repas.get(cle)):
+            return calendrier.refus(INTROUVABLE)
+        calendrier.liberer(repas[cle])
+        return {"message": "Retiré. Les courses suivent."}
+
+    return _rendre(*await calendrier.modifier(fn, (cle or "")[:10]))
+
+
+@router.post("/api/repas/{cle}/echanger")
+async def echanger(cle: str, request: Request):
+    """Échange deux repas à venir : {"avec": "2026-01-05:soir"}."""
+    cle, avec = calendrier.lire_cle(cle), calendrier.lire_cle((await lire_json(request)).get("avec"))
+    if not cle or not avec or cle == avec:
+        return erreur("Choisis un autre repas.")
+
+    def fn(repas: dict):
+        if any(horloge.passe(*calendrier.jour_moment(k)) for k in (cle, avec)):
+            return calendrier.refus("Un repas passé ne change plus.")
+        if not all((repas.get(k) or {}).get("plats") for k in (cle, avec)):
+            return calendrier.refus("Seuls deux plats prévus s'échangent.")
+        calendrier.echanger(repas, cle, avec)
+        perdus = [k for k, r in repas.items() if r["reste_de"] and r["reste_de"] >= k]
+        return {"message": "Échangé." + (" Un reste n'a plus sa place : ce midi est à revoir." if perdus else "")}
+
+    return _rendre(*await calendrier.modifier(fn, min(cle, avec)[:10]))
+
+
+@router.post("/api/annuler")
+async def annuler(request: Request):
+    if not await calendrier.annuler(str((await lire_json(request)).get("jeton") or "")):
+        return erreur("C'est trop tard pour annuler.", 409)
+    return _rendre(None, message="C'est remis comme avant.")
+
+
+# ── Préparer la suite ───────────────────────────────────────────────────
+
+
+async def _periode(corps: dict) -> tuple[str, int, dict, set[str]]:
+    d, n = semaine.bornes(corps.get("du"), corps.get("nb"))
+    f = await foyer.charger()
+    return d, n, f, semaine.jours_courses(f, await passages.lire(d), d, n)
+
+
+@router.post("/api/preparer")
+async def preparer(request: Request):
+    """Propose les repas de la période {"du", "nb"} ; {"tout": true} change aussi
+    ce que l'app avait proposé, jamais un plat choisi par quelqu'un."""
+    corps = await lire_json(request)
+    if not await _livre_lisible():
+        return erreur(ERREUR_NOTION, 502)
+    d, n, _f, jours = await _periode(corps)
+    async with calendrier.verrou():
+        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+    res, jeton = await semaine.remplir(d, n, corps.get("tout") is True)
+    vides = res["vides"]
+    message = "" if not vides else (f"{vides} repas sans idée : le livre est trop court. "
+                                    "Choisis un plat ou laisse-les vides.")
+    if corps.get("tout") is True and not vides:
+        message = "Nouvelle proposition. Tes choix à toi n'ont pas bougé."
+    return _rendre(res, jeton if corps.get("tout") is True else "", message)
+
+
+@router.post("/api/preparer/courses")
+async def jour_de_courses(request: Request):
+    """Met ou retire un jour de courses : {"du", "nb", "jour", "oui"}."""
+    corps = await lire_json(request)
+    d, n, _f, jours = await _periode(corps)
+    jour = str(corps.get("jour") or "")
+    if jour not in semaine.jours_de(d, n) or jour < horloge.aujourdhui().isoformat():
+        return erreur("Choisis un jour à venir.")
+    jours = jours | {jour} if corps.get("oui") is True else jours - {jour}
+    if not jours:
+        return erreur("Garde au moins un jour de courses.", 409)
+    async with calendrier.verrou():
+        await passages.regler_jours(d, calendrier.ajouter_jours(d, n - 1), jours)
+        await passages.recalculer()
+    return _rendre(None)
+
+
+@router.post("/api/preparer/habitude")
+async def habitude(request: Request):
+    """Fait de cette période la semaine habituelle : présences et jours de courses."""
+    corps = await lire_json(request)
+    d, n, f, jours = await _periode(corps)
+    repas = await calendrier.lire(d, calendrier.ajouter_jours(d, n - 1))
+    semaine.initialiser(repas, f, d, n)
+
+    def fn(x: dict) -> None:
+        for cle, r in repas.items():
+            jour, moment = calendrier.jour_moment(cle)
+            x["semaine"][f"{calendrier.lire_jour(jour).weekday()}:{moment}"] = list(r["personnes"])
+        x["courses"] = sorted({calendrier.lire_jour(j).weekday() for j in jours})
+
+    await foyer.modifier(fn)
+    return _rendre(None, message="C'est retenu pour les prochaines semaines.")
+
+
+# ── Avis, plats écartés ─────────────────────────────────────────────────
+
+
+@router.post("/api/avis")
+async def donner_avis(request: Request):
+    """{"plat", "personne", "avis", "cle"?, "nom"?} ; avis vide : retiré. Sans
+    `cle` (« 2026-01-05:midi »), l'avis est donné sur la fiche."""
+    corps = await lire_json(request)
+    plat, qui, valeur = (str(corps.get(k) or "") for k in ("plat", "personne", "avis"))
+    cle = calendrier.lire_cle(corps.get("cle")) if corps.get("cle") else ""
+    if cle is None or not plat or len(plat) > 200 or valeur not in avis.VALEURS | {""}:
+        return erreur("Avis invalide")
+    if qui not in {p["id"] for p in (await foyer.charger())["personnes"]}:
+        return erreur("Personne introuvable", 404)
+    if valeur == avis.PAS_FAIT and not cle:
+        return erreur("« Pas fait » se dit d'un repas.")
+    jour, moment = calendrier.jour_moment(cle) if cle else ("", "")
+    if cle and not horloge.passe(jour, moment):
+        return erreur("Ce repas n'a pas encore eu lieu.", 409)
+    await avis.donner(jour, moment, plat, qui, valeur, str(corps.get("nom") or "")[:120])
+    request.session["qui"] = qui
+    return _rendre(None)
+
+
+@router.post("/api/ecarter")
+async def ecarter(request: Request):
+    """« Ne plus proposer » : {"genre": "plats"|"ingredients", "valeur", "oui"}."""
+    corps = await lire_json(request)
+    genre, oui = str(corps.get("genre") or "plats"), corps.get("oui", True) is True
+    if not await foyer.ecarter(genre, str(corps.get("valeur") or "")[:200], oui):
+        return erreur("Rien à écarter")
+    return _rendre(None, message="Ce ne sera plus proposé. À reprendre quand tu veux dans Réglages."
+                   if oui else "De nouveau proposé.")
+
+
+# ── Foyer ───────────────────────────────────────────────────────────────
+
+
+@router.post("/api/foyer")
+async def regler_foyer(request: Request):
+    """{"personnes": [{"id"?, "nom"}]}, ou {"jour": 0..6, "oui": bool} pour les courses."""
+    corps = await lire_json(request)
+    if "personnes" in corps:
+        lignes = corps["personnes"]
+        if not isinstance(lignes, list) or not all(isinstance(x, dict) for x in lignes):
+            return erreur("Personnes invalides")
+        if refus := await foyer.regler_personnes(lignes):
+            return erreur(refus)
+    if "jour" in corps:
+        jour = corps["jour"]
+        if type(jour) is not int or not 0 <= jour <= 6:
+            return erreur("Jour invalide")
+
+        def fn(f: dict) -> None:
+            f["courses"] = sorted(set(f["courses"] or []) - {jour} | ({jour} if corps.get("oui") is True else set()))
+
+        await foyer.modifier(fn)
+        return _rendre(None)
+    return _rendre(None, message="C'est enregistré.")
+
+
+@router.post("/api/foyer/moi")
+async def cest_moi(request: Request):
+    """Relie le compte connecté à une personne : {"personne": id}."""
+    qui = str((await lire_json(request)).get("personne") or "")
+    if qui not in {p["id"] for p in (await foyer.charger())["personnes"]}:
+        return erreur("Personne introuvable", 404)
+    request.session["qui"] = qui
+    if not await foyer.relier_compte(qui, str(request.session.get("sub") or "")):
+        return _rendre(None, message="C'est noté sur cet appareil.")
+    return _rendre(None, message="C'est noté pour ton compte.")

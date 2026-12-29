@@ -1,0 +1,4 @@
+{% from "table/_reserve.html" import article %}
+<h2>Il n'y en a plus…</h2><p class="p">Un geste, et c'est sur la prochaine liste.</p>
+{% for a in reserve %}{{ article(a) }}{% endfor %}
+<div class="act"><button type="button" class="b" data-ferme>C'est bon</button></div>

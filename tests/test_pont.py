@@ -16,6 +16,12 @@ CLE = "cle-factice-de-test"
 H = {"X-API-Key": CLE}
 
 
+@pytest.fixture(autouse=True, params=[True, False], ids=["1.x", "2.0"])
+def generation(request, monkeypatch):
+    """Le contrat du pont ne change pas avec la 2.0 : tout ce fichier passe deux fois."""
+    monkeypatch.setattr(main.settings, "anciens_ecrans", request.param)
+
+
 @pytest.fixture
 def notion_factice(monkeypatch):
     """Base Notion en mémoire : `create_recipe` ajoute une page à la liste."""

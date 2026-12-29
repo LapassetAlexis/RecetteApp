@@ -17,6 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.deps import BASE_DIR, VERSION, db, llm, notion, templates
+from app.ecrans import Ecrans
 from app.entetes import Entetes, poser
 from app.http import ERREUR_INTERNE, CorpsInvalide, erreur, erreur_html, veut_html
 from app.limites import LimiteCorps
@@ -37,8 +38,11 @@ from app.routers import (
     recettes,
     repas,
     retours,
+    table,
+    table_api,
+    table_courses,
 )
-from app.services import sessions
+from app.services import migration_v2, sessions
 
 __all__ = ["BASE_DIR", "VERSION", "app", "db", "llm", "notion", "settings", "templates"]
 
@@ -60,8 +64,13 @@ async def lifespan(app: FastAPI):
     await db.init()
     logger.info("Base SQLite initialisée")
     await sessions.relire()
+    if settings.ecritures_coupees:
+        logger.info("Écritures vers l'extérieur coupées (Notion, retours)")
+    if not settings.anciens_ecrans and await migration_v2.a_faire(db.path):
+        logger.warning("Des plannings attendent la migration : python -m scripts.migrer_v2")
     try:
-        await notion.ensure_ingredients_field()
+        if not settings.ecritures_coupees:
+            await notion.ensure_ingredients_field()
     except Exception as e:
         logger.warning(f"Impossible de créer le champ Ingrédients Notion: {e}")
     yield
@@ -70,6 +79,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_title, version=VERSION, lifespan=lifespan)
+# Anciennes adresses et version d'essai : après la connexion, donc ajoutée avant.
+app.add_middleware(Ecrans)
 # Auth par SESSION (formulaire de login), activée seulement si AUTH_USER +
 # AUTH_PASSWORD sont définis.
 if settings.auth_enabled:
@@ -159,5 +170,6 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 for _router in (pages.router, planning.router, construire.router, courses.router, recettes.router, repas.router,
                 catalogue.router, auth.router, admin.router, cuisine.router, pont.router,
-                propositions.router, partage.router, retours.router, compte.router):
+                propositions.router, partage.router, retours.router, compte.router,
+                table.router, table_api.router, table_courses.router):
     app.include_router(_router)

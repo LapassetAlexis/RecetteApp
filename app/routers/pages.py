@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app.config import settings
 from app.deps import BASE_DIR, db, templates
+from app.routers import table
 from app.services import conflits, restes, semaines, sous_recettes, unites
 from app.services.accueil import date_longue, jour_vue, suite_a_prevoir
 from app.services.planning import attach_label, nb_jours_periode
@@ -34,6 +35,8 @@ async def accueil(request: Request, draft: str = "", planning: str = "", saved: 
 
     Le constructeur a sa propre adresse, `/planifier`. Les anciens liens
     `/?draft=` et `/?planning=` (signets, onglets restés ouverts) y mènent."""
+    if not settings.anciens_ecrans:
+        return await table.aujourdhui(request)
     if draft or planning:
         cle, val = ("planning", planning) if planning else ("draft", draft)
         suite = "&saved=1" if saved else ""

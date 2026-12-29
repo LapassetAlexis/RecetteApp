@@ -1,0 +1,9 @@
+{# Les quatre entrées de la 2.0 : barre du bas sur téléphone, colonne à gauche sur ordinateur. #}
+{% set ici = 'recettes' if path.startswith('/recette') or path == '/ajouter' else 'repas' if path.startswith(('/repas', '/preparer'))
+    else 'courses' if path.startswith('/courses') else 'jour' if path == '/' else '' %}
+<nav class="entrees" aria-label="Principal">
+    {% for cle, url, icone, nom in (('jour', '/', '🍽️', "Aujourd'hui"), ('repas', '/repas', '📅', 'Repas'), ('courses', '/courses', '🛒', 'Courses'), ('recettes', '/recettes', '📖', 'Recettes')) %}
+    <a href="{{ url }}"{% if ici == cle %} aria-current="page"{% endif %}><b aria-hidden="true">{{ icone }}</b>{{ nom }}</a>
+    {% endfor %}
+</nav>
+<a class="vers-reglages" href="/reglages" aria-label="Réglages"{% if path == '/reglages' %} aria-current="page"{% endif %}>⚙️</a>

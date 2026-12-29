@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 # Ordre de dépendance : les modules qui font `from app.config import settings`
 # (ou `from app.deps import db`) gardent sinon l'ancien objet.
 _MODULES = (
-    "app.config", "app.database", "app.notion_client", "app.llm_client", "app.deps",
+    "app.config", "app.essai", "app.http", "app.database", "app.notion_client", "app.llm_client", "app.deps",
     "app.services.planning", "app.services.conflits", "app.services.store", "app.services.placard",
     "app.services.shopping_list",
     "app.services.planning_builder", "app.services.shopping", "app.services.planning_construire",
@@ -20,6 +20,10 @@ _MODULES = (
     "app.services.pont_ingredients", "app.services.habitudes", "app.services.propositions_semaine",
     "app.services.partage_recette", "app.services.corbeille",
     "app.services.sessions",
+    "app.services.foyer", "app.services.avis", "app.services.reserve", "app.services.calendrier",
+    "app.services.fiches_plats", "app.services.passages", "app.services.semaine", "app.services.migration_v2",
+    "app.services.vues_repas", "app.services.vues_courses", "app.services.vues_recette",
+    "app.routers.table", "app.routers.table_api", "app.routers.table_courses", "app.ecrans",
     "app.routers.pages", "app.routers.planning", "app.routers.construire",
     "app.routers.courses",
     "app.routers.recettes", "app.routers.catalogue", "app.routers.auth", "app.routers.pont",

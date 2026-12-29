@@ -1,0 +1,8 @@
+<h2>Choisir un plat</h2><p class="p">{{ r.long | capitalize }}</p>
+{% if indisponible %}<p class="p">Notion ne répond pas : écris le nom du plat, plus bas.</p>{% else %}
+<label class="cache" for="cherche">Chercher un plat</label><input type="search" id="cherche" placeholder="🔍 Nom ou ingrédient" autocomplete="off" data-cherche="#plats">
+<ul class="plats" id="plats">{% for f in plats %}<li data-nom="{{ f.nom }}" data-ings="{{ f.noms_ingredients }}"><button type="button" class="choix" data-post="/api/repas/{{ r.cle }}/choisir" data-corps='{{ {"id": f.id} | tojson }}' data-fermer><b>{{ f.nom }}</b><small>{% if f.duree %}{{ f.duree }} min · {% endif %}{% if f.proteines is not none %}{{ f.proteines | round | int }} g de protéines{% else %}protéines à vérifier{% endif %}</small></button></li>{% endfor %}</ul>
+<p class="p" id="plats-rien" hidden>Aucun plat du carnet ne correspond.</p>{% endif %}
+<form class="libre" data-form="/api/repas/{{ r.cle }}/choisir" data-fermer><label for="libre">Ou écris-le (sans recette)</label>
+    <div class="ligne-champ"><input type="text" id="libre" name="nom" maxlength="80" placeholder="Restaurant, plat du traiteur…" required><button class="b2" type="submit">Mettre</button></div>
+    <label class="case-a-cocher"><input type="checkbox" name="acheter"> À mettre aussi sur la liste de courses</label></form>

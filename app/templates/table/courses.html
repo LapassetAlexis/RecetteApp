@@ -1,0 +1,50 @@
+{% extends "table/_page.html" %}
+{% from "table/_reserve.html" import article %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}Les courses{% endblock %}
+{% macro ligne(i) %}
+<div class="ar shop-i pub-i" data-item="{{ i.key }}" data-rayon="{{ i.rayon }}" data-ord="{{ i.ord }}">
+    <label><input type="checkbox" class="shop-c"{% if i.checked %} checked{% endif %}{% if p.fige %} disabled{% endif %}> <span>{{ i.nom | capitalize }}{% if i.deja_pris %} <em class="deja-pris">en plus, {{ i.deja_pris }} déjà pris</em>{% endif %}</span>{% if i.qte %}<small>{{ i.qte }}</small>{% endif %}{% if i.detail %}<em class="pub-detail">{{ i.detail }}</em>{% endif %}</label>
+    {% if not p.fige and not i.reserve %}<details class="plus"><summary aria-label="Autres gestes pour {{ i.nom }}">⋯</summary><div>{% if i.extra %}<button type="button" class="b2" data-post="/api/passages/{{ p.cle }}/article" data-corps='{{ {"key": i.key, "geste": "retirer"} | tojson }}'>Retirer</button>{% else %}<button type="button" class="b2" data-post="/api/passages/{{ p.cle }}/article" data-corps='{{ {"key": i.key, "geste": "masquer"} | tojson }}'>Je l'ai déjà</button><button type="button" class="b2" data-post="/api/passages/{{ p.cle }}/article" data-corps='{{ {"key": i.key, "geste": "placard"} | tojson }}'>Toujours à la maison</button>{% endif %}</div></details>{% endif %}
+</div>
+{% endmacro %}
+{% block ecran %}
+{{ o.nappe('Les courses', titre if p else 'Rien de prévu') }}
+<main>
+    {% if onglets | length > 1 %}<nav class="seg" aria-label="Passages au magasin">{% for x in onglets %}<a href="/courses?passage={{ x.cle }}"{% if x.ouvert %} aria-current="true"{% endif %}>{{ x.titre }}<small>{{ x.sous }}</small></a>{% endfor %}</nav>{% endif %}
+    {% if p %}
+    <div class="cols co">
+    {% if reserve is not none %}<details class="c con" id="reserve" open><summary><h2>Il en reste ?</h2></summary><p class="p">À voir avant de partir. Sans réponse, on n'achète pas.</p>
+        {% for a in reserve %}{{ article(a, true) }}{% endfor %}
+        <label class="case-a-cocher"><input type="checkbox" class="regler"> Retirer des articles de la réserve</label>
+        <form class="libre" data-form="/api/reserve"><label for="r-nom">Ajouter à la réserve</label><div class="ligne-champ"><input type="text" id="r-nom" name="nom" maxlength="60" placeholder="Pain à congeler" required><button class="b2" type="submit">Ajouter</button></div></form></details>{% endif %}
+    <section class="c lis" id="pub-liste">
+        <div class="tete-liste"><h2>À prendre</h2>{% if p.shop.nb_total %}<span class="p"><b id="pub-n">{{ p.shop.nb_restants }}</b> sur {{ p.shop.nb_total }}</span>{% endif %}</div>
+        {% if p.fige %}<p class="p">Ces courses sont faites : la liste ne bouge plus.</p>{% endif %}
+        {% if p.sans_ingredients %}<p class="p note"><span class="et o">À compléter</span> Ingrédients inconnus pour {{ p.sans_ingredients | join(', ') }}. Ajoute ce qu'il faut à la main.</p>{% endif %}
+        <p class="pub-status pub-offline" id="pub-offline" role="status" hidden>📶 Hors ligne : tes coches partiront au retour du réseau.</p><p class="pub-status" id="pub-status" role="status" hidden></p>
+        {% if not p.fige %}<form class="libre" data-form="/api/passages/{{ p.cle }}/extra"><label class="cache" for="extra">Ajouter un article</label><div class="ligne-champ"><input type="text" id="extra" name="texte" maxlength="120" placeholder="Ajouter : 2 l lait" autocomplete="off" required><button class="b2" type="submit">Ajouter</button></div></form>{% endif %}
+        {% if p.shop.articles %}
+        <div id="shop-g">{% for g in p.shop.par_rayon %}{% set rest = g['items'] | rejectattr('checked') | list %}<div class="shop-rayon" data-rayon="{{ g.rayon }}"{% if not rest %} hidden{% endif %}><h3 class="ray">{{ g.rayon }} <span class="rayon-n">{{ rest | length }}</span></h3><div class="shop-grid">{% for i in rest %}{{ ligne(i) }}{% endfor %}</div></div>{% endfor %}</div>
+        <p class="tout-pris" id="pub-done"{% if p.shop.nb_restants %} hidden{% endif %}>✅ Tout est pris.</p>
+        <button type="button" class="lien invisible" id="pub-ranger">Ranger les articles pris</button>
+        <details class="pub-pris" id="pub-pris"{% if not p.shop.pris %} hidden{% endif %}><summary>Déjà pris (<span id="pub-pris-n">{{ p.shop.pris | length }}</span>)</summary><div class="shop-grid" id="pub-pris-g">{% for i in p.shop.pris %}{{ ligne(i) }}{% endfor %}</div></details>
+        {% else %}<p>Rien à acheter pour l'instant.</p>{% endif %}
+        {% if p.shop.masques %}<details class="masques"><summary>Déjà à la maison ({{ p.shop.masques | length }})</summary>{% for i in p.shop.masques %}<div class="res"><span><b>{{ i.nom | capitalize }}</b><small>{{ i.qte }}</small></span><button type="button" class="b2" {% if i.raison == 'placard' %}data-post="/api/placard/reprendre" data-corps='{{ {"nom": i.nom} | tojson }}'{% else %}data-post="/api/passages/{{ p.cle }}/article" data-corps='{{ {"key": i.key, "geste": "remettre"} | tojson }}'{% endif %} aria-label="Remettre {{ i.nom }} sur la liste">Remettre</button></div>{% endfor %}</details>{% endif %}
+    </section>
+    <section class="c ges"><h2>Cette liste</h2><div class="act">
+        <button type="button" class="b2" id="partager" data-partager="/api/passages/{{ p.cle }}/partager">Partager le lien</button>
+        <button type="button" class="b2" id="pub-copy">📋 Copier</button>
+        {% if p.jeton %}<button type="button" class="lien" id="revoquer" data-post="/api/passages/{{ p.cle }}/partager" data-corps='{"action": "revoquer"}'>Couper le lien</button>{% endif %}</div>
+        {% if not p.fige %}<div class="act"><button type="button" class="b" id="fait" data-feuille-locale="#fin">Courses faites</button></div>
+        {% if not p.appoint %}<form class="libre" data-form="/api/passages/{{ p.cle }}/reporter"><label for="report">Les faire un autre jour</label><div class="ligne-champ"><input type="date" id="report" name="jour" value="{{ p.date }}" min="{{ auj }}" required><button class="b2" type="submit">Changer</button></div></form>{% endif %}
+        <template id="fin"><h2>Courses faites</h2><p class="p">Ce qui n'est pas coché, on en fait quoi ?</p>
+            <button type="button" class="choix" data-post="/api/passages/{{ p.cle }}/fait" data-corps='{}' data-fermer><b>Tout est bon</b><small>La liste est rangée.</small></button>
+            <button type="button" class="choix" data-post="/api/passages/{{ p.cle }}/fait" data-corps='{"racheter": true}' data-fermer><b>Il manque ce qui n'est pas coché</b><small>Ces articles vont sur la liste suivante.</small></button></template>{% endif %}
+    </section></div>
+    {% else %}<section class="c"><h2>Pas de courses prévues</h2><p class="p">Prépare la semaine, ou choisis un jour pour commencer une liste.</p><div class="act"><a class="b" href="/preparer">Préparer la suite</a></div></section>{% endif %}
+    <form class="c dates" data-form="/api/passages"><h2>Des courses en plus</h2><label>Jour <input type="date" name="jour" min="{{ auj }}" required></label><button class="b2" type="submit">Ajouter ce jour</button></form>
+</main>
+{% if p %}<script type="application/json" id="page-data">{{ {"version": p.shop.version, "base": "/api/passages/" ~ p.cle, "prive": true} | tojson }}</script>{% endif %}
+{% endblock %}
+{% block scripts_page %}{% if p %}<script src="/static/js/courses-public.js?v={{ asset_version }}"></script>{% endif %}{% endblock %}
