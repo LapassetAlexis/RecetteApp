@@ -151,12 +151,39 @@ def test_historique(page: Page, server_v2: str, ecran: str):
     page.goto(server_v2 + "/repas")
     page.get_by_role("link", name="Historique").click()
     expect(page.locator("h1")).to_have_text("Historique")
-    semaines = page.locator("[data-semaine]")
-    expect(semaines.first.locator("li").first).to_be_visible()
+    semaine = page.locator("[data-semaine]").first
+    expect(semaine.locator(".h-plat").first).to_be_visible()
+    expect(semaine.locator(".h-tete .p")).to_contain_text("plats")
     sans_debordement(page)
-    semaines.first.get_by_role("link", name="Voir la semaine").click()
+    plier = semaine.get_by_role("button", name=re.compile("Détail"))
+    if ecran == "telephone":
+        plier.click()
+        expect(plier).to_have_attribute("aria-expanded", "false")
+        expect(semaine.locator(".h-plat").first).to_be_hidden()
+        page.evaluate("window.Table.rafraichir()")              # la page relue garde ce qui est plié
+        expect(plier).to_have_attribute("aria-expanded", "false")
+        plier.click()
+    else:
+        expect(plier).to_be_hidden()
+        hauts = semaine.locator(".h-jour h3").evaluate_all("l => l.map(e => Math.round(e.getBoundingClientRect().top))")
+        assert len(hauts) == 7 and len(set(hauts)) == 1         # sept jours côte à côte
+    semaine.get_by_role("link", name="Voir la semaine").click()
     expect(page.locator("h1")).to_have_text("Nos repas")
     assert any(plats(page).values())
+
+
+@pytest.mark.parametrize("largeur", [2560, 5120])
+def test_tres_grand_ecran(page: Page, server_v2: str, largeur: int):
+    """Le contenu prend la place, sans s'étirer sans fin ; le menu reste à côté."""
+    proposer(page, server_v2)
+    page.set_viewport_size({"width": largeur, "height": 1440})
+    for url, bloc in (("/repas/historique", "main"), ("/repas?du=2027-01-05", "main"), (REPAS, "main"),
+                      ("/recettes", ".container")):
+        page.goto(server_v2 + url)
+        b, menu = page.locator(bloc).first.bounding_box(), page.locator(".entrees").bounding_box()
+        assert 2000 <= b["width"] <= 2200, url
+        assert abs(b["x"] - menu["x"] - menu["width"]) <= 2, url
+        sans_debordement(page)
 
 
 def test_les_quatre_entrees(page: Page, server_v2: str, ecran: str):

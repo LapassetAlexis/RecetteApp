@@ -46,8 +46,8 @@ async def repas(request: Request, du: str = ""):
 async def anciennes_semaines(request: Request, n: int = historique.PAGE):
     """Les semaines passées ; `?n=` : combien."""
     n = max(historique.PAGE, min(n, 500))
-    liste, encore = await historique.semaines(n)
-    return page(request, "historique", {"semaines": liste, "suivant": n + historique.PAGE if encore else 0})
+    h = await historique.semaines(n)
+    return page(request, "historique", {**h, "suivant": n + historique.PAGE if h["encore"] else 0})
 
 
 # ── Un repas, en feuille par-dessus la page ─────────────────────────────
