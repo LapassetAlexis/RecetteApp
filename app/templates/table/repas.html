@@ -3,7 +3,7 @@
 {% block title %}Nos repas{% endblock %}
 {% block ecran %}
 {{ o.nappe('Nos repas', periode) }}
-<main>
+<main class="large">
     {% if indisponible %}{{ o.panne() }}{% endif %}
     <nav class="temps" aria-label="Se déplacer dans le calendrier"><a class="b2" href="/repas?du={{ avant }}">← Avant</a>{% if not ici %}<a class="b2" href="/repas">Aujourd'hui</a>{% endif %}<a class="b2" href="/repas?du={{ apres }}">Après →</a><a class="b2" id="historique" href="/repas/historique">Historique</a></nav>
     {% if en_cours %}{{ o.brouillon(en_cours) }}{% endif %}

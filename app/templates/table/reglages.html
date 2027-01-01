@@ -3,7 +3,7 @@
 {% block title %}Réglages{% endblock %}
 {% block ecran %}
 {{ o.nappe('Réglages', 'Le foyer et ses habitudes') }}
-<main class="cols eg">
+<main class="tas">
     <section class="c"><h2>Qui mange ici ?</h2>
         <form data-personnes="/api/foyer" class="libre">{% for p in foyer.personnes %}<div class="ligne-champ"><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i><input type="text" name="nom" value="{{ p.nom }}" data-id="{{ p.id }}" maxlength="20" aria-label="Nom de la personne {{ loop.index }}"><select name="portion" aria-label="Portion de {{ p.nom }}">{% for v, mot in portions %}<option value="{{ v }}"{% if v == p.portion %} selected{% endif %}>{{ mot }}</option>{% endfor %}</select></div>{% endfor %}
             <div class="ligne-champ"><i class="av inv" aria-hidden="true">+</i><input type="text" name="nom" value="" data-id="" maxlength="20" placeholder="Une personne de plus" aria-label="Une personne de plus"></div>

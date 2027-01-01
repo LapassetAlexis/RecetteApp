@@ -2,6 +2,18 @@
 
 Les versions d'avant la 1.23.0 sont décrites dans leurs PR.
 
+## 2.5.3
+
+- **Historique plus lisible** : une semaine par carte, de la plus récente à la plus
+  ancienne, avec les jours en colonnes sur tablette large et ordinateur. Au téléphone,
+  chaque semaine se déplie.
+- Chaque semaine a un titre court et un résumé : plats faits, pas faits, avis. Un plat
+  pas fait est barré, sans répéter « Pas fait ».
+- Un avis n'est signé que si plusieurs personnes en donnent. « Personne 1 » est le nom
+  par défaut du foyer : l'historique propose alors de mettre les vrais noms.
+- **Très grands écrans** : Repas, la proposition, l'historique et le livre prennent la
+  place ; le menu reste près du contenu. Réglages n'a plus de trous entre les cartes.
+
 ## 2.5.2
 
 - Courses : ouvrir « ⋯ » n'écrase plus l'article ; les boutons s'affichent dessous.

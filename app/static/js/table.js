@@ -3,6 +3,7 @@
 //   data-form / data-personnes           même chose depuis un formulaire ;
 //   data-feuille="/repas/…/fiche"        ouvre un fragment dans la feuille (dialog) ;
 //   data-feuille-locale="#id"            ouvre un <template> de la page ;
+//   data-plier="id"                      au téléphone, montre ou cache le détail de ce bloc ;
 //   data-rester (la feuille reste, à jour), data-fermer, data-aller="/adresse".
 // Réponse : {message, annuler?, aller?} ou {error}. Les envois partent l'un
 // après l'autre : deux appuis rapides ne se marchent pas dessus.
@@ -36,14 +37,24 @@
         const champs = [...racine.querySelectorAll('input[id], select[id]')]
             .filter(c => c.type !== 'checkbox' && c.value !== (c.defaultValue ?? c.value)).map(c => [c.id, c.value]);
         const volets = [...racine.querySelectorAll('details[id]')].map(d => [d.id, d.open]);
+        const plis = [...racine.querySelectorAll('[data-plier]')].map(b => [b.id, b.getAttribute('aria-expanded') === 'true']);
         const actif = racine.contains(document.activeElement) ? document.activeElement.id : '';
         return () => {
             champs.forEach(([id, v]) => { const c = document.getElementById(id); if (c) c.value = v; });
             volets.forEach(([id, o]) => { const d = document.getElementById(id); if (d && !d.hidden) d.open = o; });
+            plis.forEach(([id, o]) => { const b = document.getElementById(id); if (b) plier(b, o); });
             const a = actif && document.getElementById(actif);
             if (a) a.focus({preventScroll: true});
         };
     }
+    function plier(b, ouvert) {
+        b.setAttribute('aria-expanded', String(ouvert));
+        document.getElementById(b.dataset.plier).classList.toggle('replie', !ouvert);
+    }
+    ecran.addEventListener('click', e => {
+        const b = e.target.closest('[data-plier]');
+        if (b) plier(b, b.getAttribute('aria-expanded') !== 'true');
+    });
     async function rafraichir() {
         const doc = new DOMParser().parseFromString(await lire(location.href), 'text/html');
         const neuf = doc.getElementById('ecran');

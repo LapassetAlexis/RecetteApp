@@ -66,7 +66,7 @@ def test_annee_d_une_semaine_a_cheval(client_v2):
     db = sys.modules["app.main"].db
     r = {**calendrier.vide(["p1"]), "plats": [{"nom": "Soupe inventée", "id": ""}]}
     lance(db.ecrire_repas({"2026-12-30:soir": r}))
-    assert "Du lundi 28 décembre au dimanche 3 janvier 2027" in client_v2.get("/repas/historique").text
+    assert "28 déc. au 3 janv.</h2>" in client_v2.get("/repas/historique").text
 
 
 def test_geste_inconnu(client_v2):
@@ -80,7 +80,8 @@ def test_historique_et_brouillon_jamais_valide(client_v2, monkeypatch):
     monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2027, 1, 13, 18))
     poste(client_v2, "/api/avis", {"plat": "v07", "personne": "p1", "avis": "adore", "cle": "2027-01-05:soir"})
     page = client_v2.get("/repas/historique").text
-    assert 'data-semaine="2027-01-04"' in page and "Saumon au four" in page and "Personne 1" in page
-    assert "Jamais validé" in page and 'id="plus-ancien"' not in page
+    assert 'data-semaine="2027-01-04"' in page and "Saumon au four" in page
+    attendus = sum(len(x["plats"]) for x in repas().values() if x.get("brouillon"))
+    assert attendus and f"{attendus} jamais validé" in page and 'id="plus-ancien"' not in page
     assert list(lance(calendrier.usage())) == ["v07"]       # le brouillon ne compte pas comme mangé
     assert 'id="brouillon"' not in client_v2.get("/").text

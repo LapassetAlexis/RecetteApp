@@ -6,6 +6,7 @@ fichiers, titre de la semaine aligné sur la période, repas libre
 import asyncio
 import importlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -68,8 +69,11 @@ sys.exit(bool(rates))
 def test_chaque_module_s_importe_en_premier():
     """Pas d'import circulaire : chaque service se charge seul, dans un
     processus où rien de l'app n'est chargé, et ses voisins avec lui."""
+    # Sans la mesure de couverture (pytest-cov la transmet par COV_CORE_*) : elle
+    # ralentit chaque import, et `os._exit` en perd de toute façon le résultat.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE_")}
     r = subprocess.run([sys.executable, "-c", _IMPORTS, *MODULES], capture_output=True, text=True,
-                       cwd=SERVICES.parent.parent, timeout=60)
+                       cwd=SERVICES.parent.parent, timeout=60, env=env)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 

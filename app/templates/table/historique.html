@@ -1,15 +1,22 @@
 {% extends "table/_page.html" %}
 {% import "table/_outils.html" as o with context %}
 {% block title %}Historique{% endblock %}
+{% macro plat(x) %}<div class="h-plat{{ ' h-rate' if x.rate }}{{ ' h-essai' if x.brouillon and not x.rate }}">{% if x.id %}<a href="/recette/{{ x.id | urlencode }}">{{ x.nom }}</a>{% else %}<span>{{ x.nom }}</span>{% endif %}{% if x.rate %}<span class="cache"> (pas fait)</span>{% elif x.brouillon %}<span class="cache"> (jamais validé)</span>{% endif %}{% for a in x.avis %} <span class="h-avis" title="{{ a.nom ~ ' : ' if a.nom }}{{ a.mot }}"><span aria-hidden="true">{{ a.signe }}</span><span class="cache">{{ a.mot }}</span>{% if a.nom %} {{ a.nom }}{% endif %}</span>{% endfor %}</div>{% endmacro %}
+{% macro moment(m, nom) %}<div class="h-m {{ nom }}{{ ' h-vide' if not m.plats and not m.reste }}">{% if m.plats or m.reste %}<small>{{ nom | capitalize }}</small>{% for x in m.plats %}{{ plat(x) }}{% endfor %}{% if m.reste %}<div class="h-reste">reste de {{ m.reste }}</div>{% endif %}{% endif %}</div>{% endmacro %}
 {% block ecran %}
 {{ o.nappe('Historique', 'Les semaines passées') }}
-<main>
+<main class="large">
     <nav class="temps"><a class="b2" href="/repas">← Nos repas</a></nav>
-    <div class="semaines">{% for s in semaines %}
-    <section class="c" data-semaine="{{ s.du }}"><h2>{{ s.titre }}</h2>
-        <ul class="passe">{% for x in s.repas %}<li><span>{{ x.quand }}</span><div>{% if x.id %}<a href="/recette/{{ x.id | urlencode }}">{{ x.nom }}</a>{% else %}{{ x.nom }}{% endif %}{% if x.rate %} <span class="et">Pas fait</span>{% endif %}{% if x.brouillon %} <span class="et">Jamais validé</span>{% endif %}{% if x.avis %}<small>{{ x.avis | join(', ') }}</small>{% endif %}</div></li>{% endfor %}</ul>
-        <a class="b2" href="/repas?du={{ s.du }}" aria-label="Voir la semaine : {{ s.titre }}">Voir la semaine</a></section>{% else %}
-    <section class="c"><p>Rien encore. Les repas arrivent ici une fois passés.</p></section>{% endfor %}</div>
+    {% if anonymes %}<p class="c" id="noms">Vous êtes plusieurs à donner un avis : <a class="lien" href="/reglages">mettre vos noms</a></p>{% endif %}
+    {% for s in semaines %}{% set r = s.resume %}
+    <section class="c h-sem{{ ' replie' if not loop.first }}" id="s-{{ s.du }}" data-semaine="{{ s.du }}" aria-labelledby="t-{{ s.du }}">
+        <div class="h-tete"><h2 id="t-{{ s.du }}">{{ s.titre }}</h2>
+            <p class="p">{{ r.faits }} plat{{ 's' if r.faits > 1 }}{% if r.rates %} · <span class="h-rate"><span>{{ r.rates }} pas fait{{ 's' if r.rates > 1 }}</span></span>{% endif %}{% if r.brouillons %} · <span class="h-essai">{{ r.brouillons }} jamais validé{{ 's' if r.brouillons > 1 }}</span>{% endif %}{% for a in r.avis %} · <span class="h-nb" title="{{ a.mot }}"><span aria-hidden="true">{{ a.signe }}</span><span class="cache">{{ a.mot }} :</span> {{ a.nb }}</span>{% endfor %}</p>
+            <button type="button" class="h-plier" id="p-{{ s.du }}" data-plier="s-{{ s.du }}" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-label="Détail : {{ s.titre }}"></button></div>
+        <div class="h-jours">{% for j in s.jours %}{% set plein = j.midi.plats or j.soir.plats or j.midi.reste or j.soir.reste %}
+            <div class="h-jour{{ ' h-vide' if not plein }}"><h3>{{ j.court }}</h3>{{ moment(j.midi, 'midi') }}{{ moment(j.soir, 'soir') }}</div>{% endfor %}</div>
+        <a class="b2 h-voir" href="/repas?du={{ s.du }}" aria-label="Voir la semaine : {{ s.titre }}">Voir la semaine</a></section>{% else %}
+    <section class="c"><p>Rien encore. Les repas arrivent ici une fois passés.</p></section>{% endfor %}
     {% if suivant %}<a class="b2" id="plus-ancien" href="/repas/historique?n={{ suivant }}">Plus ancien</a>{% endif %}
 </main>
 {% endblock %}
