@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosqlite
 
+from app import calendrier_db
 from app.config import settings
 
 
@@ -65,7 +66,7 @@ async def _insert_planning_recipes(
         )
 
 
-class Database:
+class Database(calendrier_db.CalendrierDB):
     """Gère les tables locales : historique des plannings, cache recettes."""
 
     def __init__(self) -> None:
@@ -157,7 +158,7 @@ class Database:
                     libelle TEXT,
                     maj_le TEXT NOT NULL DEFAULT (datetime('now'))
                 );
-            """)
+            """ + calendrier_db.SCHEMA)
             # Migrations idempotentes : on ajoute les colonnes manquantes en
             # vérifiant d'abord leur présence (PRAGMA). Pas de try/except
             # silencieux : une vraie erreur (droits, base verrouillée) doit
@@ -543,7 +544,8 @@ class Database:
     async def dump_all(self) -> dict[str, Any]:
         """Lignes brutes de toutes les tables de données, pour l'export :
         {"plannings": [... avec "recipes"], "enriched": [...], "prefs": {...},
-        "coursesu": {"produits": [...], "commandes": [...], "correspondances": [...]}}."""
+        "coursesu": {"produits": [...], "commandes": [...], "correspondances": [...]},
+        "calendrier": {"repas": [...], "passages": [...], "avis": [...], "migration": [...]}}."""
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             plannings = [
@@ -571,7 +573,9 @@ class Database:
                     f"SELECT {', '.join(cols)} FROM {table} ORDER BY {cols[0]}")]
                 for nom, (table, cols) in COURSESU_TABLES.items()
             }
-        return {"plannings": plannings, "enriched": enriched, "prefs": prefs, "coursesu": coursesu}
+            calendrier = await calendrier_db.exporter(db)
+        return {"plannings": plannings, "enriched": enriched, "prefs": prefs, "coursesu": coursesu,
+                "calendrier": calendrier}
 
     async def counts(self) -> dict[str, int]:
         """Nombre de plannings validés, de brouillons et de recettes en cache."""
@@ -590,6 +594,7 @@ class Database:
         prefs: dict[str, Any],
         replace: bool,
         coursesu: dict[str, list[dict[str, Any]]] | None = None,
+        calendrier: dict[str, list[dict[str, Any]]] | None = None,
     ) -> dict[str, int]:
         """Restaure des données exportées, en UNE transaction (tout ou rien).
 
@@ -601,6 +606,7 @@ class Database:
           dont la clé manque localement.
         - `coursesu` : voir `_restore_coursesu` (None : tables laissées telles
           quelles, sauvegarde d'avant la 1.19.1).
+        - `calendrier` : tables de la 2.0 (None : laissées telles quelles).
 
         Les données doivent avoir été validées en amont. Retourne le nombre de
         plannings et de recettes effectivement insérés."""
@@ -650,6 +656,8 @@ class Database:
                     await _write_prefs(db, merged_prefs)
                 if coursesu is not None:
                     await _restore_coursesu(db, coursesu, replace)
+                if calendrier is not None:
+                    await calendrier_db.restaurer(db, calendrier, replace)
                 await db.commit()
             except BaseException:
                 await db.rollback()

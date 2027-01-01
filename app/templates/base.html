@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Menu Planner{% endblock %} — Tristabeau</title>
-    <meta name="theme-color" content="#e67e22">
+    <meta name="theme-color" content="{{ '#e67e22' if anciens_ecrans() else '#fffdf5' }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,9 +15,11 @@
     {% set avec_retours = retours_actif and (request.session.get('authed') or not auth_enabled) %}
     {% if avec_retours %}<link rel="stylesheet" href="/static/css/retours.css?v={{ asset_version }}">{% endif %}
     <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
+    {% if not anciens_ecrans() %}<link rel="stylesheet" href="/static/css/table.css?v={{ asset_version }}">{% endif %}
     {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if not anciens_ecrans() %} class="v2"{% endif %}>
+    {% include "partials/_essai.html" %}
     {% set path = request.url.path %}
     {#- Onglet actif. Une page peut l'imposer (`nav_actif`) : le planning de la
         semaine en cours est « semaine », un autre planning « historique ». -#}
@@ -29,6 +31,7 @@
     {%- elif path.startswith('/admin') -%}{% set actif = 'admin' %}
     {%- else -%}{% set actif = '' %}{%- endif %}
     {% set actif_haut = 'semaine' if actif == 'courses' else actif %}
+    {% if anciens_ecrans() %}
     {% macro lien(href, cle, libelle, titre='') -%}
     <a href="{{ href }}"{% if actif_haut == cle %} class="active" aria-current="page"{% endif %}{% if titre %} title="{{ titre }}"{% endif %}>{{ libelle }}</a>
     {%- endmacro %}
@@ -70,6 +73,7 @@
             </details>{% endif %}
         </div>
     </div>
+    {% elif path != "/login" %}{% include "partials/_nav.html" %}{% endif %}
 
     {# Minuteurs de cuisine encore en route : visibles et sonores sur toutes les
        pages. Script chargé ici : le bandeau est là avant l'affichage. #}
@@ -77,12 +81,14 @@
     <script src="/static/js/minuteurs.js?v={{ asset_version }}"></script>
     <script nonce="{{ request.state.nonce }}">window.Minuteurs?.afficher(document.getElementById('minuteurs'), {change: n => document.body.classList.toggle('a-minuteurs', n > 0)});</script>
 
+    {% block corps %}
     <main class="container">
         {% if path.startswith('/admin') and not auth_enabled %}
         <div class="alert alert-warn" role="note">⚠️ Accès non protégé : toute personne du réseau peut exporter ou remplacer les données. Définir <code>AUTH_USER</code> et <code>AUTH_PASSWORD</code> pour activer la connexion.</div>
         {% endif %}
         {% block content %}{% endblock %}
     </main>
+    {% endblock %}
 
     <footer class="footer">
         <p>RecetteApp v{{ version }}</p>
@@ -136,6 +142,7 @@
     (function () {
         const p = location.pathname;
         const nom = p === '/' ? 'Accueil' : p === '/recettes' ? 'Recettes' : p === '/historique' ? 'Historique'
+            : p === '/repas' ? 'Repas' : p === '/courses' ? 'Courses' : p.startsWith('/preparer') ? 'Préparer'
             : p === '/planifier' ? 'Planifier' : /^\/planning\/\d+$/.test(p) ? 'Semaine' : '';
         if (!nom) return;
         const noter = () => {

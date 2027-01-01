@@ -1,0 +1,92 @@
+{# Morceaux communs aux écrans de la 2.0. #}
+{% macro nappe(titre, sous='', etape='', etapes=()) %}
+<header class="nappe"><div>
+    {% if etape %}<ol class="pas" aria-label="Étapes">{% for cle, nom in etapes %}<li{% if cle == etape %} class="on" aria-current="step"{% endif %}>{{ nom }}</li>{% endfor %}</ol>{% endif %}
+    <div class="titre"><h1>{{ titre }}</h1>{% if sous %}<p>{{ sous }}</p>{% endif %}</div>
+</div></header>
+{% endmacro %}
+
+{% macro prot(r) %}{% if r.etat in ('plat', 'reste') %}{% if r.proteines is not none %}<span class="pr">{{ r.proteines | round | int }}&nbsp;g de protéines</span>{% else %}<span class="et">protéines à vérifier</span>{% endif %}{% endif %}{% endmacro %}
+
+{# Combien à table : − 3 +. `rester` : dans une feuille, qui reste ouverte. #}
+{% macro compteur(r, pre='', rester=false) %}{% set id = r.jour ~ '-' ~ r.moment %}<div class="compteur" role="group" aria-label="Personnes, {{ r.long }}">
+    <button type="button" id="{{ pre }}moins-{{ id }}" aria-label="Une personne de moins, {{ r.long }}" data-post="/api/repas/{{ r.cle }}/presence"{{ ' data-rester' if rester }} data-corps='{"plus": -1}'{% if r.passe or not r.nb %} disabled{% endif %}>−</button>
+    <output id="{{ pre }}nb-{{ id }}">{{ r.nb }}</output>
+    <button type="button" id="{{ pre }}plus-{{ id }}" aria-label="Une personne de plus, {{ r.long }}" data-post="/api/repas/{{ r.cle }}/presence"{{ ' data-rester' if rester }} data-corps='{"plus": 1}'{% if r.passe %} disabled{% endif %}>+</button></div>{% endmacro %}
+
+{% macro personnes(n) %}{{ n }} pers.{% endmacro %}
+
+{# Bouton « Autre » (`du`, `nb` : la période en préparation, pour garder son équilibre). #}
+{% macro autre(r, du='', nb=0, texte='Autre', pre='') %}<button type="button" class="b2 au"{{ ' data-fermer' if pre == 'f' }} id="{{ pre }}autre-{{ r.jour }}-{{ r.moment }}" data-post="/api/repas/{{ r.cle }}/autre" data-corps='{{ ({"du": du, "nb": nb} if du else {}) | tojson }}' aria-label="{{ 'Autre idée' if r.etat == 'plat' else 'Proposer un plat' }} pour {{ r.long }}">{{ texte }}</button>{% endmacro %}
+
+{# Dire soi-même ce qu'on mange : une fiche du livre, ou un simple nom. #}
+{% macro choisir(r) %}<button type="button" class="b2 ch" data-feuille="/repas/{{ r.cle }}/choisir" aria-label="Choisir un plat pour {{ r.long }}">Choisir</button>{% endmacro %}
+
+{% macro nom(r, pre='') %}<button type="button" class="nom" id="{{ pre }}nom-{{ r.jour }}-{{ r.moment }}" data-feuille="/repas/{{ r.cle }}/fiche">{{ r.nom }}</button>{% endmacro %}
+
+{# Un plat se glisse sur un autre repas ; un reste reste à sa place. #}
+{% macro glisse(r) %}{% if not r.passe %}{% if r.etat == 'plat' %} data-glisse{% endif %}{% if r.etat != 'reste' %} data-depot{% endif %}{% endif %}{% endmacro %}
+
+{% macro croix(r, pre='') %}{% if not r.passe %}<button type="button" class="croix" id="{{ pre }}oter-{{ r.jour }}-{{ r.moment }}" data-post="/api/repas/{{ r.cle }}/retirer" aria-label="Retirer {{ r.nom }}, {{ r.long }}" title="Retirer">✕</button>{% endif %}{% endmacro %}
+
+{# Étirer un plat sur un autre repas : la poignée se tire ; un simple appui ouvre la fiche. #}
+{% macro poignee(r, signe) %}{% if r.etat == 'plat' and r.etirables %}<button type="button" class="poignee" data-etire="{{ r.etirables | join(' ') }}" data-feuille="/repas/{{ r.cle }}/fiche" aria-label="Étirer {{ r.nom }} sur un autre repas" title="Tire vers un autre repas pour le manger deux fois">{{ signe }}</button>{% endif %}{% endmacro %}
+
+{# Cocher plusieurs plats, puis les changer d'un coup (la barre est dans `_page.html`). #}
+{% macro cocher(r) %}{% if r.etat == 'plat' and not r.passe %}<label class="cocher"><input type="checkbox" data-choix="{{ r.cle }}" aria-label="Choisir {{ r.nom }}, {{ r.long }}"></label>{% endif %}{% endmacro %}
+
+{% macro ligne(r, agir=true, du='', nb=0, quand=true) %}
+<div class="r{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}"{{ glisse(r) if agir }}>
+    {% if r.etat in ('plat', 'reste') %}
+    <div class="ga">{% if agir %}{{ cocher(r) }}{% endif %}{{ assiette(r.dessin, 84) | safe }}{% if agir and not r.passe %}{% if r.etat == 'plat' %}{{ autre(r, du, nb) }}{% endif %}{{ choisir(r) }}{% endif %}</div>
+    <div class="x">
+        <span class="quand{{ ' s' if r.moment == 'soir' }}">{{ r.court if quand else r.moment | capitalize }} · {{ personnes(r.nb) }}</span>
+        {{ nom(r) }}
+        {% if r.avec %}<small class="avec">avec {{ r.avec | join(', ') }}</small>{% endif %}
+        <small>{% if not du %}{{ marque(r) }}{% endif %}{% if r.raison %}{{ r.raison }}<br>{% endif %}{{ prot(r) }}{% if r.minutes and r.etat == 'plat' %} · {{ r.minutes }} min{% endif %}</small>
+    </div>{% if agir %}<div class="gestes">{{ croix(r) }}{{ poignee(r, '↕') }}</div>{% endif %}
+    {% else %}
+    <div class="ga ga-vide" aria-hidden="true">{{ '🍽️' if r.etat == 'vide' else '–' }}</div>
+    <div class="x">
+        <span class="quand{{ ' s' if r.moment == 'soir' }}">{{ r.court if quand else r.moment | capitalize }}{% if r.nb %} · {{ personnes(r.nb) }}{% endif %}</span>
+        <p>{{ 'Rien de prévu' if r.etat == 'vide' else 'Personne à table' }}</p>
+        {% if agir and not r.passe %}<div class="petits">{% if r.etat == 'vide' %}{{ autre(r, du, nb, 'Proposer') }}{{ choisir(r) }}{% else %}<button type="button" class="b2" data-feuille="/repas/{{ r.cle }}/presence" aria-label="Qui mange, {{ r.long }}">Qui mange ?</button>{% endif %}</div>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro bilan(lignes, sur=0) %}
+{% if lignes %}<section class="c" aria-label="Équilibre de la semaine">{% if sur %}<p class="p">Sur {{ sur }} jours, avec ceux d'avant</p>{% endif %}<dl class="bilan">{% for x in lignes %}<div{% if x.attention %} class="a"{% endif %}><dt>{{ x.titre }}</dt><dd>{{ x.texte }}</dd></div>{% endfor %}</dl></section>{% endif %}
+{% endmacro %}
+
+{# Une case de la grille (ordinateur). #}
+{% macro case(r, du='', nb=0) %}
+<div class="m {{ r.moment }}{{ ' fini' if r.passe }}" data-repas="{{ r.cle }}"{{ glisse(r) }}>
+    {% if r.etat in ('plat', 'reste') %}
+    {{ cocher(r) }}{{ croix(r, 'g') }}{{ poignee(r, '↔') }}{{ assiette(r.dessin, 84) | safe }}{{ nom(r, 'g') }}
+    <small>{% if not du %}{{ marque(r) }}{% endif %}{% if r.avec %}avec {{ r.avec | join(', ') }}<br>{% endif %}{{ personnes(r.nb) }} · {{ prot(r) }}{% if r.raison %}<br>{{ r.raison }}{% endif %}</small>
+    {% if not r.passe %}<div class="deux-choix">{% if r.etat == 'plat' %}{{ autre(r, du, nb, pre='g') }}{% endif %}{{ choisir(r) }}</div>{% endif %}
+    {% else %}
+    <small>{{ 'Rien de prévu' if r.etat == 'vide' else 'Personne à table' }}</small>
+    {% if not r.passe %}{% if r.etat == 'vide' %}{{ autre(r, du, nb, 'Proposer', 'g') }}{{ choisir(r) }}{% else %}<button type="button" class="b2" data-feuille="/repas/{{ r.cle }}/presence" aria-label="Qui mange, {{ r.long }}">Qui mange ?</button>{% endif %}{% endif %}
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro grille(jours, du='', nb=0) %}
+{% set cols = [7, [4, jours | length] | max] | min %}<div class="c ordi">{% for rang in jours | batch(7) %}<div class="grille" data-cols="{{ cols }}">
+    {% for j in rang %}<div class="jh">{{ 'Aujourd’hui, ' if j.auj }}{{ j.court }}{% if j.courses %} <span title="Courses" aria-label="courses">🛒</span>{% endif %}</div>{% endfor %}{% for _ in range(cols - rang | length) %}<div></div>{% endfor %}
+    {% for j in rang %}{{ case(j.midi, du, nb) }}{% endfor %}{% for _ in range(cols - rang | length) %}<div></div>{% endfor %}
+    {% for j in rang %}{{ case(j.soir, du, nb) }}{% endfor %}
+</div>{% endfor %}</div>
+{% endmacro %}
+
+{# Le brouillon à reprendre (`services/brouillon.periode`). #}
+{% macro brouillon(b) %}<section class="c appel" id="brouillon"><h2>Ton brouillon</h2>
+    <p class="p">{{ b.texte }}, {{ b.plats }} plat{{ 's' if b.plats > 1 }}. Pas encore dans les courses.</p>
+    <div class="act"><a class="b" href="/preparer/repas?du={{ b.du }}&nb={{ b.nb }}">Reprendre</a><button type="button" class="b2" data-post="/api/preparer/brouillon" data-corps='{{ {"du": b.du, "nb": b.nb, "geste": "jeter"} | tojson }}'>Jeter</button></div></section>{% endmacro %}
+
+{% macro marque(r) %}{% if r.brouillon and r.etat in ('plat', 'reste') %}<span class="et">Brouillon</span> {% endif %}{% endmacro %}
+
+{% macro panne() %}<section class="c panne" role="alert"><p><strong>Notion ne répond pas.</strong> Les repas et les courses restent là ; les propositions et les fiches reviendront avec lui.</p></section>{% endmacro %}

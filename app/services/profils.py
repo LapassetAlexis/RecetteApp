@@ -9,6 +9,7 @@ import re
 from datetime import date
 
 from app.config import SAISON_TAGS, recipe_base, recipe_nature, recipe_types
+from app.nutrition import _norm
 from app.services.pont import mots
 from app.text_utils import clean_recipe_title
 
@@ -62,8 +63,25 @@ _GENRES = {g: frozenset(m.split()) for g, m in {
 _LOTS = frozenset("couscous lasagne cannelloni chili curry tajine ragout blanquette bolognaise parmentier lentille "
                   "bourguignon basquaise rougail colombo pot-au-feu gratin".split())
 VIANDES = frozenset("agneau boeuf canard dinde jambon oeuf porc poulet saucisse saumon steak thon truite veau".split())
+# Se fait au four : jamais pour quelqu'un qui déjeune seul.
+_FOUR = re.compile(r"\bfours?\b|\broti(e?s?|r)\b|gratin|lasagne|cannelloni|quiche|\btarte|tourte|clafoutis|\bflans?\b"
+                   r"|pizza|papillote|\bcakes?\b|parmentier|crumble|moussaka|\btians?\b|souffle|feuillete|\bfarci|muffin"
+                   r"|flammekueche|tartiflette|croziflette")
+_PATES_FOUR = re.compile(r"pates? (brisee|feuilletee|sablee|a pizza)|lasagne|cannelloni")
+# « … du reste de poulet » : la recette n'existe qu'après le plat d'origine.
+_DU_RESTE = re.compile(r"\brestes? (?:de |du |des |d['’] ?)(?:la |l['’] ?)?(.+)", re.IGNORECASE)
 _CUISINE_RESTES = re.compile(r"\brestes?\b|\bbouillon.repas\b", re.IGNORECASE)
 _SANS_RESTE = frozenset("steak cote poisson crevette sardine brochette tartare plancha crepe".split())
+
+
+def origine_du_reste(nom: str) -> frozenset[str]:
+    """Ce qu'il faut avoir cuisiné avant (« saumon »). Vide : pas une recette de reste."""
+    trouve = _DU_RESTE.search(nom or "")
+    if not trouve:
+        return frozenset()
+    m = mots(trouve.group(1))
+    return frozenset(m & VIANDES) or frozenset(m)
+
 
 EXCLUS_REPAS = frozenset({"Dessert", "Boisson", "Apéro", "Goûter", "Petit dej"})
 _SAISONS = ("Hiver", "Hiver", "Printemps", "Printemps", "Printemps", "Été",
@@ -101,6 +119,7 @@ def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: 
     """Profil d'un plat. `ingredients` : noms en minuscules (cache local),
     `duree` : minutes (0 si inconnue), `proteines` : g par part (None si inconnues)."""
     r = recette or {}
+    nom_ecrit = nom
     if not recette and (connue := famille(nom)):
         nom = "Soupe" if connue == SOUPE else connue
     titre = mots(famille(nom) or nom)
@@ -135,8 +154,11 @@ def profil(nom: str, recette: dict | None = None, ingredients: str = "", duree: 
                                 or bool(_SIMPLES & titre)),
         "long": long, "froid": bool(tags & {"Plat froid", "Salade"}) or "salade" in titre,
         "reste": reste, "lot": reste and (bool(tags & {"Mijoté", "Gratin"}) or bool(_LOTS & titre)),
-        # Recette qui cuisine un reste (« Quesadillas au reste de poulet ») : lequel.
+        # Recette qui cuisine un reste (« Croquettes au reste de dinde ») : lequel.
         "cuisine_reste": VIANDES & titre if _CUISINE_RESTES.search(nom) else frozenset(),
+        "du_reste": origine_du_reste(nom_ecrit),
+        "four": bool(tags & {"Gratin", "Pizza"} or _FOUR.search(_norm(nom_ecrit))
+                     or _PATES_FOUR.search(_norm(ingredients))),
         "repas": not (types := set(recipe_types(r))) or bool(types - EXCLUS_REPAS - {"Entrée"}),
         # Choisie pour ce moment et pas encore faite (l'état seul est mis par défaut).
         "moment": moment, "a_essayer": r.get("etat") == "À essayer" and bool(moment),

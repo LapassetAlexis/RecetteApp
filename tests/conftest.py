@@ -7,11 +7,17 @@
   qu'un test ne dépende pas de l'heure à laquelle il tourne (ex. minuit).
 """
 
+import os
 import sys
 from datetime import date
 
 import pytest
 from starlette.testclient import TestClient
+
+# Les tests d'avant la 2.0 visent les écrans qu'elle remplace : ils restent
+# allumés pour eux, jusqu'au retrait de leur code. Les écrans de la 2.0 ont les
+# fixtures `client_v2` et, au navigateur, `server_v2`.
+os.environ.setdefault("ANCIENS_ECRANS", "1")
 
 
 @pytest.fixture
@@ -59,3 +65,33 @@ def aujourdhui(monkeypatch) -> date:
         if getattr(mod, "date", None) is not None:
             monkeypatch.setattr(mod, "date", _DateFigee)
     return _DateFigee.today()
+
+
+@pytest.fixture
+def client_v2(client, monkeypatch):
+    """Les écrans de la 2.0 : livre inventé (`tests.livre_v2`), lundi 4 janvier
+    2027 à 18 h, calendrier vide. Rien ne part vers Notion."""
+    import asyncio
+    import json
+    from datetime import datetime
+
+    from app.services import horloge
+    from tests import livre_v2
+    main = sys.modules["app.main"]
+
+    async def livre(*_a, **_k):
+        return livre_v2.recettes()
+
+    async def une(page_id):
+        return next((r for r in livre_v2.recettes() if r["id"] == page_id), {"error": "inconnue"})
+
+    async def cache():
+        for i, nom, ings, minutes in livre_v2.lignes_du_cache():
+            await main.db.save_enriched(i, nom, ingredients=json.dumps(ings), cuisson_minutes=minutes, base_servings=4)
+
+    monkeypatch.setattr(main.settings, "anciens_ecrans", False)
+    monkeypatch.setattr(horloge, "maintenant", lambda: datetime(2027, 1, 4, 18))
+    monkeypatch.setattr(main.notion, "get_all_recipes", livre)
+    monkeypatch.setattr(main.notion, "get_recipe_by_id", une, raising=False)
+    asyncio.run(cache())
+    return client

@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
 <div class="rl-head">
     <h1>Recettes {% if total %}<small class="rl-total">{{ total }}</small>{% endif %}</h1>
-    <a class="btn btn-secondary btn-sm" href="/ajouter">＋ Ajouter</a>
+    {% if not ecritures_coupees() %}<a class="btn btn-secondary btn-sm" href="/ajouter">＋ Ajouter</a>{% endif %}
 </div>
 {% if indisponible %}
 <div class="banner banner-warn" id="notion-hs" role="alert">
@@ -14,7 +14,7 @@
 {% elif not total %}
 <div class="card empty">
     <p>Pas encore de recette.</p>
-    <a class="btn btn-primary" href="/ajouter">Ajouter la première</a>
+    {% if not ecritures_coupees() %}<a class="btn btn-primary" href="/ajouter">Ajouter la première</a>{% endif %}
 </div>
 {% endif %}
 
@@ -110,7 +110,7 @@
 
 <div class="recettes-grid" id="recettes-grid">
     {% for recette in recettes %}
-    {% set note_len = recette.note|length %}
+    {% set v2 = not anciens_ecrans() %}{% set note_len = recette.rang_avis if v2 else recette.note|length %}
     <article class="card recipe-card" data-name="{{ recette.nom|clean_title|lower }}" data-ings="{{ recette.ingredients_search }}" data-duree="{{ recette.duree }}" data-nature="{{ recette.nature or 'Recette' }}" data-type="{{ recette.repas|join('|') or 'Non classé' }}" data-base="{{ recette.base|join('|') }}" data-etat="{{ recette.etat }}" data-tags="{{ recette.tags|join('|')|lower }}" data-note="{{ note_len }}" data-last="{{ recette.usage_last }}" data-count="{{ recette.usage_count or 0 }}" data-prot="{{ recette.proteines.g if recette.proteines.fiable }}" data-prot-doute="{{ recette.proteines.g if recette.proteines.g is not none }}" data-order="{{ loop.index0 }}">
         {% if recette.image %}<img class="recipe-img" src="{{ recette.image }}" alt="" loading="lazy">{% else %}<div class="recipe-img recipe-img-ph" aria-hidden="true">🍽️</div>{% endif %}
         <div class="recipe-body">
@@ -119,7 +119,7 @@
             {% if recette.duree %}{% set _ = faits.append('⏱ ' ~ recette.duree ~ ' min') %}{% endif %}
             {% for t in recette.repas %}{% set _ = faits.append(t) %}{% endfor %}
             {% for b in recette.base %}{% set _ = faits.append(b) %}{% endfor %}
-            <p class="recipe-line"><span class="prot{{ '' if recette.proteines.fiable else ' prot-doute' }}">{{ recette.proteines.libelle }}</span>{% if faits or note_len %} · {% endif %}{{ faits | join(' · ') }}{% if note_len %}{% if faits %} · {% endif %}<span class="recipe-note" aria-label="Note {{ note_len }} sur 5">★ {{ note_len }}</span>{% endif %}</p>
+            <p class="recipe-line"><span class="prot{{ '' if recette.proteines.fiable else ' prot-doute' }}">{{ 'protéines à vérifier' if v2 and not recette.proteines.fiable else recette.proteines.libelle }}</span>{% if faits or (note_len and not v2) %} · {% endif %}{{ faits | join(' · ') }}{% if v2 %}{% if recette.signes_avis %} · <span class="recipe-note">{{ recette.signes_avis }}</span>{% endif %}{% elif note_len %}{% if faits %} · {% endif %}<span class="recipe-note" aria-label="Note {{ note_len }} sur 5">★ {{ note_len }}</span>{% endif %}</p>
             {% if recette.usage_label %}<p class="recipe-usage">{{ recette.usage_label }}</p>{% endif %}
             {% if recette.tags %}
             <div class="recipe-tags">
@@ -134,7 +134,7 @@
         <div class="rl-vide-acts">
             <button type="button" class="btn btn-secondary" id="vide-filtres" hidden>Enlever les filtres</button>
             <button type="button" class="btn btn-secondary" id="vide-recherche" hidden>Effacer la recherche</button>
-            <a class="btn btn-quiet" href="/ajouter">＋ Ajouter une recette</a>
+            {% if not ecritures_coupees() %}<a class="btn btn-quiet" href="/ajouter">＋ Ajouter une recette</a>{% endif %}
         </div>
     </div>
 </div>

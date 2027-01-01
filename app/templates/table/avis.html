@@ -1,0 +1,18 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}Noter les plats{% endblock %}
+{% block ecran %}
+{{ o.nappe("C'était comment ?", (reste ~ ' plat' ~ ('s' if reste > 1 else '') ~ ' à noter') if reste else 'Tout est noté', etape, etapes) }}
+<main>
+    <section class="c"><h2>Qui donne son avis ?</h2><div class="qui">{% for p in foyer.personnes %}
+        <a href="/preparer/avis?qui={{ p.id }}&jours={{ nb_jours }}"{% if p.id == qui %} aria-current="true"{% endif %}><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i>{{ p.nom }}</a>{% endfor %}</div></section>
+    <div class="cols eg">{% for x in plats %}
+    <section class="c" data-plat="{{ x.plat }}"><h2>{{ x.nom }}</h2><small>{{ x.jour }}{% if x.autres %} · {{ x.autres | join(' · ') }}{% endif %}</small>
+        <div class="avis" role="group" aria-label="Avis sur {{ x.nom }}">{% for v, signe, mot in choix %}
+            <button type="button" id="a{{ loop.index }}-{{ x.cle | replace(':', '-') }}-{{ x.plat | replace(' ', '_') }}" aria-pressed="{{ 'true' if x.mien == v else 'false' }}" data-post="/api/avis" data-corps='{{ {"plat": x.plat, "cle": x.cle, "personne": qui, "nom": x.nom, "avis": "" if x.mien == v else v} | tojson }}'><b aria-hidden="true">{{ signe }}</b>{{ mot }}</button>{% endfor %}</div>
+        {% if x.effet %}<p class="p effet">{{ x.effet }}</p>{% endif %}</section>
+    {% else %}<section class="c"><p>Aucun plat récent à noter.</p></section>{% endfor %}</div>
+    {% if nb_jours < max_jours %}<a class="lien" href="/preparer/avis?qui={{ qui }}&jours={{ max_jours }}">Voir des plats plus anciens</a>{% endif %}
+    <div class="barre"><a class="b" href="/preparer/semaine">{{ 'Continuer' if not reste else 'Continuer, le reste plus tard' }}</a></div>
+</main>
+{% endblock %}

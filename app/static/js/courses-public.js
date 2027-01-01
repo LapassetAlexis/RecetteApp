@@ -9,13 +9,22 @@
 // Les requêtes passent par fetch et non Common.requestJson : il faut le
 // statut HTTP (5xx et 429 : on garde la file ; 400 : article disparu ; 404 :
 // lien révoqué) et l'en-tête X-SW-Cache ; et la page n'a pas de session.
-// Données serveur lues dans #page-data : {version} ou {revoque: true}.
+// Données serveur lues dans #page-data : {version} ou {revoque: true} ; la page
+// privée /courses ajoute {base, prive} (adresse des coches de ce passage).
 (function () {
     'use strict';
-    const {copyText, pageData} = window.Common;
-    const BASE = window.location.pathname.replace(/\/+$/, '');
+    const {copyText} = window.Common;
+    // Lu à chaque fois : la page privée remplace son contenu sans se recharger.
+    function donnees() {
+        const el = document.getElementById('page-data');
+        try { return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+    }
+    // Page privée (/courses) : {base, prive}. Mêmes coches et même file d'attente.
+    const PRIVE = !!donnees().prive;
+    const BASE = donnees().base || window.location.pathname.replace(/\/+$/, '');
     const REFRESH_MS = 20000;
-    const version = pageData().version;
+    let version = donnees().version;
+    const recharger = () => (PRIVE && window.Table ? window.Table.rafraichir() : window.location.reload());
     const $ = id => document.getElementById(id);
 
     function status(msg) {
@@ -37,13 +46,14 @@
     // chargement. Décoché, il retrouve son rayon.
     function place(el, ranger) {
         const checked = el.querySelector('.shop-c').checked;
-        if (checked && !ranger) return;
-        let grid = $('pub-pris-g');
-        if (!checked) {
-            const sec = [...document.querySelectorAll('#shop-g .shop-rayon')]
-                .find(s => s.dataset.rayon === el.dataset.rayon);
-            grid = sec && sec.querySelector('.shop-grid');
-        }
+        if (!checked) { dansSonRayon(el); return; }
+        const grid = $('pub-pris-g');
+        if (ranger && grid && el.parentElement !== grid) insertSorted(grid, el);
+    }
+    function dansSonRayon(el) {
+        const sec = [...document.querySelectorAll('#shop-g .shop-rayon')]
+            .find(s => s.dataset.rayon === el.dataset.rayon);
+        const grid = sec && sec.querySelector('.shop-grid');
         if (grid && el.parentElement !== grid) insertSorted(grid, el);
     }
 
@@ -114,6 +124,7 @@
     // son cache (il ne doit plus s'ouvrir hors ligne).
     function revoked() {
         revoque = true;
+        if (PRIVE) { memQueue = {}; lsDel(QKEY); lsDel(SKEY); window.location.href = '/courses'; return; }
         memQueue = {};
         lsDel(QKEY);
         lsDel(SKEY);
@@ -178,6 +189,8 @@
                     setOffline(true);
                     return;
                 }
+                // Session fermée : la file reste, elle partira après la connexion.
+                if (r.status === 401) { window.Common.sessionExpired(); return; }
                 // 5xx (serveur indisponible) : on garde la file pour plus tard.
                 if (r.status >= 500) { setOffline(true); return; }
                 // 404 : lien révoqué → tout est oublié.
@@ -199,7 +212,7 @@
         } finally {
             flushing = false;
         }
-        if (reload) window.location.reload();
+        if (reload) recharger();
     }
 
     function onChange(e) {
@@ -224,6 +237,7 @@
         try {
             const r = await fetch(`${BASE}/etat`, {cache: 'no-store'});
             if (r.status === 404) { revoked(); return false; }
+            if (r.status === 401) { window.Common.sessionExpired(); return false; }
             if (!r.ok) return false;
             // Réponse servie par le service worker faute de réseau.
             fromCache = r.headers.get('X-SW-Cache') === '1';
@@ -238,7 +252,7 @@
             if (lsGet(SKEY) || d.version !== version) return false;
         } else {
             setOffline(queued());
-            if (d.version !== version) { await flush(); window.location.reload(); return true; }
+            if (d.version !== version) { await flush(); recharger(); return true; }
             saveSnapshot(d.checked || []);
         }
         const q = readQueue();
@@ -318,10 +332,26 @@
         b.closest('.shop-i')?.classList.toggle('src-open');
     });
     // Lien révoqué dès l'ouverture (page 404) : on oublie, rien d'autre.
-    if (pageData().revoque) { revoked(); return; }
+    if (donnees().revoque) { revoked(); return; }
     document.addEventListener('change', onChange);
-    $('pub-ranger')?.addEventListener('click', ranger);
-    $('pub-copy')?.addEventListener('click', copyList);
+    document.addEventListener('click', e => {
+        if (e.target.closest('#pub-ranger')) ranger();
+        if (e.target.closest('#pub-copy')) copyList();
+    });
+    // Contenu remplacé (page privée) : nouvelle empreinte, coches en attente par-dessus.
+    // Les articles cochés pas encore rangés restent dans leur rayon : rien ne disparaît sous le doigt.
+    function relire(enPlace = []) {
+        version = donnees().version;
+        applyState(readQueue());
+        document.querySelectorAll('#pub-pris-g .pub-i').forEach(el => {
+            if (enPlace.includes(el.dataset.item)) dansSonRayon(el);
+        });
+        refreshCounts();
+    }
+    if (PRIVE) {
+        window.CoursesListe = {relire, enPlace: () => [...document.querySelectorAll('#shop-g .pub-i')]
+            .filter(el => el.querySelector('.shop-c').checked).map(el => el.dataset.item)};
+    }
     setInterval(() => poll(false), REFRESH_MS);
     document.addEventListener('visibilitychange', () => poll(false));
     window.addEventListener('online', () => { flush().then(() => poll(true)); });

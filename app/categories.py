@@ -38,12 +38,13 @@ _RAYON_KEYWORDS: dict[str, list[str]] = {
         "boeuf", "porc", "poulet", "dinde", "veau", "agneau", "lardon", "jambon",
         "saucisse", "steak", "viande", "saumon", "thon", "cabillaud", "crevette",
         "poisson", "merlu", "colin", "truite", "moule", "calamar", "chorizo", "bacon",
+        "aiguillette", "canard", "poulpe", "fruits de mer", "coppa",
         "escalope", "filet", "cuisse", "magret", "merguez", "volaille",
     ],
     "Crémerie & œufs": [
         "oeuf", "lait", "creme", "beurre", "fromage", "yaourt", "parmesan", "mozzarella",
         "chevre", "feta", "emmental", "gruyere", "ricotta", "mascarpone", "comte",
-        "cheddar", "boursin", "fromage blanc", "petit suisse", "margarine",
+        "cheddar", "reblochon", "roquefort", "gouda", "boursin", "fromage blanc", "petit suisse", "margarine",
         "toastinette", "kiri", "raclette", "burrata", "skyr", "creme fraiche",
     ],
     "Épicerie salée": [
@@ -52,7 +53,9 @@ _RAYON_KEYWORDS: dict[str, list[str]] = {
         "mayonnaise", "lentille", "pois chiche", "haricot sec", "semoule", "quinoa",
         "boulgour", "couscous", "sauce soja", "curry", "cumin", "paprika", "olive",
         "cornichon", "cube", "levure", "maizena", "polenta", "pesto", "tapenade",
-        "sauce tomate", "passata", "chapelure", "gnocchi", "nouille",
+        "spaghetti", "lasagne", "cannelloni", "crozet", "vinaigrette", "harissa", "tabasco", "capre", "sauce",
+        "herbes de provence", "origan", "muscade", "curcuma", "piment", "marjolaine", "mais", "pois casse", "sesame",
+        "sardine", "maquereau", "anchois", "sauce tomate", "passata", "chapelure", "gnocchi", "nouille",
         # Expressions plus longues que le mot-clé d'un autre rayon (« lait »,
         # « creme », « volaille », « veau ») : le mot-clé le plus long gagne.
         "lait de coco", "creme de coco", "concentre de tomate",
@@ -62,11 +65,13 @@ _RAYON_KEYWORDS: dict[str, list[str]] = {
     "Épicerie sucrée": [
         "sucre", "chocolat", "vanille", "miel", "confiture", "caramel", "compote",
         "biscuit", "cacao", "amande", "noisette", "noix", "sirop", "pepite", "nutella",
-        "sucre vanille", "fruits secs", "raisin sec",
+        "cannelle", "edulcorant", "stevia", "cassonade", "gelatine", "bicarbonate", "fecule", "flocon d'avoine",
+        "fleur d'oranger", "praline", "sucre vanille", "fruits secs", "raisin sec",
     ],
     "Pain & boulangerie": [
         "pain", "baguette", "brioche", "pate brisee", "pate feuilletee", "pate a tarte",
-        "pate sablee", "tortilla", "wrap", "pita", "crouton", "biscotte",
+        "feuille de brick", "galette de ble", "galette de sarrasin",
+        "pate sablee", "pate a pizza", "tortilla", "wrap", "pita", "crouton", "biscotte",
     ],
     "Surgelés": ["surgele", "glace", "epinard surgele", "poisson pane"],
     "Boissons": [
@@ -99,12 +104,17 @@ _RAYON_PATTERNS: list[tuple[str, int, re.Pattern]] = [
 ]
 
 
+_SURGELE = _keyword_regex("surgele")
+
+
 def categorize(nom: str) -> str:
     """Retourne le rayon d'un ingrédient (« Autre » si rien ne matche).
 
     Recherche par mot entier ; le mot-clé le plus long gagne (plus spécifique :
     « pomme de terre » > « pomme », « lait de coco » > « lait »)."""
     n = _norm(nom)
+    if _SURGELE.search(n):          # « haricots verts surgelés » : au rayon où ils sont vraiment
+        return "Surgelés"
     best = ("Autre", 0)
     for rayon, size, rx in _RAYON_PATTERNS:
         if size > best[1] and rx.search(n):

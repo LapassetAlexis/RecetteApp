@@ -11,21 +11,22 @@
     {% if recette.archive %}
     <div class="alert alert-warn supprimee" role="status">
         <span>Cette recette a été supprimée.</span>
-        {% if restaurable %}<button type="button" class="btn btn-secondary btn-sm" id="btn-restaurer">Restaurer</button>{% endif %}
+        {% if restaurable and not ecritures_coupees() %}<button type="button" class="btn btn-secondary btn-sm" id="btn-restaurer">Restaurer</button>{% endif %}
     </div>
     {% endif %}
     {% if recette.image %}<img class="detail-img" src="{{ recette.image }}" alt="{{ recette.nom | clean_title }}">{% else %}<div class="detail-img detail-img-ph" aria-hidden="true">🍽️</div>{% endif %}
     <header class="detail-head">
         <h1>{{ recette.nom | clean_title }}</h1>
         {% include "partials/_fiche_faits.html" %}
-        {% set note_len = (recette.note or '')|length %}
+        {% if anciens_ecrans() %}{% set note_len = (recette.note or '')|length %}
         <div class="recipe-stars" role="group" aria-label="Note de la recette" data-id="{{ recette.id }}" data-note="{{ recette.note }}">
             {% for s in range(5) %}
             <button type="button" class="star {{ '' if s < note_len else 'empty' }}" data-val="{{ s+1 }}" aria-label="Noter {{ s+1 }} sur 5" aria-pressed="{{ 'true' if s + 1 == note_len else 'false' }}">★</button>
             {% endfor %}
             <button type="button" class="star-clear" title="Retirer la note" aria-label="Retirer la note"{{ '' if note_len else ' hidden' }}>✕</button>
         </div>
-        <p class="detail-usage">{{ usage_label or "Jamais planifiée dans une semaine validée" }}</p>
+        {% endif %}
+        <p class="detail-usage">{{ usage_label or ("Jamais planifiée dans une semaine validée" if anciens_ecrans() else "Pas encore cuisinée depuis le calendrier") }}</p>
         {% if utilisee_dans %}<p class="detail-usage" id="utilisee-dans">Utilisée dans : {% for u in utilisee_dans %}<a href="/recette/{{ u.id }}">{{ u.nom }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
     </header>
 
@@ -33,11 +34,11 @@
     <div class="detail-actions" role="toolbar" aria-label="Actions sur la recette">
         {% set cuisinable = instructions or ingredients %}
         {% if cuisinable %}<a href="/recette/{{ recette.id }}/cuisine?portions={{ portions }}" class="btn btn-primary" id="btn-cuisine">🍳 Cuisiner</a>{% endif %}
-        <button type="button" class="btn {{ 'btn-secondary' if cuisinable else 'btn-primary' }}" id="btn-planifier">Planifier</button>
+        <button type="button" class="btn {{ 'btn-secondary' if cuisinable else 'btn-primary' }}" {% if anciens_ecrans() %}id="btn-planifier">Planifier{% else %}id="btn-prevoir" data-feuille-locale="#prevoir">Prévoir{% endif %}</button>
         <button type="button" class="btn btn-icon btn-secondary" id="fiche-more" aria-haspopup="menu" aria-expanded="false" aria-controls="fiche-menu" aria-label="Autres actions sur la recette">⋯</button>
         <div class="menu" id="fiche-menu" role="menu" hidden>
-            <a href="/recette/{{ recette.id }}/enrichir" class="menu-item" role="menuitem">✏️ Modifier</a>
-            <a href="/ajouter?dupliquer={{ recette.id }}" class="menu-item" role="menuitem" id="btn-dupliquer">📑 Dupliquer</a>
+            {% if not ecritures_coupees() %}<a href="/recette/{{ recette.id }}/enrichir" class="menu-item" role="menuitem">✏️ Modifier</a>
+            <a href="/ajouter?dupliquer={{ recette.id }}" class="menu-item" role="menuitem" id="btn-dupliquer">📑 Dupliquer</a>{% endif %}
             {% if recette.url %}<a href="{{ recette.url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">🔗 Source</a>{% endif %}
             {% if recette.notion_url %}<a href="{{ recette.notion_url }}" target="_blank" rel="noopener" class="menu-item" role="menuitem">📄 Notion</a>{% endif %}
             {% if ingredients %}<button type="button" class="menu-item" role="menuitem" id="btn-cooklang">📝 Format Cooklang</button>{% endif %}
@@ -47,9 +48,11 @@
             <button type="button" class="menu-item" role="menuitem" id="btn-revoquer"{{ '' if partagee else ' hidden' }}>🔒 Révoquer le lien</button>
             <button type="button" class="menu-item" role="menuitem" id="btn-print">🖨️ Imprimer / PDF</button>
             {% endif %}
-            <button type="button" class="menu-item menu-item-danger" role="menuitem" id="btn-delete">🗑 Supprimer</button>
+            {% if not ecritures_coupees() %}<button type="button" class="menu-item menu-item-danger" role="menuitem" id="btn-delete">🗑 Supprimer</button>{% endif %}
         </div>
     </div>
+    {% if not anciens_ecrans() %}<div id="ecran" data-etat="pret">{% include "partials/_fiche_avis.html" %}</div>
+    <dialog id="feuille" aria-label="Prévoir ce plat"><button type="button" class="ferme" data-ferme aria-label="Fermer">✕</button><div id="feuille-c"></div></dialog>{% endif %}
 
     {% include "partials/_fiche_recette.html" %}
 
@@ -84,6 +87,7 @@
     </div>
 </div>
 
+{% if anciens_ecrans() %}
 <!-- Modale « Ajouter au planning » : brouillon existant ou nouveau, jour, moment -->
 <div id="plan-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="plan-title">
     <div class="modal-bg"></div>
@@ -127,13 +131,16 @@
         </div>
     </form>
 </div>
+{% endif %}
 <script type="application/json" id="page-data">{{ {"recette_id": recette.id, "base_servings": base_servings, "portions": portions, "drafts": drafts, "nom": recette.nom | clean_title, "duree": duree_label or (duree ~ ' min' if duree else ''), "source": recette.url or "", "instructions": instructions or []} | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/common.js?v={{ asset_version }}"></script>
-<script src="/static/js/rating.js?v={{ asset_version }}"></script>
+{% if anciens_ecrans() %}<script src="/static/js/rating.js?v={{ asset_version }}"></script>
 <script src="/static/js/recette-planifier.js?v={{ asset_version }}"></script>
-<script src="/static/js/recette-portions.js?v={{ asset_version }}"></script>
+{% else %}<script src="/static/js/recherche.js?v={{ asset_version }}"></script>
+<script src="/static/js/table.js?v={{ asset_version }}"></script>
+{% endif %}<script src="/static/js/recette-portions.js?v={{ asset_version }}"></script>
 <script src="/static/js/recette-fiche.js?v={{ asset_version }}"></script>
 {% endblock %}

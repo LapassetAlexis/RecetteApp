@@ -9,8 +9,10 @@
     <link rel="icon" href="/static/icon.svg">
     <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/static/css/recettes.css?v={{ asset_version }}">
+    {% if not anciens_ecrans() %}<link rel="stylesheet" href="/static/css/table.css?v={{ asset_version }}">{% endif %}
 </head>
 <body>
+    {% include "partials/_essai.html" %}
     {# Page autonome : aucun lien vers l'app ni vers une autre recette. #}
     <main class="rpub detail">
         {% if r %}

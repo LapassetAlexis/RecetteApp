@@ -9,6 +9,7 @@ from app.config import recipe_base, recipe_nature, recipe_types
 from app.deps import db, notion
 from app.services import sous_recettes, unites
 from app.services.proteines import par_part
+from app.services.recettes import recipe_usage
 from app.text_utils import clean_recipe_title
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ async def api_catalogue():
         logger.warning(f"Lecture des durées en cache échouée: {e}")
         durees = {}
     try:
-        usage = await db.get_recipe_usage()
+        usage = await recipe_usage()
     except Exception as e:
         logger.warning(f"Lecture de l'usage des recettes échouée: {e}")
         usage = {}

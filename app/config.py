@@ -5,6 +5,12 @@ import secrets
 from dataclasses import dataclass, field
 
 
+def _oui(nom: str, defaut: bool = False) -> bool:
+    """Réglage oui / non (« 1 », « oui », « true »… ; vide = `defaut`)."""
+    valeur = os.getenv(nom, "").strip().lower()
+    return defaut if not valeur else valeur in ("1", "oui", "true", "yes", "on")
+
+
 @dataclass
 class Settings:
     # Notion
@@ -72,6 +78,19 @@ class Settings:
     secret_key: str = field(
         default_factory=lambda: os.getenv("SECRET_KEY") or secrets.token_hex(32)
     )
+
+    # Version d'essai (cf. `app.essai`) : bandeau sur chaque page, et aucune
+    # écriture vers Notion, ni retour envoyé.
+    mode_essai: bool = field(default_factory=lambda: _oui("MODE_ESSAI"))
+    ecritures_exterieures: bool = field(default_factory=lambda: _oui("ECRITURES_EXTERIEURES", True))
+
+    @property
+    def ecritures_coupees(self) -> bool:
+        return self.mode_essai or not self.ecritures_exterieures
+
+    # Écrans d'avant la 2.0 (grille, page Semaine, historique) : remplacés, leur code
+    # part dans une version suivante. Ce réglage ne sert qu'à leurs tests.
+    anciens_ecrans: bool = field(default_factory=lambda: _oui("ANCIENS_ECRANS"))
 
     # SQLite
     database_path: str = field(

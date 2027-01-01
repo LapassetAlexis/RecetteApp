@@ -1,0 +1,23 @@
+{% import "table/_outils.html" as o with context %}
+<div class="une">{% if r.etat in ('plat', 'reste') %}{{ assiette(r.dessin, 180) | safe }}{% endif %}
+    <small>{{ r.long | capitalize }}</small><h2>{{ r.nom if r.etat in ('plat', 'reste') else 'Rien de prévu' }}</h2>
+    {% if r.avec %}<p class="p">avec {{ r.avec | join(', ') }}</p>{% endif %}
+    <p class="p">{% if r.minutes and r.etat == 'plat' %}{{ r.minutes }} min · {% endif %}{{ o.prot(r) }}</p>{% if r.chacun %}<p class="p" id="chacun">{% for x in r.chacun %}{{ x.nom }} : environ {{ x.g }} g{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}{% if r.raison %}<p class="p">{{ r.raison }}</p>{% endif %}</div>
+{% if r.etat in ('plat', 'reste') and r.proteines is none and not indisponible %}<p class="p">{{ "Il manque un poids sûr dans cette fiche. On la propose, sans afficher de chiffre." if r.fiche else "Plat écrit à la main : on n'en connaît pas les ingrédients." }}{% if r.fiche and r.plats | length == 1 %} <a href="/corriger?plat={{ r.plats[0].id }}">Préciser la fiche</a>{% endif %}</p>{% endif %}
+<div class="act">
+    {% if r.liens and r.etat == 'plat' and not r.passe %}<a class="b" href="{{ r.liens[0].cuisine }}">Cuisiner</a>{% endif %}
+    {% for l in r.liens %}<a class="b2" href="{{ l.recette }}">{{ 'La recette' if r.liens | length == 1 else l.nom }}</a>{% endfor %}
+</div>
+{% if not r.passe %}
+<div class="act">
+    {% if r.etat != 'reste' and r.nb %}{{ o.autre(r, texte='Autre idée' if r.etat == 'plat' else 'Proposer un plat', pre='f') }}{% endif %}
+    <button type="button" class="b2" data-feuille="/repas/{{ r.cle }}/choisir">Choisir un plat</button>
+    <button type="button" class="b2" data-feuille="/repas/{{ r.cle }}/presence">Qui mange ? ({{ r.nb }})</button>
+</div>
+{% if aussi %}<div class="aussi" role="group" aria-labelledby="aussi-t"><p id="aussi-t">Le manger aussi (cuisiné une seule fois)</p><div class="petits">{% for a in aussi %}{% set oui = a.origine == r.cle %}<button type="button" class="b2{{ ' on' if oui }}" id="aussi-{{ a.jour }}-{{ a.moment }}" data-rester aria-pressed="{{ 'true' if oui else 'false' }}" data-post="/api/repas/{{ a.cle if oui else r.cle }}/{{ 'retirer' if oui else 'etirer' }}" data-corps='{{ ({} if oui else {"vers": a.cle}) | tojson }}'>{{ a.court }}{% if not oui and a.etat in ('plat', 'reste') %}<small>remplace {{ a.nom }}</small>{% endif %}</button>{% endfor %}</div></div>{% endif %}
+{% if autres %}<form class="echange" data-form="/api/repas/{{ r.cle }}/echanger" data-fermer><label for="avec">Déplacer ou échanger</label><div class="ligne-champ"><select id="avec" name="avec">{% for a in autres %}<option value="{{ a.cle }}">{{ a.court }} : {{ a.nom if a.etat == 'plat' else 'libre' }}</option>{% endfor %}</select><button class="b2" type="submit">Déplacer</button></div></form>{% endif %}
+<div class="act">
+    {% if r.etat in ('plat', 'reste') %}<button type="button" class="lien" data-post="/api/repas/{{ r.cle }}/retirer" data-fermer>On ne cuisine pas</button>{% endif %}
+    {% if r.etat == 'plat' and cles | length == 1 %}{% set hors = cles[0] in ecartes %}<button type="button" class="lien" data-post="/api/ecarter" data-corps='{{ {"valeur": cles[0], "oui": not hors} | tojson }}' data-fermer>{{ 'Proposer de nouveau ce plat' if hors else 'Ne plus proposer ce plat' }}</button>{% endif %}
+</div>
+{% else %}<div class="act"><a class="b2" href="/preparer/avis">Donner mon avis</a></div>{% endif %}

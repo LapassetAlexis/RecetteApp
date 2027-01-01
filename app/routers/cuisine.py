@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse
 
 from app import deps
 from app.http import erreur_html_exception, recette_introuvable
-from app.services import sous_recettes
+from app.services import corrections, sous_recettes
 from app.services.recettes import cached_ingredients, detail_base_servings, etapes_ou_vide, portions_demandees
 from app.services.shopping_list import fmt_quantite
 from app.text_utils import clean_recipe_title, scale_ingredients
@@ -27,7 +27,8 @@ async def mode_cuisine(request: Request, page_id: str, portions: str | None = No
     `portions` et étapes une à une. `avec` (« id:portions,… ») : autres recettes
     du même repas, à un geste."""
     try:
-        cached = await deps.db.get_enriched(page_id)
+        precisions = await deps.db.lire_corrections()       # « Préciser la fiche » : mêmes parts partout
+        cached = corrections.corriger(await deps.db.get_enriched(page_id) or {}, precisions.get(page_id))
         ingredients = cached_ingredients(cached)
         sous = []
         if any(sous_recettes.lien(i) for i in ingredients):

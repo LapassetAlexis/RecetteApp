@@ -1,0 +1,20 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}On mange quoi ?{% endblock %}
+{% block ecran %}
+{{ o.nappe('On mange quoi ?', periode ~ ('. Brouillon : pas encore dans les courses.' if en_brouillon else '. Validé : les courses suivent.'), etape, etapes) }}
+<main{% if du %} data-du="{{ du }}" data-nb="{{ nb }}"{% endif %}>
+    {% if indisponible %}{{ o.panne() }}{% endif %}
+    {{ o.bilan(bilan, bilan_jours if bilan_jours > nb else 0) }}
+    {{ o.grille(jours, du, nb) }}
+    <div class="tel pile">
+    {% set gros, soirs, midis = [], [], [] %}
+    {% for j in jours %}{% for r in (j.midi, j.soir) %}{% set _ = (gros if r.suites or r.etat == 'reste' else midis if r.moment == 'midi' else soirs).append(r) %}{% endfor %}{% endfor %}
+    {% for titre, liste in (('Les gros plats', gros), ('Les soirs, vite prêts', soirs), ('Les midis simples', midis)) %}{% if liste %}
+    <section class="c"><h2>{{ titre }}</h2>{% for r in liste %}{{ o.ligne(r, true, du, nb) }}{% endfor %}</section>{% endif %}{% endfor %}</div>
+    <div class="act"><button type="button" class="b2" id="tout" data-post="/api/preparer" data-corps='{{ {"du": du, "nb": nb, "tout": true} | tojson }}'>Tout proposer autrement</button>
+    <a class="b2" href="/preparer/semaine?du={{ du }}&nb={{ nb }}">Changer qui est là</a>
+    {% if not en_brouillon %}<button type="button" class="b2" data-post="/api/preparer/brouillon" data-corps='{{ {"du": du, "nb": nb, "geste": "garder"} | tojson }}'>Repasser en brouillon</button>{% endif %}</div>
+    <div class="barre{{ ' deux' if en_brouillon }}">{% if en_brouillon %}<button type="button" class="b2" id="garder" data-post="/api/preparer/brouillon" data-corps='{{ {"du": du, "nb": nb, "geste": "garder"} | tojson }}' data-aller="/">Garder en brouillon</button><button type="button" class="b" id="valider" data-post="/api/preparer/brouillon" data-corps='{{ {"du": du, "nb": nb, "geste": "valider"} | tojson }}' data-aller="/courses">Ça nous va, voir les courses</button>{% else %}<a class="b" href="/courses">Voir les courses</a>{% endif %}</div>
+</main>
+{% endblock %}

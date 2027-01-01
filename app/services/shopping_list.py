@@ -259,11 +259,14 @@ def _view_item(it: dict, checked: set[str], extra: bool) -> dict:
     # enregistrées avant cet arrondi (« 2,25 œufs » → 3).
     achat = round_for_shopping({**it, "quantite": it["encore"]} if en_plus else it)
     qte = fmt_quantite(achat.get("quantite"))
+    qte = f"{qte} {str(it.get('unite') or '').strip()}".strip() if qte else ""
+    if it.get("reserve_qte"):       # un même article pour un repas et pour la réserve (`services.passages`)
+        qte = f"{qte} + {it['reserve_qte']}" if qte else it["reserve_qte"]
     return {
         **it,
         "key": key,
         "rayon": rayon if rayon in RAYON_ORDER else "Autre",
-        "qte": f"{qte} {str(it.get('unite') or '').strip()}".strip() if qte else "",
+        "qte": qte,
         "checked": pris,
         "deja_pris": " ".join(fmt_quantite(x) for x in it["deja"] if x) if en_plus else "",
         "extra": extra,
@@ -277,19 +280,23 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
       ingrédient aux unités différentes tient sur une ligne (`regrouper`) ;
     - `checked` : clés cochées, celles des lignes et celles de leurs articles
       (une page ouverte avant un regroupement reconnaît les siennes) ;
+    - `basiques` : huile, épices… à vérifier chez soi, hors du compte (cf. `listes`) ;
     - `masques` : lignes masquées ou au placard ; `passes` : pas prises, repas d'avant `jour` ;
     - `version` : empreinte des lignes visibles (change si la liste change, pas
       quand on coche) pour que la page publique sache qu'elle doit se recharger."""
     checked = _checked_set(data)
     masques = set(data.get("courses_masques") or [])
     placard_set = set(placard or [])
-    visibles, caches = [], []
+    demandes = set(data.get("courses_manque") or [])
+    visibles, caches, basiques = [], [], []
     for it in _recipe_items(data):
         v = _view_item(it, checked, extra=False)
         if v["key"] in masques:
             caches.append({**v, "raison": "masque"})
         elif name_key(it) in placard_set:
             caches.append({**v, "raison": "placard"})
+        elif it.get("basique") and not it.get("reserve") and name_key(it) not in demandes:
+            basiques.append(v)
         else:
             visibles.append(v)
     visibles += [_view_item(e, checked, extra=True) for e in _extras(data)]
@@ -311,6 +318,7 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
         "par_rayon": group_by_rayon(visibles),
         "pris": pris,
         "masques": caches,
+        "basiques": sorted(regrouper(basiques, name_key), key=lambda v: _normalize_form(v["nom"])),
         "passes": passes,
         "checked": list(dict.fromkeys([*(v["key"] for v in pris), *cles_cochees])),
         "nb_total": len(visibles),
@@ -326,7 +334,7 @@ def shopping_view(data: dict, placard: list[str] | None = None, jour: int = 0) -
 
 async def load_shopping_view(data: dict, debut: str = "") -> dict:
     """shopping_view avec le placard, pour une période qui commence le `debut`."""
-    return shopping_view(data, await get_placard(), jour_en_cours(data, debut))
+    return shopping_view(data, await get_placard("articles_version" in data), jour_en_cours(data, debut))
 
 
 async def mutate_planning_data(planning_id: int, fn):

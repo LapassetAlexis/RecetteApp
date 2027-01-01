@@ -1,0 +1,24 @@
+{% extends "table/_page.html" %}
+{% import "table/_outils.html" as o with context %}
+{% block title %}Réglages{% endblock %}
+{% block ecran %}
+{{ o.nappe('Réglages', 'Le foyer et ses habitudes') }}
+<main class="cols eg">
+    <section class="c"><h2>Qui mange ici ?</h2>
+        <form data-personnes="/api/foyer" class="libre">{% for p in foyer.personnes %}<div class="ligne-champ"><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i><input type="text" name="nom" value="{{ p.nom }}" data-id="{{ p.id }}" maxlength="20" aria-label="Nom de la personne {{ loop.index }}"><select name="portion" aria-label="Portion de {{ p.nom }}">{% for v, mot in portions %}<option value="{{ v }}"{% if v == p.portion %} selected{% endif %}>{{ mot }}</option>{% endfor %}</select></div>{% endfor %}
+            <div class="ligne-champ"><i class="av inv" aria-hidden="true">+</i><input type="text" name="nom" value="" data-id="" maxlength="20" placeholder="Une personne de plus" aria-label="Une personne de plus"></div>
+            <p class="p">Vide un nom pour retirer quelqu'un. Ses avis sont gardés. La portion sert aux quantités à acheter et aux protéines de chacun.</p><button class="b2" type="submit">Enregistrer</button></form></section>
+    <section class="c"><h2>C'est moi</h2><p class="p">{{ 'Tes avis seront donnés à ton nom.' if sub else "Choisi pour cet appareil. Avec un compte personnel, le choix suit le compte." }}</p>
+        <div class="qui">{% for p in foyer.personnes %}<button type="button" id="moi-{{ p.id }}" data-post="/api/foyer/moi" data-corps='{{ {"personne": p.id} | tojson }}' aria-pressed="{{ 'true' if (sub and p.sub == sub) or (not sub and request.session.get('qui') == p.id) else 'false' }}"><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i>{{ p.nom }}</button>{% endfor %}</div></section>
+    <section class="c"><h2>Jours de courses habituels</h2><p class="p">{{ 'Chaque semaine, ces jours sont proposés.' if foyer.courses else 'Rien de choisi : deux passages sont proposés par semaine.' }}</p>
+        <div class="qui">{% for j in jours_semaine %}{% set oui = loop.index0 in (foyer.courses or []) %}<button type="button" id="c-{{ loop.index0 }}" class="sans-av" data-post="/api/foyer" data-corps='{{ {"jour": loop.index0, "oui": not oui} | tojson }}' aria-pressed="{{ 'true' if oui else 'false' }}">{{ j | capitalize }}</button>{% endfor %}</div></section>
+    <section class="c" id="ecartes"><h2>Ne plus proposer</h2><p class="p">Ces plats et ces ingrédients ne sont plus proposés. Ils restent dans Recettes.</p>
+        {% for x in ecartes %}<div class="res"><span><b>{{ x.nom }}</b><small>{{ 'plat' if x.genre == 'plats' else 'ingrédient' }}</small></span><button type="button" class="b2" data-post="/api/ecarter" data-corps='{{ {"genre": x.genre, "valeur": x.valeur, "oui": false} | tojson }}' aria-label="Proposer de nouveau {{ x.nom }}">Reprendre</button></div>{% endfor %}
+        <form class="libre" data-form="/api/ecarter" data-fixe='{"genre": "ingredients"}'><label for="ing">Écarter un ingrédient</label><div class="ligne-champ"><input type="text" id="ing" name="valeur" maxlength="60" placeholder="Nom de l'ingrédient" required><button class="b2" type="submit">Écarter</button></div></form></section>
+    <section class="c"><h2>Protéines « à vérifier »</h2><p class="p">Certaines fiches ne disent pas tout. Réponds à une question à la fois : les chiffres et les courses suivent.</p><a class="b2" href="/corriger">Préciser les fiches</a></section>
+    <section class="c"><h2>L'application</h2><div class="act"><a class="b2" href="/admin">Données et sauvegarde</a>{% if not ecritures_coupees() %}<a class="b2" href="/ajouter">Ajouter une recette</a>{% endif %}</div>
+        {% if request.session.get('authed') %}<form method="post" action="/logout"><button class="b2" type="submit">Se déconnecter</button></form>
+        <details class="masques"><summary>Déconnecter partout</summary><p class="p">Tous les téléphones et ordinateurs devront se reconnecter.</p><form method="post" action="/compte/deconnecter-partout"><button class="b2" type="submit">Déconnecter partout</button></form></details>{% endif %}
+        <p class="p">Version {{ version }}</p></section>
+</main>
+{% endblock %}

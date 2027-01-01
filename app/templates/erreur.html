@@ -6,7 +6,7 @@
     <h1 id="erreur-t">{{ titre }}</h1>
     <p class="erreur-msg">{{ message }}</p>
     <div class="erreur-actions">
-        <a href="/semaine" class="btn btn-primary" id="erreur-retour">Retour à la semaine</a>
+        {% if anciens_ecrans() %}<a href="/semaine" class="btn btn-primary" id="erreur-retour">Retour à la semaine</a>{% else %}<a href="/" class="btn btn-primary" id="erreur-retour">Retour à aujourd'hui</a>{% endif %}
         {% if statut == 404 %}<a href="/recettes" class="btn btn-secondary">Voir les recettes</a>{% else %}<a href="{{ request.url.path }}" class="btn btn-secondary">Réessayer</a>{% endif %}
     </div>
 </section>

@@ -27,6 +27,7 @@ Volontairement approximatif (~10-20 %) : à afficher comme une ESTIMATION.
 import html
 import re
 import unicodedata
+from functools import lru_cache
 
 _ZERO = (0, 0, 0, 0)
 
@@ -349,6 +350,7 @@ _FAUTES = [(re.compile(a), b) for a, b in (
 )]
 
 
+@lru_cache(maxsize=16384)            # les mêmes noms reviennent des milliers de fois
 def _norm(s: str | None) -> str:
     s = html.unescape(str(s or "")).lower()
     s = s.replace("œ", "oe").replace("æ", "ae").replace("’", "'").replace("\xa0", " ")
@@ -360,6 +362,7 @@ def _norm(s: str | None) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+@lru_cache(maxsize=8192)
 def _aliment(label: str) -> tuple[tuple[float, float, float, float], float] | None:
     """(macros pour 100 g, poids d'une pièce) du premier aliment reconnu."""
     n = _norm(label)
@@ -541,7 +544,7 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
     hypotheses: list[str] = []
     doutes: list[str] = []
     for ing in ingredients:
-        label = ing.get("nom", "")
+        label = ing.get("comme") or ing.get("nom", "")      # « comme » : corrigé par quelqu'un
         _, _, nom = _lire(ing.get("quantite", ""), ing.get("unite", "") or "", label)
         a = _aliment(nom)
         if a is None:
@@ -557,6 +560,7 @@ def estimate_nutrition(ingredients: list[dict], servings: int = 4) -> dict | Non
             if macros[1] >= _PROT_NEGLIGEABLE and "sesame" not in nom:  # pincée de décor
                 doutes.append(non_chiffres[-1])
             continue
+        grams *= ing.get("facteur") or 1
         if hypothese:
             hypotheses.append(f"{str(label).strip()} : {hypothese}")
         matched += 1

@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 async def collect_shopping(
-    plats: list[dict], per_day: list[int], nb_personnes: int,
+    plats: list[dict], per_day: list[int], nb_personnes: int, cache: dict | None = None,
 ) -> tuple[list[dict], list[str]]:
     """Construit les ingrédients de courses ANCRÉS sur le cache DB par recette.
 
@@ -38,6 +38,7 @@ async def collect_shopping(
     - chaque ingrédient porte le titre de sa recette source (`recette`).
 
     Retourne (ingrédients, titres des recettes non enrichies à signaler).
+    `cache` : lignes des recettes déjà lues (sinon, lues en base).
     """
     def _persons_for(src: dict) -> int:
         # Priorité au nb de personnes du repas (grille), sinon repli par jour.
@@ -59,7 +60,8 @@ async def collect_shopping(
     # sur un repas : deux pizzas → la pâte des deux s'additionne) ; un
     # accompagnement hérite du jour et sert TOUS les convives du repas.
     # Rendement de chaque plat (à l'unité ou en portions), lu dans le cache.
-    cache: dict | None = await db.get_all_enriched()
+    lues = cache is not None
+    cache = cache if lues else await db.get_all_enriched()
     unites.annoter(plats, cache)
     # Restes : leurs parts s'ajoutent au repas d'origine (plats et
     # accompagnements, pas l'entrée) au lieu de compter un second plat.
@@ -78,7 +80,7 @@ async def collect_shopping(
     for src in sources:
         nid = src.get("notion_id", "")
         title = clean_recipe_title(src.get("nom_recette", ""))
-        cached = await db.get_enriched(nid) if nid else None
+        cached = (cache.get(nid) if lues else await db.get_enriched(nid)) if nid else None
         ings = None
         if cached and cached.get("ingredients"):
             try:

@@ -152,7 +152,7 @@ def test_page_publique_vide_sa_file_sur_404():
     assert "'forget-page'" in revoked
     assert "if (r.status === 404) { revoked(); return; }" in JS_PUB          # coche
     assert "if (r.status === 404) { revoked(); return false; }" in JS_PUB    # état
-    assert "if (pageData().revoque) { revoked(); return; }" in JS_PUB        # page 404
+    assert "if (donnees().revoque) { revoked(); return; }" in JS_PUB        # page 404
     # 429 : la file est gardée (pas de suppression de l'entrée).
     assert "if (r.status === 429) return;" in JS_PUB
 

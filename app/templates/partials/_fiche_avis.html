@@ -1,0 +1,12 @@
+{# Fiche recette de la 2.0 : l'avis de chacun, et ce qu'on veut faire du plat. #}
+<section class="c vos-avis" aria-labelledby="avis-t"><h2 id="avis-t">Vos avis</h2>
+    {% for p in personnes %}{% set mien = vos_avis.get(p.id, '') %}<div class="ligne-avis"><span class="qui-avis"><i class="av r{{ p.rang }}" aria-hidden="true">{{ p.initiale }}</i>{{ p.nom }}</span>
+        <div class="avis trois" role="group" aria-label="Avis de {{ p.nom }}">{% for v, signe, mot in choix_avis %}{% if v != 'pas_fait' %}<button type="button" id="avis-{{ p.id }}-{{ v }}" aria-pressed="{{ 'true' if mien == v else 'false' }}" data-post="/api/avis" data-corps='{{ {"plat": recette.id, "personne": p.id, "nom": recette.nom | clean_title, "avis": "" if mien == v else v} | tojson }}'><b aria-hidden="true">{{ signe }}</b>{{ mot }}</button>{% endif %}{% endfor %}</div></div>{% endfor %}
+    {% if effet_avis %}<p class="p">{{ effet_avis }}</p>{% elif etoiles_notion %}<p class="p">Noté {{ etoiles_notion }} sur 5 dans le carnet. Vos avis passent devant.</p>{% endif %}
+    <button type="button" class="lien" id="ecarter" data-post="/api/ecarter" data-corps='{{ {"valeur": recette.id, "oui": not ecartee} | tojson }}'>{{ 'Proposer de nouveau ce plat' if ecartee else 'Ne plus proposer ce plat' }}</button>
+    {% if precisions %}<p class="p">Précisé dans l'app : {{ precisions | join(', ') }}.</p>{% endif %}
+    {% if a_preciser or precisions %}<a class="lien" id="preciser" href="/corriger?plat={{ recette.id }}">Préciser cette fiche</a>{% endif %}
+</section>
+<template id="prevoir"><h2>Prévoir ce plat</h2><p class="p">{{ recette.nom | clean_title }}</p>
+    <form class="libre" data-form="/api/prevoir" data-fixe='{{ {"id": recette.id} | tojson }}' data-fermer><label for="pr-jour">Quel jour ?</label><div class="ligne-champ"><input type="date" id="pr-jour" name="jour" value="{{ auj }}" min="{{ auj }}" required><select name="moment" aria-label="Moment"><option value="midi">Midi</option><option value="soir" selected>Soir</option></select></div>
+        <p class="p">Il prend la place de ce qui est prévu ce jour-là. On pourra annuler.</p><div class="act"><button class="b" type="submit">Prévoir</button></div></form></template>

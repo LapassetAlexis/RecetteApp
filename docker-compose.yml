@@ -1,12 +1,15 @@
 services:
   app:
     build: .
-    container_name: menu-planner
+    container_name: "${NOM_CONTENEUR:-menu-planner}"
     ports:
       - "${APP_PORT:-8020}:8000"
     environment:
       # Notion
       NOTION_TOKEN: "${NOTION_TOKEN}"
+      # Version d'essai (MODE_ESSAI=1) : bandeau, et rien n'est écrit dans Notion ni ailleurs
+      MODE_ESSAI: "${MODE_ESSAI:-}"
+      ECRITURES_EXTERIEURES: "${ECRITURES_EXTERIEURES:-}"
       # App
       APP_TITLE: "Menu Planner Tristabeau"
       SECRET_KEY: "${SECRET_KEY:-}"
